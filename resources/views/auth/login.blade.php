@@ -1,5 +1,11 @@
 @extends('layouts/basic')
 
+@if (in_array(request()->server('REMOTE_ADDR'), ['127.0.0.1', '::1'], true) || (request()->server('REMOTE_ADDR') === '172.19.0.1' && in_array(request()->getHttpHost(), ['localhost:8000', '127.0.0.1:8000'], true)))
+    @push('page-styles')
+        <link rel="stylesheet" href="{{ url('hams/sign-in.css') }}">
+    @endpush
+@endif
+
 
 {{-- Page content --}}
 @section('content')
@@ -123,6 +129,7 @@
                         </div>
 
                     </div> <!-- end login box -->
+                    @include('partials.hams-preview-link')
 
 
                 </div> <!-- col-md-4 -->

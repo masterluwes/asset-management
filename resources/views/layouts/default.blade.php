@@ -390,6 +390,9 @@
                 <section class="sidebar">
                     <!-- sidebar menu: : style can be found in sidebar.less -->
                     <ul class="sidebar-menu" data-widget="tree" {{ \App\Helpers\Helper::determineLanguageDirection() == 'rtl' ? 'style="margin-right:12px' : '' }}>
+                        @if (in_array(request()->server('REMOTE_ADDR'), ['127.0.0.1', '::1'], true) || (request()->server('REMOTE_ADDR') === '172.19.0.1' && in_array(request()->getHttpHost(), ['localhost:8000', '127.0.0.1:8000'], true)))
+                            <li>@include('partials.hams-preview-link')</li>
+                        @endif
                         @can('admin')
                             <li {!! (\request()->route()->getName()=='home' ? ' class="active" aria-current="page"' : '') !!} class="firstnav">
                                 <a href="{{ route('home') }}">

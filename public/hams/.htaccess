@@ -1,0 +1,8 @@
+DirectoryIndex index.html
+<RequireAny>
+    Require local
+    <RequireAll>
+        Require ip 172.19.0.1
+        Require expr "%{HTTP_HOST} == 'localhost:8000' || %{HTTP_HOST} == '127.0.0.1:8000'"
+    </RequireAll>
+</RequireAny>
