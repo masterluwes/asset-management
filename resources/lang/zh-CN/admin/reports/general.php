@@ -1,0 +1,33 @@
+<?php
+
+return [
+    'info' => '选择您需要的资产报告选项。',
+    'deleted_user' => '已删除用户',
+    'send_reminder' => '发送提醒',
+    'cannot_send_reminder' => '用户已被删除或没有电子邮件地址，因此无法接收提醒',
+    'reminder_sent' => '提醒信息已发送',
+    'reminder_sent_count' => '{0}未发送提醒|{1}已发送一条提醒|[2,*]已发送 :count 条提醒',
+    'acceptance_deleted' => '接受请求已删除',
+    'acceptance_request' => '接受请求',
+    'custom_export' => [
+        'asset_company' => '资产公司',
+        'asset_serial' => '资产序列号',
+        'assigned_asset_tag' => '已签出资产标签',
+        'user_address' => '用户地址',
+        'user_company' => '用户公司',
+        'user_city' => '用户城市',
+        'user_state' => '用户州',
+        'user_country' => '用户国家',
+        'user_zip' => '用户邮编',
+        'target_notes' => '备注',
+    ],
+    'open_saved_template' => '打开保存的模板',
+    'save_template' => '保存模板',
+    'select_a_template' => '选择模板',
+    'template_name' => '模板名称',
+    'update_template' => '更新模板',
+    'share_template' => '共享此模板',
+    'template_shared' => '模板已与您共享',
+    'template_shared_with_others' => '模板已与他人共享',
+    'template_not_shared' => '模板未与他人共享',
+];
