@@ -38,11 +38,15 @@ function sidebar() {
     '<button type="button" class="drawer-close icon-button" data-action="menu" aria-label="Close navigation">' +
     icon("times") +
     '</button><nav aria-label="Main navigation" data-workflow="navigation">' +
-    '</nav><button class="switcher" data-action="roles">' +
-    icon("layer-group") +
-    "<span><strong>Role preview</strong><small>Development only</small></span>" +
-    icon("angle-down") +
-    "</button></aside>"
+    "</nav>" +
+    (hamsSession
+      ? ""
+      : '<button class="switcher" data-action="roles">' +
+        icon("layer-group") +
+        "<span><strong>Role preview</strong><small>Development only</small></span>" +
+        icon("angle-down") +
+        "</button>") +
+    "</aside>"
   );
 }
 function profileMenu() {
@@ -50,13 +54,21 @@ function profileMenu() {
     '<details id="account"><summary aria-label="Account menu"><span class="avatar">' +
     { property: "PA", staff: "ST", system: "SA", maintenance: "MP" }[role] +
     '</span><span class="account-name">' +
-    roles[role] +
+    esc(hamsSession ? hamsSession.name : roles[role]) +
     "</span>" +
     icon("chevron-down") +
     '</summary><div class="popover">' +
     link("profile", "My profile", "user") +
-    action("Switch role", "roles", "layer-group", "plain") +
-    link("signIn", "Sign out of preview", "sign-out-alt") +
+    (hamsSession
+      ? '<form method="post" action="' +
+        esc(hamsSession.logout) +
+        '"><input type="hidden" name="_token" value="' +
+        esc(hamsSession.csrf) +
+        '"><button type="submit" class="plain">' +
+        icon("sign-out-alt") +
+        "Sign out</button></form>"
+      : action("Switch role", "roles", "layer-group", "plain") +
+        link("signIn", "Sign out of preview", "sign-out-alt")) +
     "</div></details>"
   );
 }
@@ -108,8 +120,14 @@ function authScreen(id) {
 function render(focus = false) {
   window.hamsWorkflows?.unmount();
   if (modal.open) modal.close();
-  const [, requestedRole, id, origin] = location.hash.split("/");
+  let [, requestedRole, id, origin] = location.hash.split("/");
   const priorRole = role;
+  if (hamsSession && (requestedRole !== hamsSession.role || Object.hasOwn(authPages, id))) {
+    // Signed in: another role's pages and the preview sign-in screens are off limits.
+    requestedRole = hamsSession.role;
+    id = origin = undefined;
+    history.replaceState(null, "", "#/" + requestedRole + "/" + baseMenus[requestedRole][0]);
+  }
   role = Object.hasOwn(roles, requestedRole) ? requestedRole : "property";
   if (priorRole !== role || id === "signIn") clearWorkDrafts();
   const enteringInspection = current !== "inspections" || priorRole !== role;
@@ -437,7 +455,7 @@ document.addEventListener("click", (event) => {
     return;
   }
   const cmd = el.dataset.action;
-  if (!cmd) return;
+  if (!cmd || (hamsSession && cmd === "roles")) return;
   if (["previousAsset","nextAsset"].includes(cmd) && current==="inspections" && role!=="maintenance" && allowed("inspections")) {
     const roomAssets=sampleAssets.filter(a=>a.room===inspectionAsset?.room);
     const next=roomAssets[roomAssets.indexOf(inspectionAsset)+(cmd==="nextAsset"?1:-1)];

@@ -1,6 +1,8 @@
 "use strict";
 
 // The preview has no server session. Grants reset when the page reloads.
+// On /workspace the server sets window.hamsSession and the role is locked to the signed-in user.
+const hamsSession = window.hamsSession || null;
 const roles = {
   property: "Property Admin",
   staff: "Staff",

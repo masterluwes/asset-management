@@ -1097,6 +1097,14 @@ Route::withoutMiddleware(['web'])->get(
     [HealthController::class, 'get']
 )->name('health');
 
+// HAMS workspace, locked to the signed-in user's role (see User::hamsRole()).
+Route::middleware(['auth'])->get('workspace', function () {
+    $role = auth()->user()->hamsRole();
+    abort_unless($role, 403);
+
+    return view('hams.workspace', ['role' => $role]);
+})->name('hams.workspace');
+
 Route::middleware(['auth'])->get(
     '/',
     [DashboardController::class, 'index']
