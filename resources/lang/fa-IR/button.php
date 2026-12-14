@@ -1,0 +1,37 @@
+<?php
+
+return [
+    'actions' => 'اقدامات',
+    'add' => 'افزودن جدید',
+    'back' => 'بازگشت',
+    'cancel' => 'انصراف',
+    'checkin_and_delete' => 'بررسی همه و حذف کاربر',
+    'delete' => 'حذف',
+    'edit' => 'ويرايش',
+    'clone' => 'همانندسازی',
+    'restore' => 'بازیابی',
+    'remove' => 'پاک کردن',
+    'request' => 'درخواست',
+    'submit' => 'ثبت کردن',
+    'upload' => 'بارگزاری',
+    'select_file' => 'فایل را انتخاب کنید...',
+    'select_files' => 'انتخاب فایل ها...',
+    'generate_labels' => '{1} تولید لیبل|[2,*] تولید لیبل ها',
+    'send_password_link' => 'ارسال لینک بازنشانی کلمه عبور',
+    'go' => 'رفتن',
+    'bulk_actions' => 'اقدام دسته جمعی',
+    'add_maintenance' => 'تعمیر و نگهداری را اضافه کنید
+',
+    'append' => 'افزودن',
+    'new' => 'جدید',
+    'show_hide_info' => 'نمایش/مخفی کردن اطلاعات بیشتر',
+    'var' => [
+        'clone' => 'همانندسازی :item_type',
+        'edit' => 'ویرایش :item_type',
+        'delete' => 'حذف :item_type',
+        'restore' => 'بازیابی :item_type',
+        'create' => 'ایجاد :item_type جدید',
+        'checkout' => 'واگذاری :item_type',
+        'checkin' => 'تحویل گرفتن :item_type',
+    ],
+];
