@@ -2068,7 +2068,6 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
      * @since  [v2.0]
      *
      * @param  string  $query
-     * @return string
      */
     /**
      * The MySQL/MariaDB default collation utf8mb4_unicode_ci folds accents
@@ -2084,6 +2083,21 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
      * null otherwise. (This was previously just bite-for-bite, but most IdPs are
      * case-insensitive, so we normalize to lowercase before comparing.)
      */
+    /**
+     * HAMS: the sign-in name may be a username or an email. A matching username wins; an email
+     * is turned into its account's username only when exactly one account has that email.
+     */
+    public static function usernameForSignIn(string $input): string
+    {
+        if ($input === '' || self::where('username', $input)->exists()) {
+            return $input;
+        }
+
+        $usernames = self::where('email', $input)->limit(2)->pluck('username');
+
+        return $usernames->count() === 1 ? (string) $usernames->first() : $input;
+    }
+
     public static function verifyExactUsernameMatch(?self $user, string $expected): ?self
     {
         if ($user === null) {

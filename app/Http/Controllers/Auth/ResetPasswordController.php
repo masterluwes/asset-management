@@ -88,6 +88,8 @@ class ResetPasswordController extends Controller
 
         $request->validate($this->rules());
 
+        $request->merge(['username' => User::usernameForSignIn((string) $request->input('username'))]);
+
         Log::debug('Checking if '.$request->input('username').' exists');
         // Check to see if the user even exists - we'll treat the response the same to prevent user sniffing
         if ($user = User::where('username', '=', $request->input('username'))->where('activated', '1')->whereNotNull('email')->first()) {

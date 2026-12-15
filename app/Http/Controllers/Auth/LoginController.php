@@ -324,6 +324,8 @@ class LoginController extends Controller
                 ->withInput()->withErrors($validator);
         }
 
+        $request->merge(['username' => User::usernameForSignIn((string) $request->input('username'))]);
+
         // Read the local login-form throttle ceiling and lockout window
         // from config. decayMinutes gets the raw seconds value divided
         // by 60 so LOGIN_LOCKOUT_DURATION stays in seconds for admins

@@ -269,4 +269,56 @@ class HamsSignInTest extends TestCase
             ->assertSee('name="two_factor_secret"', false)
             ->assertSee('action="'.route('logout.post').'"', false);
     }
+
+    private function userWithOwnUsername(): User
+    {
+        return User::factory()->create([
+            'username' => 'wesman',
+            'email' => 'wes@example.org',
+            'password' => Hash::make('Plain-Text-Pass-123!'),
+        ]);
+    }
+
+    public function test_user_can_sign_in_with_email_when_username_differs()
+    {
+        $this->userWithOwnUsername();
+
+        $this->post('/login', ['username' => 'wes@example.org', 'password' => 'Plain-Text-Pass-123!']);
+
+        $this->assertAuthenticated();
+    }
+
+    public function test_user_can_set_password_with_email_when_username_differs()
+    {
+        $user = $this->userWithOwnUsername();
+        $token = Password::broker('invites')->createToken($user);
+
+        $this->post(url('/password/reset'), [
+            'token' => $token,
+            'username' => 'wes@example.org',
+            'password' => 'Brand-New-Pass-456!',
+            'password_confirmation' => 'Brand-New-Pass-456!',
+        ]);
+
+        $this->assertTrue(Hash::check('Brand-New-Pass-456!', $user->fresh()->password));
+    }
+
+    public function test_forgot_password_accepts_email_when_username_differs()
+    {
+        $this->userWithOwnUsername();
+
+        $this->post(route('password.email'), ['username' => 'wes@example.org']);
+
+        $this->assertDatabaseHas('password_resets', ['email' => 'wes@example.org']);
+    }
+
+    public function test_email_shared_by_two_accounts_does_not_sign_in()
+    {
+        $this->userWithOwnUsername();
+        User::factory()->create(['username' => 'other', 'email' => 'wes@example.org', 'password' => Hash::make('Plain-Text-Pass-123!')]);
+
+        $this->post('/login', ['username' => 'wes@example.org', 'password' => 'Plain-Text-Pass-123!']);
+
+        $this->assertGuest();
+    }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Foundation\Auth\SendsPasswordResetEmails;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -61,6 +62,8 @@ class ForgotPasswordController extends Controller
         $request->validate([
             'username' => ['required', 'max:255', 'string'],
         ]);
+
+        $request->merge(['username' => User::usernameForSignIn((string) $request->input('username'))]);
 
         /**
          * If we find a matching email with an activated user, we will
