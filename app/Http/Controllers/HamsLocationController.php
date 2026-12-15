@@ -1,0 +1,299 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+/**
+ * Floors and rooms of the signed-in user's property, stored as Snipe-IT locations.
+ * Property Admins manage them; Staff and Maintenance Personnel can only view them.
+ */
+class HamsLocationController extends Controller
+{
+    public const ROOM_TYPES = ['guest_room', 'public_area', 'back_of_house'];
+
+    private const RANGE_LIMIT = 200;
+
+    /**
+     * The one active property of the signed-in user, set by HamsPropertyAccess.
+     * Super Admins never reach operational data.
+     */
+    private function propertyId(bool $manage = false): int
+    {
+        $roles = $manage ? ['property'] : ['property', 'staff', 'maintenance'];
+        abort_unless(in_array(auth()->user()->hamsRole(), $roles, true), 403);
+        $ids = request()->attributes->get('hamsCompanyIds', []);
+        abort_unless(count($ids) === 1, 403);
+
+        return (int) $ids[0];
+    }
+
+    private function locations(int $property)
+    {
+        return DB::table('locations')->where('company_id', $property)->whereNotNull('hams_type')->whereNull('deleted_at');
+    }
+
+    private function floor(int $property, int $id, bool $lock = false): object
+    {
+        $query = $this->locations($property)->where('hams_type', 'floor')->where('id', $id);
+        $floor = ($lock ? $query->lockForUpdate() : $query)->first();
+        abort_unless($floor, 404);
+
+        return $floor;
+    }
+
+    private function room(int $property, int $id, bool $lock = false): object
+    {
+        $query = $this->locations($property)->where('hams_type', 'room')->where('id', $id);
+        $room = ($lock ? $query->lockForUpdate() : $query)->first();
+        abort_unless($room, 404);
+
+        return $room;
+    }
+
+    public static function roomKey(string $number): string
+    {
+        return strtoupper(preg_replace('/\s+/', '', $number));
+    }
+
+    public function index(?array $preview = null): View
+    {
+        $property = $this->propertyId();
+        $floors = $this->locations($property)->where('hams_type', 'floor')
+            ->orderBy('hams_sort_order')->orderBy('name')->orderBy('id')->get();
+        $rooms = $this->locations($property)->where('hams_type', 'room')->get()
+            ->sortBy('hams_room_number', SORT_NATURAL | SORT_FLAG_CASE)->groupBy('parent_id');
+        $assetCounts = DB::table('assets')->whereNull('deleted_at')
+            ->whereIn('location_id', $rooms->flatten()->pluck('id'))
+            ->groupBy('location_id')->pluck(DB::raw('count(*)'), 'location_id');
+
+        return view('hams.locations.index', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'floors' => $floors,
+            'rooms' => $rooms,
+            'assetCounts' => $assetCounts,
+            'canManage' => auth()->user()->hamsRole() === 'property',
+            'preview' => $preview,
+            'history' => DB::table('hams_location_history')->where('company_id', $property)
+                ->orderByDesc('id')->limit(15)->get(),
+        ]);
+    }
+
+    public function storeFloor(Request $request): RedirectResponse
+    {
+        $property = $this->propertyId(true);
+        $data = $this->floorFields($request);
+        DB::transaction(function () use ($property, $data) {
+            $id = DB::table('locations')->insertGetId([
+                'name' => $data['name'], 'hams_type' => 'floor', 'hams_sort_order' => $data['sort_order'],
+                'company_id' => $property, 'created_by' => auth()->id(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $this->record($property, $id, 'Floor created', null, $data);
+        });
+
+        return back()->with('success', trans('hams/locations.floor_created', ['name' => $data['name']]));
+    }
+
+    public function updateFloor(Request $request, int $floor): RedirectResponse
+    {
+        $property = $this->propertyId(true);
+        $data = $this->floorFields($request);
+        DB::transaction(function () use ($property, $floor, $data) {
+            $old = $this->floor($property, $floor, true);
+            $before = ['name' => $old->name, 'sort_order' => (int) $old->hams_sort_order];
+            if ($before === $data) {
+                return;
+            }
+            DB::table('locations')->where('id', $floor)
+                ->update(['name' => $data['name'], 'hams_sort_order' => $data['sort_order'], 'updated_at' => now()]);
+            $this->record($property, $floor, 'Floor updated', $before, $data);
+        });
+
+        return back()->with('success', trans('hams/locations.floor_saved'));
+    }
+
+    public function destroyFloor(int $floor): RedirectResponse
+    {
+        $property = $this->propertyId(true);
+        DB::transaction(function () use ($property, $floor) {
+            $old = $this->floor($property, $floor, true);
+            if ($old->hams_used || DB::table('locations')->where('parent_id', $floor)->whereNull('deleted_at')->exists()) {
+                throw ValidationException::withMessages(['floor' => trans('hams/locations.floor_not_removable')]);
+            }
+            DB::table('locations')->where('id', $floor)->update(['deleted_at' => now(), 'updated_at' => now()]);
+            $this->record($property, $floor, 'Floor removed', ['name' => $old->name], null);
+        });
+
+        return back()->with('success', trans('hams/locations.floor_removed'));
+    }
+
+    /**
+     * @return array{name: string, sort_order: int}
+     */
+    private function floorFields(Request $request): array
+    {
+        $request->merge(['name' => is_string($request->name) ? trim($request->name) : $request->name]);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:50'],
+            'sort_order' => ['required', 'integer', 'min:0', 'max:999'],
+        ]);
+
+        return ['name' => $data['name'], 'sort_order' => (int) $data['sort_order']];
+    }
+
+    public function storeRoom(Request $request): RedirectResponse
+    {
+        $property = $this->propertyId(true);
+        $request->merge([
+            'number' => is_string($request->number) ? preg_replace('/\s+/', ' ', trim($request->number)) : $request->number,
+            'name' => is_string($request->name) ? trim($request->name) : $request->name,
+        ]);
+        $data = $request->validate([
+            'floor_id' => ['required', 'integer'],
+            'number' => ['required', 'string', 'max:20', 'regex:/^[A-Za-z0-9 -]+$/D'],
+            'name' => ['nullable', 'string', 'max:100'],
+            'type' => ['required', Rule::in(self::ROOM_TYPES)],
+        ], ['number.regex' => trans('hams/locations.number_format')]);
+
+        DB::transaction(function () use ($property, $data) {
+            $floor = $this->floor($property, (int) $data['floor_id'], true);
+            if ($this->existingKeys($property, [$data['number']])->isNotEmpty()) {
+                throw ValidationException::withMessages(['number' => trans('hams/locations.room_exists', ['number' => $data['number']])]);
+            }
+            $this->insertRoom($property, $floor, $data['number'], $data['name'] ?: null, $data['type']);
+        });
+
+        return back()->with('success', trans('hams/locations.room_created', ['number' => $data['number']]));
+    }
+
+    /**
+     * Shows a preview of a numeric range first; saves it only when the preview is confirmed.
+     */
+    public function storeRange(Request $request): View|RedirectResponse
+    {
+        $property = $this->propertyId(true);
+        $data = $request->validate([
+            'floor_id' => ['required', 'integer'],
+            'from' => ['required', 'integer', 'min:0', 'max:99999'],
+            'to' => ['required', 'integer', 'min:0', 'max:99999', 'gte:from', 'lte:'.((int) $request->from + self::RANGE_LIMIT - 1)],
+            'type' => ['required', Rule::in(self::ROOM_TYPES)],
+            'confirm' => ['sometimes', 'boolean'],
+        ], ['to.lte' => trans('hams/locations.range_limit', ['count' => self::RANGE_LIMIT])]);
+        $floor = $this->floor($property, (int) $data['floor_id']);
+        $numbers = array_map('strval', range((int) $data['from'], (int) $data['to']));
+
+        if (! $request->boolean('confirm')) {
+            $existing = $this->existingKeys($property, $numbers);
+
+            return $this->index([
+                'floor' => $floor, 'type' => $data['type'], 'from' => $data['from'], 'to' => $data['to'],
+                'new' => array_values(array_filter($numbers, fn ($number) => ! $existing->contains($number))),
+                'skipped' => $existing->all(),
+            ]);
+        }
+
+        $skipped = DB::transaction(function () use ($property, $data, $numbers) {
+            $floor = $this->floor($property, (int) $data['floor_id'], true);
+            $existing = $this->existingKeys($property, $numbers);
+            foreach ($numbers as $number) {
+                if (! $existing->contains($number)) {
+                    $this->insertRoom($property, $floor, $number, null, $data['type']);
+                }
+            }
+
+            return $existing;
+        });
+
+        return to_route('hams.locations.index')->with('success', trans('hams/locations.range_created', [
+            'count' => count($numbers) - $skipped->count(),
+            'skipped' => $skipped->isEmpty() ? trans('hams/locations.none') : $skipped->implode(', '),
+        ]));
+    }
+
+    /**
+     * Room keys from $numbers that are already used in the property.
+     */
+    private function existingKeys(int $property, array $numbers): Collection
+    {
+        return $this->locations($property)->where('hams_type', 'room')
+            ->whereIn('hams_room_key', array_map([self::class, 'roomKey'], $numbers))
+            ->pluck('hams_room_key')->sort(SORT_NATURAL)->values();
+    }
+
+    private function insertRoom(int $property, object $floor, string $number, ?string $name, string $type): void
+    {
+        try {
+            $id = DB::table('locations')->insertGetId([
+                'name' => $name ?? $number, 'hams_type' => 'room', 'parent_id' => $floor->id, 'company_id' => $property,
+                'hams_room_number' => $number, 'hams_room_key' => self::roomKey($number), 'hams_room_type' => $type,
+                'created_by' => auth()->id(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        } catch (UniqueConstraintViolationException $exception) {
+            throw ValidationException::withMessages(['number' => trans('hams/locations.room_exists', ['number' => $number])]);
+        }
+        $this->record($property, $id, 'Room created', null,
+            ['floor' => $floor->name, 'number' => $number, 'name' => $name, 'type' => $type]);
+    }
+
+    public function updateRoom(Request $request, int $room): RedirectResponse
+    {
+        $property = $this->propertyId(true);
+        $request->merge(['name' => is_string($request->name) ? trim($request->name) : $request->name]);
+        $data = $request->validate([
+            'name' => ['nullable', 'string', 'max:100'],
+            'status' => ['required', Rule::in(['in_service', 'out_of_service'])],
+        ]);
+        DB::transaction(function () use ($property, $room, $data) {
+            $old = $this->room($property, $room, true);
+            $name = $data['name'] ?: $old->hams_room_number;
+            $outOfService = $data['status'] === 'out_of_service';
+            $before = ['name' => $old->name, 'out_of_service' => (bool) $old->hams_out_of_service];
+            $after = ['name' => $name, 'out_of_service' => $outOfService];
+            if ($before === $after) {
+                return;
+            }
+            DB::table('locations')->where('id', $room)
+                ->update(['name' => $name, 'hams_out_of_service' => $outOfService, 'updated_at' => now()]);
+            $action = $before['out_of_service'] === $outOfService ? 'Room renamed'
+                : ($outOfService ? 'Room set out of service' : 'Room returned to service');
+            $this->record($property, $room, $action, $before, $after);
+        });
+
+        return back()->with('success', trans('hams/locations.room_saved'));
+    }
+
+    public function destroyRoom(int $room): RedirectResponse
+    {
+        $property = $this->propertyId(true);
+        DB::transaction(function () use ($property, $room) {
+            $old = $this->room($property, $room, true);
+            if ($old->hams_used) {
+                throw ValidationException::withMessages(['room' => trans('hams/locations.room_not_removable')]);
+            }
+            DB::table('locations')->where('id', $room)
+                ->update(['deleted_at' => now(), 'hams_room_key' => null, 'updated_at' => now()]);
+            $this->record($property, $room, 'Room removed', ['number' => $old->hams_room_number, 'name' => $old->name], null);
+        });
+
+        return back()->with('success', trans('hams/locations.room_removed'));
+    }
+
+    private function record(int $property, int $location, string $action, ?array $before, ?array $after): void
+    {
+        DB::table('hams_location_history')->insert([
+            'company_id' => $property, 'location_id' => $location,
+            'actor_id' => auth()->id(), 'actor_name' => auth()->user()->username,
+            'role' => trans('general.hams_roles.'.auth()->user()->hamsRole()), 'action' => $action,
+            'old_value' => $before === null ? null : json_encode($before, JSON_THROW_ON_ERROR),
+            'new_value' => $after === null ? null : json_encode($after, JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+        ]);
+    }
+}

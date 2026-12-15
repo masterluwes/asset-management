@@ -7,7 +7,10 @@
                 'profile' => route('profile'),
                 'properties' => route('hams.properties.index'),
                 'provisioning' => route('hams.properties.index').'#create',
-            ] : (request()->attributes->get('hamsManaged') ? ['profile' => route('profile')] : array_filter([
+            ] : (request()->attributes->get('hamsManaged') ? [
+                'profile' => route('profile'),
+                'locations' => route('hams.locations.index'),
+            ] : array_filter([
                 'profile' => route('profile'),
                 'personalAssets' => route('view-assets'),
                 'assets' => auth()->user()->can('index', \App\Models\Asset::class) ? route('hardware.index') : null,

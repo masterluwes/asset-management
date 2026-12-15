@@ -1107,6 +1107,19 @@ Route::middleware(['auth', 'can:superuser'])->prefix('properties')->name('hams.p
         Route::post('{property}/members/{member}/revoke', 'revoke')->whereNumber(['property', 'member'])->name('revoke');
     });
 
+// Floors and rooms of the signed-in user's property; the controller enforces role and property.
+Route::middleware(['auth'])->prefix('floors-and-rooms')->name('hams.locations.')
+    ->controller(\App\Http\Controllers\HamsLocationController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('floors', 'storeFloor')->name('floors.store');
+        Route::patch('floors/{floor}', 'updateFloor')->whereNumber('floor')->name('floors.update');
+        Route::delete('floors/{floor}', 'destroyFloor')->whereNumber('floor')->name('floors.destroy');
+        Route::post('rooms', 'storeRoom')->name('rooms.store');
+        Route::post('rooms/range', 'storeRange')->name('rooms.range');
+        Route::patch('rooms/{room}', 'updateRoom')->whereNumber('room')->name('rooms.update');
+        Route::delete('rooms/{room}', 'destroyRoom')->whereNumber('room')->name('rooms.destroy');
+    });
+
 // HAMS workspace, locked to the signed-in user's role (see User::hamsRole()).
 Route::middleware(['auth'])->get('workspace', function () {
     $role = auth()->user()->hamsRole();
