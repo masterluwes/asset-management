@@ -1,8 +1,13 @@
 DirectoryIndex index.html
-<RequireAny>
-    Require local
-    <RequireAll>
-        Require ip 172.19.0.1
-        Require expr "%{HTTP_HOST} == 'localhost:8000' || %{HTTP_HOST} == '127.0.0.1:8000'"
-    </RequireAll>
-</RequireAny>
+
+# Only the development preview page is local-only. The CSS and JS in this folder are
+# also used by the real sign-in page and /workspace, so they must load for everyone.
+<Files "index.html">
+    <RequireAny>
+        Require local
+        <RequireAll>
+            Require ip 172.19.0.1
+            Require expr "%{HTTP_HOST} == 'localhost:8000' || %{HTTP_HOST} == '127.0.0.1:8000'"
+        </RequireAll>
+    </RequireAny>
+</Files>

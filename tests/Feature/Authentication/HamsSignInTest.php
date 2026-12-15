@@ -4,6 +4,7 @@ namespace Tests\Feature\Authentication;
 
 use App\Models\Group;
 use App\Models\User;
+use Illuminate\Support\Facades\Hash;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -35,6 +36,53 @@ class HamsSignInTest extends TestCase
             ->assertSee('Access your property workspace.')
             ->assertSee('hams/workspace.css')
             ->assertSee('name="username"', false);
+    }
+
+    public function test_login_page_keeps_remember_me_and_autocomplete_setting()
+    {
+        User::factory()->create();
+        config(['auth.login_autocomplete' => false]);
+
+        $this->get(route('login'))
+            ->assertSee('name="remember"', false)
+            ->assertSee('autocomplete="off"', false)
+            ->assertDontSee('autocomplete="on"', false);
+    }
+
+    public function test_login_page_shows_login_note_google_and_saml_when_configured()
+    {
+        User::factory()->create();
+        $this->settings->set([
+            'login_note' => 'Use your hotel email',
+            'google_login' => '1',
+            'google_client_id' => 'hams.apps.googleusercontent.com',
+            'google_client_secret' => 'client-secret',
+            'saml_enabled' => '1',
+        ]);
+
+        $this->get(route('login'))
+            ->assertSee('Use your hotel email')
+            ->assertSee(route('google.redirect'), false)
+            ->assertSee(route('saml.login'), false);
+    }
+
+    public function test_login_page_hides_google_and_saml_when_not_configured()
+    {
+        User::factory()->create();
+
+        $this->get(route('login'))
+            ->assertDontSee(route('google.redirect'), false)
+            ->assertDontSee(route('saml.login'), false);
+    }
+
+    public function test_dev_preview_link_only_shows_in_local_environment()
+    {
+        User::factory()->create();
+
+        $this->get(route('login'))->assertDontSee('hams/index.html', false);
+
+        $this->app['env'] = 'local';
+        $this->get(route('login'))->assertSee('hams/index.html', false);
     }
 
     #[DataProvider('roles')]
@@ -79,6 +127,43 @@ class HamsSignInTest extends TestCase
         $this->post('/login', ['username' => 'person@hams.test', 'password' => 'password']);
 
         $this->assertGuest();
+    }
+
+    public function test_password_set_by_admin_is_stored_hashed_and_signs_in()
+    {
+        $this->actingAs(User::factory()->createUsers()->viewUsers()->create())
+            ->post(route('users.store'), [
+                'first_name' => 'New',
+                'last_name' => 'Staff',
+                'username' => 'new.staff@hams.test',
+                'password' => 'Plain-Text-Pass-123!',
+                'password_confirmation' => 'Plain-Text-Pass-123!',
+                'activated' => '1',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $stored = User::where('username', 'new.staff@hams.test')->firstOrFail()->password;
+        $this->assertNotSame('Plain-Text-Pass-123!', $stored);
+        $this->assertStringStartsWith('$2y$', $stored);
+        $this->assertTrue(Hash::check('Plain-Text-Pass-123!', $stored));
+
+        auth()->logout();
+        $this->post('/login', ['username' => 'new.staff@hams.test', 'password' => 'Plain-Text-Pass-123!']);
+        $this->assertAuthenticated();
+    }
+
+    public function test_signing_out_ends_the_session()
+    {
+        $this->hamsUser('Staff');
+
+        $this->post('/login', ['username' => 'person@hams.test', 'password' => 'password'])
+            ->assertRedirect(route('hams.workspace'));
+        $this->assertAuthenticated();
+
+        $this->post(route('logout.post'))->assertRedirect(route('login'));
+
+        $this->assertGuest();
+        $this->get(route('hams.workspace'))->assertRedirect(route('login'));
     }
 
     public function test_workspace_requires_sign_in()
