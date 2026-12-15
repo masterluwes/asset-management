@@ -36,8 +36,7 @@ class GlobalLookupCrossTenantDeleteFmcsTest extends TestCase
 
         $this->actingAsForApi($actorInA)
             ->deleteJson(route('api.models.destroy', $model))
-            ->assertOk()
-            ->assertStatusMessageIs('error');
+            ->assertForbidden();
 
         $this->assertNotSoftDeleted($model);
     }
@@ -53,8 +52,7 @@ class GlobalLookupCrossTenantDeleteFmcsTest extends TestCase
 
         $this->actingAsForApi($actorInA)
             ->deleteJson(route('api.statuslabels.destroy', $statuslabel))
-            ->assertOk()
-            ->assertStatusMessageIs('error');
+            ->assertForbidden();
 
         $this->assertNotSoftDeleted($statuslabel);
     }
@@ -70,8 +68,7 @@ class GlobalLookupCrossTenantDeleteFmcsTest extends TestCase
 
         $this->actingAsForApi($actorInA)
             ->deleteJson(route('api.categories.destroy', $category))
-            ->assertOk()
-            ->assertStatusMessageIs('error');
+            ->assertForbidden();
 
         $this->assertNotSoftDeleted($category);
     }
@@ -87,8 +84,7 @@ class GlobalLookupCrossTenantDeleteFmcsTest extends TestCase
 
         $this->actingAsForApi($actorInA)
             ->deleteJson(route('api.manufacturers.destroy', $manufacturer))
-            ->assertOk()
-            ->assertStatusMessageIs('error');
+            ->assertForbidden();
 
         $this->assertNotSoftDeleted($manufacturer);
     }

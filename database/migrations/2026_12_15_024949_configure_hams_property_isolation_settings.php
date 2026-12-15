@@ -28,6 +28,7 @@ return new class extends Migration
 
     public function down(): void
     {
+        // The old alert_email can't be restored because up() cleared it without keeping a copy.
         DB::table('settings')->update([
             'full_multiple_companies_support' => 0,
             'scope_locations_fmcs' => 0,

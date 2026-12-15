@@ -321,7 +321,7 @@ class Handler extends ExceptionHandler
                 'user_id' => $user->id,
                 'username' => $user->username,
                 'method' => $request->method(),
-                'url' => $request->fullUrl(),
+                'url' => $request->url(),
                 'ip' => $request->ip(),
                 'model' => $modelClass,
                 'ids' => $ids,

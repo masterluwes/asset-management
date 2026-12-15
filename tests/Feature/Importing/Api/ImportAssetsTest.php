@@ -970,7 +970,7 @@ class ImportAssetsTest extends ImportDataTestCase implements TestsPermissionsReq
             User::factory()->createAssets()->editAssets()->canImport()->create(),
         );
 
-        $importFileBuilder = ImportFileBuilder::new([
+        $importFileBuilder = ImportFileBuilder::new(ImportFileBuilder::existingSharedListValues() + [
             'companyName' => $company->name,
             'assigneeUsername' => 'phantom-floater-user',
             'assigneeFullName' => 'Phantom Floater',

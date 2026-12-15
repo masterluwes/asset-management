@@ -83,6 +83,13 @@ class IndexSetupTest extends TestCase
             ->assertSessionHas('success');
 
         $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseHas('settings', [
+            'full_multiple_companies_support' => 1,
+            'scope_locations_fmcs' => 1,
+            'null_company_is_floater' => 0,
+            'alerts_enabled' => 0,
+            'alert_email' => '',
+        ]);
 
     }
 }
