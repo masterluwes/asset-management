@@ -57,7 +57,7 @@ class HamsInspectionHistoryTest extends TestCase
         $room = $this->room('301');
         foreach (range(1, 22) as $day) {
             DB::table('hams_inspections')->insert(['company_id' => $this->property, 'room_id' => $room, 'checklist_id' => $day,
-                'inspector_id' => 1, 'inspector_name' => 'Someone', 'inspector_role' => 'staff', 'submitted_at' => "2026-10-$day 08:00:00"]);
+                'inspector_id' => 1, 'inspector_name' => 'Someone', 'inspector_role' => 'staff', 'submitted_at' => sprintf('2026-10-%02d 08:00:00', $day)]);
         }
 
         $this->assertCount(20, $this->get(route('hams.inspections.history', $room))->viewData('inspections'));
