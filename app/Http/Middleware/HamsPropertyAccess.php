@@ -63,7 +63,7 @@ class HamsPropertyAccess
                     return $next($request);
                 }
             }
-            $allowed = $request->routeIs('home', 'hams.workspace', 'hams.locations.*', 'logout.*', 'login', 'profile',
+            $allowed = $request->routeIs('home', 'hams.workspace', 'hams.locations.*', 'hams.assets.*', 'logout.*', 'login', 'profile',
                 'account.password.*', 'api.users.me', 'two-factor*')
                 || $request->is('two-factor', 'two-factor-enroll');
             abort_unless($allowed, 403);

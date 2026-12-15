@@ -30,5 +30,17 @@ td.location-actions {padding:8px}
 .room-name {display:block;font-weight:400;color:var(--muted)}
 .room-list {font-variant-numeric:tabular-nums;line-height:1.7}
 .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.asset-filters {display:grid;grid-template-columns:2fr repeat(4,minmax(0,1fr));gap:12px 16px;padding:18px var(--section-pad);align-items:start}
+.asset-filters small {display:block;font-weight:400;margin-top:4px}
+.filter-actions {grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap}
+.filter-toggle {display:none}
+.filter-count {margin-left:6px;padding:0 7px;border-radius:10px;background:var(--lavender);color:var(--purple);font-size:12px}
+@media(max-width:1100px){.asset-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.asset-search{grid-column:1/-1}}
+@media(max-width:650px){
+  .filter-toggle {display:inline-flex;margin:12px var(--section-pad)}
+  .asset-filters {display:none;grid-template-columns:minmax(0,1fr)}
+  .asset-filters.open {display:grid}
+  .filter-actions .button {flex:1;justify-content:center}
+}
 @media(max-width:1100px){.directory-grid{grid-template-columns:minmax(0,1fr)}.directory-grid #create:target{grid-row:1}}
 @media(max-width:650px){.top-left {font-size:12px;gap:6px}.top .button{padding:6px}.status-options a{padding:10px}}

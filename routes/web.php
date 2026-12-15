@@ -1120,6 +1120,10 @@ Route::middleware(['auth'])->prefix('floors-and-rooms')->name('hams.locations.')
         Route::delete('rooms/{room}', 'destroyRoom')->whereNumber('room')->name('rooms.destroy');
     });
 
+// Searchable asset list of the signed-in user's property; the controller enforces role and property.
+Route::middleware(['auth'])->get('asset-registry', [\App\Http\Controllers\HamsAssetController::class, 'index'])
+    ->name('hams.assets.index');
+
 // HAMS workspace, locked to the signed-in user's role (see User::hamsRole()).
 Route::middleware(['auth'])->get('workspace', function () {
     $role = auth()->user()->hamsRole();

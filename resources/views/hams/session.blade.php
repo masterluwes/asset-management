@@ -10,6 +10,7 @@
             ] : (request()->attributes->get('hamsManaged') ? [
                 'profile' => route('profile'),
                 'locations' => route('hams.locations.index'),
+                'assets' => route('hams.assets.index'),
             ] : array_filter([
                 'profile' => route('profile'),
                 'personalAssets' => route('view-assets'),

@@ -19,6 +19,26 @@ if (propertyForm) {
     event.target.value = event.target.value.trim().toUpperCase();
   });
 }
+// Asset registry: the room picker only offers rooms on the chosen floor.
+const floorPicker = document.querySelector("[data-floor-picker]");
+const roomPicker = document.querySelector("[data-room-picker]");
+if (floorPicker && roomPicker) {
+  const allRooms = [...roomPicker.querySelectorAll("option[data-floor]")];
+  const narrowRooms = () => {
+    const keep = roomPicker.value;
+    roomPicker.replaceChildren(roomPicker.options[0], ...allRooms.filter(o => !floorPicker.value || o.dataset.floor === floorPicker.value));
+    roomPicker.value = [...roomPicker.options].some(o => o.value === keep) ? keep : "";
+  };
+  floorPicker.addEventListener("change", narrowRooms);
+  narrowRooms();
+}
+// Asset registry on phones: the filters fold behind one button.
+const filterToggle = document.querySelector(".filter-toggle");
+filterToggle?.addEventListener("click", () => {
+  const open = filterToggle.getAttribute("aria-expanded") !== "true";
+  filterToggle.setAttribute("aria-expanded", String(open));
+  document.getElementById("asset-filters").classList.toggle("open", open);
+});
 function togglePropertyMenu() {
   const mobile = matchMedia("(max-width:850px)").matches;
   document.body.classList.toggle(mobile ? "drawer" : "collapsed");

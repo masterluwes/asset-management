@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Traits\ResolvesHamsProperty;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,23 +18,13 @@ use Illuminate\View\View;
  */
 class HamsLocationController extends Controller
 {
+    use ResolvesHamsProperty;
+
     public const ROOM_TYPES = ['guest_room', 'public_area', 'back_of_house'];
 
     private const RANGE_LIMIT = 200;
 
-    /**
-     * The one active property of the signed-in user, set by HamsPropertyAccess.
-     * Super Admins never reach operational data.
-     */
-    private function propertyId(bool $manage = false): int
-    {
-        $roles = $manage ? ['property'] : ['property', 'staff', 'maintenance'];
-        abort_unless(in_array(auth()->user()->hamsRole(), $roles, true), 403);
-        $ids = request()->attributes->get('hamsCompanyIds', []);
-        abort_unless(count($ids) === 1, 403);
-
-        return (int) $ids[0];
-    }
+    private const MANAGERS = ['property'];
 
     private function locations(int $property)
     {
@@ -88,7 +79,7 @@ class HamsLocationController extends Controller
 
     public function storeFloor(Request $request): RedirectResponse
     {
-        $property = $this->propertyId(true);
+        $property = $this->propertyId(self::MANAGERS);
         $data = $this->floorFields($request);
         DB::transaction(function () use ($property, $data) {
             $id = DB::table('locations')->insertGetId([
@@ -103,7 +94,7 @@ class HamsLocationController extends Controller
 
     public function updateFloor(Request $request, int $floor): RedirectResponse
     {
-        $property = $this->propertyId(true);
+        $property = $this->propertyId(self::MANAGERS);
         $data = $this->floorFields($request);
         DB::transaction(function () use ($property, $floor, $data) {
             $old = $this->floor($property, $floor, true);
@@ -121,7 +112,7 @@ class HamsLocationController extends Controller
 
     public function destroyFloor(int $floor): RedirectResponse
     {
-        $property = $this->propertyId(true);
+        $property = $this->propertyId(self::MANAGERS);
         DB::transaction(function () use ($property, $floor) {
             $old = $this->floor($property, $floor, true);
             if ($old->hams_used || DB::table('locations')->where('parent_id', $floor)->whereNull('deleted_at')->exists()) {
@@ -150,7 +141,7 @@ class HamsLocationController extends Controller
 
     public function storeRoom(Request $request): RedirectResponse
     {
-        $property = $this->propertyId(true);
+        $property = $this->propertyId(self::MANAGERS);
         $request->merge([
             'number' => is_string($request->number) ? preg_replace('/\s+/', ' ', trim($request->number)) : $request->number,
             'name' => is_string($request->name) ? trim($request->name) : $request->name,
@@ -178,7 +169,7 @@ class HamsLocationController extends Controller
      */
     public function storeRange(Request $request): View|RedirectResponse
     {
-        $property = $this->propertyId(true);
+        $property = $this->propertyId(self::MANAGERS);
         $data = $request->validate([
             'floor_id' => ['required', 'integer'],
             'from' => ['required', 'integer', 'min:0', 'max:99999'],
@@ -244,7 +235,7 @@ class HamsLocationController extends Controller
 
     public function updateRoom(Request $request, int $room): RedirectResponse
     {
-        $property = $this->propertyId(true);
+        $property = $this->propertyId(self::MANAGERS);
         $request->merge(['name' => is_string($request->name) ? trim($request->name) : $request->name]);
         $data = $request->validate([
             'name' => ['nullable', 'string', 'max:100'],
@@ -271,7 +262,7 @@ class HamsLocationController extends Controller
 
     public function destroyRoom(int $room): RedirectResponse
     {
-        $property = $this->propertyId(true);
+        $property = $this->propertyId(self::MANAGERS);
         DB::transaction(function () use ($property, $room) {
             $old = $this->room($property, $room, true);
             if ($old->hams_used) {
