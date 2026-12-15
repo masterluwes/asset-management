@@ -12,6 +12,7 @@ use App\Notifications\WelcomeNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PropertyAccessTest extends TestCase
@@ -369,6 +370,71 @@ class PropertyAccessTest extends TestCase
         $this->actingAs($this->superAdmin())
             ->post(route('users.impersonate.start', User::factory()->create()))
             ->assertNotFound();
+    }
+
+    public function test_impersonation_is_turned_off_even_for_the_break_glass_account()
+    {
+        $target = $this->member('Staff', Company::factory()->create());
+
+        $this->actingAs(User::factory()->superuser()->create())
+            ->post(route('users.impersonate.start', $target), ['note' => 'Checking their screen'])
+            ->assertNotFound();
+
+        $this->assertNull(session('impersonator_id'));
+    }
+
+    public static function lowerRoles(): array
+    {
+        return [
+            'property admin' => ['Property Admin'],
+            'staff' => ['Staff'],
+            'maintenance personnel' => ['Maintenance Personnel'],
+        ];
+    }
+
+    #[DataProvider('lowerRoles')]
+    public function test_lower_roles_cannot_use_any_user_access_action(string $group)
+    {
+        $company = Company::factory()->create();
+        $actor = $this->member($group, $company);
+        $colleague = $this->member('Staff', $company);
+        $revoked = $this->member('Staff', $company, ['activated' => 0]);
+        Notification::fake();
+        $this->actingAs($actor);
+
+        $this->post(route('hams.access.store'), ['first_name' => 'Eve', 'email' => 'eve@hams.test', 'company_id' => $company->id])->assertForbidden();
+        $this->post(route('hams.access.property-admin', $actor), ['reason' => 'Promote myself'])->assertForbidden();
+        $this->post(route('hams.access.property-admin', $colleague), ['reason' => 'Promote'])->assertForbidden();
+        $this->post(route('hams.access.revoke', $colleague), ['reason' => 'x'])->assertForbidden();
+        $this->post(route('hams.access.restore', $revoked), ['reason' => 'x'])->assertForbidden();
+        $this->post(route('hams.access.resend', $colleague))->assertForbidden();
+
+        $this->assertDatabaseMissing('users', ['email' => 'eve@hams.test']);
+        $this->assertSame($actor->hamsRole(), $actor->fresh()->hamsRole());
+        $this->assertSame('staff', $colleague->fresh()->hamsRole());
+        $this->assertTrue($colleague->fresh()->isActivated());
+        $this->assertFalse($revoked->fresh()->isActivated());
+        Notification::assertNothingSent();
+    }
+
+    public function test_super_admin_cannot_raise_a_groups_permissions_or_create_users_in_snipe_it()
+    {
+        $superAdmin = $this->superAdmin();
+        $group = Group::where('name', 'Super Admin')->first();
+
+        $this->actingAs($superAdmin)
+            ->put(route('groups.update', $group), ['name' => 'Super Admin', 'permission' => ['superuser' => '1']])
+            ->assertForbidden();
+        $this->actingAs($superAdmin)
+            ->post(route('users.store'), ['first_name' => 'Eve', 'username' => 'eve', 'permission' => ['superuser' => '1']])
+            ->assertForbidden();
+        $this->actingAsForApi($superAdmin)
+            ->patchJson(route('api.groups.update', $group), ['permissions' => ['superuser' => '1']])
+            ->assertForbidden();
+
+        $this->assertSame('{}', $group->fresh()->permissions);
+        $this->assertFalse($superAdmin->fresh()->isSuperUser());
+        $this->assertDatabaseMissing('users', ['username' => 'eve']);
     }
 
     public function test_super_admin_cannot_invite_another_super_admin()
