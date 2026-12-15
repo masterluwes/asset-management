@@ -84,6 +84,25 @@ class PropertyUsersTest extends TestCase
         $this->assertDatabaseHas('action_logs', ['item_id' => $invited->id, 'action_type' => ActionType::Invited->value, 'created_by' => $this->propertyAdmin->id]);
     }
 
+    public function test_property_admin_invites_maintenance_personnel_without_extra_permissions()
+    {
+        Notification::fake();
+
+        $this->actingAs($this->propertyAdmin)->post(route('hams.users.store'), [
+            'first_name' => 'Rob',
+            'email' => 'rob@harborhouse.test',
+            'role' => 'maintenance',
+        ])->assertRedirect(route('hams.users.index'));
+
+        $invited = User::where('email', 'rob@harborhouse.test')->firstOrFail();
+        $this->assertSame('maintenance', $invited->hamsRole());
+        $this->assertSame([$this->property->id], $invited->companies->pluck('id')->all());
+        foreach (User::HAMS_PERMISSIONS as $permission) {
+            $this->assertFalse($invited->hasAccess($permission));
+        }
+        Notification::assertSentTo($invited, WelcomeNotification::class);
+    }
+
     /**
      * @return array<string, array{0: array<string, mixed>, 1: string}>
      */
