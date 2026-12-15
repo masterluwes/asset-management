@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'title' => 'Room inspections',
+    'intro' => 'Pick a floor, then a room, to see every asset that should be in it.',
+    'choose_floor' => 'Choose a floor',
+    'choose_room' => 'Choose a room',
+    'no_floors' => 'No floors have been added yet.',
+    'no_rooms' => 'No rooms on this floor can be inspected.',
+    'never_inspected' => 'Never inspected',
+    'last_inspected' => 'Last inspected :date',
+    'due' => 'Due',
+    'interval' => 'Inspect each room every',
+    'interval_days' => 'days',
+    'interval_save' => 'Save',
+    'interval_saved' => 'Inspection interval saved.',
+    'back_to_rooms' => 'Back to rooms',
+    'checklist' => 'Room :room checklist',
+    'opened_recently' => ':name opened this room for inspection at :time. You can still continue.',
+    'asset_count' => '{1} 1 asset should be in this room|[0,*] :count assets should be in this room',
+    'no_assets' => 'No assets in this room',
+    'no_assets_hint' => 'There is nothing to inspect or submit.',
+    'tag' => 'Tag',
+    'model' => 'Model',
+    'old_label' => 'Old label',
+];

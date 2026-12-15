@@ -1124,6 +1124,15 @@ Route::middleware(['auth'])->prefix('floors-and-rooms')->name('hams.locations.')
 Route::middleware(['auth'])->get('asset-registry', [\App\Http\Controllers\HamsAssetController::class, 'index'])
     ->name('hams.assets.index');
 
+// Room inspections of the signed-in user's property; the controller enforces role and property.
+Route::middleware(['auth'])->prefix('inspections')->name('hams.inspections.')
+    ->controller(\App\Http\Controllers\HamsInspectionController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::patch('interval', 'updateInterval')->name('interval');
+        Route::post('rooms/{room}', 'open')->whereNumber('room')->name('open');
+        Route::get('checklists/{checklist}', 'checklist')->whereNumber('checklist')->name('checklist');
+    });
+
 // HAMS workspace, locked to the signed-in user's role (see User::hamsRole()).
 Route::middleware(['auth'])->get('workspace', function () {
     $role = auth()->user()->hamsRole();
