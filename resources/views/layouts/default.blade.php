@@ -405,7 +405,7 @@
                         <div data-workflow="navigation"></div>
                     </nav>
                     <details class="hams-more">
-                        <summary><i class="fas fa-ellipsis-h" aria-hidden="true"></i> {{ trans('general.hams_more') }}</summary>
+                        <summary class="hams-more-toggle"><i class="fas fa-ellipsis-h" aria-hidden="true"></i> {{ trans('general.hams_more') }}</summary>
                 @endif
                 <!-- sidebar: style can be found in sidebar.less -->
                 <section class="sidebar">

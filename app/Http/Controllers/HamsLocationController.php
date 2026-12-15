@@ -49,6 +49,17 @@ class HamsLocationController extends Controller
         return $room;
     }
 
+    /**
+     * Whether a floor or room has ever held an asset, deleted assets included.
+     * The hams_used flag is set by MySQL triggers; other drivers rely on the asset check.
+     */
+    private function hasBeenUsed(object $location): bool
+    {
+        return (bool) $location->hams_used || DB::table('assets')
+            ->where(fn ($query) => $query->where('location_id', $location->id)->orWhere('rtd_location_id', $location->id))
+            ->exists();
+    }
+
     public static function roomKey(string $number): string
     {
         return strtoupper(preg_replace('/\s+/', '', $number));
@@ -115,7 +126,7 @@ class HamsLocationController extends Controller
         $property = $this->propertyId(self::MANAGERS);
         DB::transaction(function () use ($property, $floor) {
             $old = $this->floor($property, $floor, true);
-            if ($old->hams_used || DB::table('locations')->where('parent_id', $floor)->whereNull('deleted_at')->exists()) {
+            if ($this->hasBeenUsed($old) || DB::table('locations')->where('parent_id', $floor)->whereNull('deleted_at')->exists()) {
                 throw ValidationException::withMessages(['floor' => trans('hams/locations.floor_not_removable')]);
             }
             DB::table('locations')->where('id', $floor)->update(['deleted_at' => now(), 'updated_at' => now()]);
@@ -265,7 +276,7 @@ class HamsLocationController extends Controller
         $property = $this->propertyId(self::MANAGERS);
         DB::transaction(function () use ($property, $room) {
             $old = $this->room($property, $room, true);
-            if ($old->hams_used) {
+            if ($this->hasBeenUsed($old)) {
                 throw ValidationException::withMessages(['room' => trans('hams/locations.room_not_removable')]);
             }
             DB::table('locations')->where('id', $room)

@@ -30,6 +30,7 @@ td.location-actions {padding:8px}
 .room-name {display:block;font-weight:400;color:var(--muted)}
 .room-list {font-variant-numeric:tabular-nums;line-height:1.7}
 .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.result-count {margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 .intro-row {display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-start;justify-content:space-between}
 .intro-row .button {margin-bottom:16px}
 .register-panel {max-width:760px}

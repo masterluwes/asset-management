@@ -25,15 +25,21 @@ final class CompanyableScope implements Scope
         $ids = request()->attributes->get('hamsCompanyIds');
         if (is_array($ids)) {
             if ($model instanceof Company) {
-                return $builder->whereIn($model->qualifyColumn('id'), $ids)->where('property_active', true);
+                $builder->whereIn($model->qualifyColumn('id'), $ids)->where('property_active', true);
+
+                return;
             }
             if ($model instanceof User) {
-                return $builder->whereIn($model->qualifyColumn('id'), function ($query) use ($ids) {
+                $builder->whereIn($model->qualifyColumn('id'), function ($query) use ($ids) {
                     $query->select('user_id')->from('company_user')->whereIn('company_id', $ids);
                 });
+
+                return;
             }
 
-            return $builder->whereIn($model->qualifyColumn('company_id'), $ids);
+            $builder->whereIn($model->qualifyColumn('company_id'), $ids);
+
+            return;
         }
 
         return Company::scopeCompanyables($builder);

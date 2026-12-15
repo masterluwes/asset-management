@@ -99,10 +99,12 @@ class HamsAssetController extends Controller
         $query = DB::table('companies')->where('id', $property);
         $code = ($lock ? $query->lockForUpdate() : $query)->value('property_code');
         $prefix = $code.'-';
-        // Soft-deleted assets count too, so a tag is never handed out twice.
-        $last = DB::table('assets')->where('asset_tag', 'like', addcslashes($prefix, '%_\\').'%')
-            ->whereRaw('SUBSTRING(asset_tag, ?) REGEXP ?', [strlen($prefix) + 1, '^[0-9]+$'])
-            ->max(DB::raw('CAST(SUBSTRING(asset_tag, '.(strlen($prefix) + 1).') AS UNSIGNED)'));
+        // Soft-deleted assets count too, so a tag is never handed out twice. Parsed in PHP to work on every driver.
+        $last = DB::table('assets')->where('asset_tag', 'like', addcslashes($prefix, '%_\\').'%')->pluck('asset_tag')
+            ->map(fn ($tag) => substr($tag, strlen($prefix)))
+            ->filter(fn ($number) => ctype_digit($number))
+            ->map(fn ($number) => (int) $number)
+            ->max() ?? 0;
 
         return $prefix.str_pad((string) ($last + 1), 5, '0', STR_PAD_LEFT);
     }

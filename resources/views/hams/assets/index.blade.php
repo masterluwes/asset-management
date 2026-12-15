@@ -56,7 +56,7 @@
             </section>
 
             <section class="panel">
-                <header class="panel-head"><h2 role="status">{{ trans_choice('hams/assets.count', $assets->total(), ['count' => number_format($assets->total())]) }}</h2></header>
+                <header class="panel-head"><h2>{{ trans('hams/assets.results') }}</h2><p class="result-count" role="status">{{ trans_choice('hams/assets.count', $assets->total(), ['count' => number_format($assets->total())]) }}</p></header>
                 @if ($assets->isEmpty())
                     <div class="empty">
                         <strong>{{ trans('hams/assets.none') }}</strong>

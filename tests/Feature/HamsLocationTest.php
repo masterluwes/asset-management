@@ -124,13 +124,6 @@ class HamsLocationTest extends TestCase
         $floor = $this->floor('1');
         $used = $this->room($floor, '101');
         $empty = $this->room($floor, '102');
-
-        try {
-            Asset::factory()->create(['company_id' => $property, 'location_id' => $floor]);
-            $this->fail('An asset was placed directly on a floor.');
-        } catch (QueryException $exception) {
-            $this->assertStringContainsString('only be placed in a room', $exception->getMessage());
-        }
         Asset::factory()->create(['company_id' => $property, 'location_id' => $used, 'rtd_location_id' => $used]);
 
         $this->delete('/floors-and-rooms/rooms/'.$used)->assertSessionHasErrors('room');
@@ -146,7 +139,7 @@ class HamsLocationTest extends TestCase
         $this->assertDatabaseHas('hams_location_history', ['location_id' => $used, 'action' => 'Room set out of service']);
     }
 
-    public function test_other_properties_are_refused_and_shape_is_enforced()
+    public function test_other_properties_are_refused()
     {
         $this->member($this->property('MNL-01'));
         $floor = $this->floor('1');
@@ -156,7 +149,27 @@ class HamsLocationTest extends TestCase
         $this->post('/floors-and-rooms/rooms', ['floor_id' => $floor, 'number' => '9', 'type' => 'guest_room'])->assertNotFound();
         $this->patch('/floors-and-rooms/rooms/'.$room, ['name' => 'Taken', 'status' => 'in_service'])->assertNotFound();
         $this->delete('/floors-and-rooms/floors/'.$floor)->assertNotFound();
+    }
 
+    /**
+     * Writes that bypass the HAMS screens are stopped by MySQL triggers, which other drivers do not have.
+     */
+    public function test_database_enforces_rooms_only_two_levels_and_append_only_history()
+    {
+        if (! in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('Enforced by MySQL triggers.');
+        }
+        $property = $this->property('MNL-01');
+        $this->member($property);
+        $floor = $this->floor('1');
+        $room = $this->room($floor, '101');
+
+        try {
+            Asset::factory()->create(['company_id' => $property, 'location_id' => $floor]);
+            $this->fail('An asset was placed directly on a floor.');
+        } catch (QueryException $exception) {
+            $this->assertStringContainsString('only be placed in a room', $exception->getMessage());
+        }
         foreach ([['hams_type' => 'room', 'parent_id' => null], ['hams_type' => null, 'parent_id' => $room]] as $row) {
             try {
                 DB::table('locations')->insert($row + ['name' => 'Nested', 'company_id' => null]);

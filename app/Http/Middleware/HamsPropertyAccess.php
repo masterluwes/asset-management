@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Helpers\Helper;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,19 +17,16 @@ class HamsPropertyAccess
             return $next($request);
         }
 
-        if (! $user->isActivated() || ! $user->hasActivePropertyAccess()) {
+        // Deactivated accounts are handled by CheckUserIsActivated, which runs first.
+        // API tokens are not revoked: the 401 blocks them while the property is off, and reactivation restores them.
+        if (! $user->hasActivePropertyAccess()) {
             if ($request->hasSession()) {
                 Auth::guard('web')->logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
             }
             if ($request->is('api/*') || $request->expectsJson() || $request->bearerToken()) {
-                $token = $user->token();
-                if ($token && method_exists($token, 'revoke')) {
-                    $token->revoke();
-                }
-
-                return response()->json(['message' => 'Unauthenticated.'], 401);
+                return response()->json(Helper::formatStandardApiResponse('error', null, trans('general.unauthorized')), 401);
             }
 
             return redirect()->route('login')->with('error', trans('auth/message.account_not_found'));
