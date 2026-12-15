@@ -24,13 +24,6 @@ class PropertyUsersController extends Controller
 {
     use ManagesHamsAccounts;
 
-    /** Extra HAMS permissions a Property Admin may turn on, and the permission key each one sets on the account. */
-    public const PERMISSIONS = [
-        'manage_assets' => 'assets.edit',
-        'verify_repairs' => 'hams.verify_repairs',
-        'export_records' => 'hams.export_records',
-    ];
-
     /** Group behind each role a Property Admin may give. */
     private const ROLE_GROUPS = ['staff' => 'Staff', 'maintenance' => 'Maintenance Personnel'];
 
@@ -82,10 +75,10 @@ class PropertyUsersController extends Controller
     {
         $user = $this->person($userId);
         $old = $this->grantedPermissions($user);
-        $new = array_values(array_intersect(array_keys(self::PERMISSIONS), (array) $request->input('permissions', [])));
+        $new = array_values(array_intersect(array_keys(User::HAMS_PERMISSIONS), (array) $request->input('permissions', [])));
 
         if ($old !== $new) {
-            $others = array_diff_key((array) $user->decodePermissions(), array_flip(self::PERMISSIONS));
+            $others = array_diff_key((array) $user->decodePermissions(), array_flip(User::HAMS_PERMISSIONS));
             $user->permissions = json_encode((object) ($others + $this->grants($new)));
             $user->saveQuietly();
             $this->log($user, ActionType::PermissionsChanged, null, ['permissions' => ['old' => $this->labels($old), 'new' => $this->labels($new)]]);
@@ -173,7 +166,7 @@ class PropertyUsersController extends Controller
     {
         $permissions = (array) $user->decodePermissions();
 
-        return array_keys(array_filter(self::PERMISSIONS, fn (string $key) => (int) ($permissions[$key] ?? 0) === 1));
+        return array_keys(array_filter(User::HAMS_PERMISSIONS, fn (string $key) => (int) ($permissions[$key] ?? 0) === 1));
     }
 
     /**
@@ -182,7 +175,7 @@ class PropertyUsersController extends Controller
      */
     private function grants(array $permissions): array
     {
-        return collect($permissions)->mapWithKeys(fn (string $permission) => [self::PERMISSIONS[$permission] => '1'])->all();
+        return collect($permissions)->mapWithKeys(fn (string $permission) => [User::HAMS_PERMISSIONS[$permission] => '1'])->all();
     }
 
     /**

@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Models\User;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 /**
  * Turning a Staff or Maintenance Personnel account's extra HAMS permissions on or off.
@@ -12,9 +14,16 @@ class PropertyUserPermissionsRequest extends Request
 {
     protected $rules = [
         'permissions' => 'nullable|array',
-        // Keep in step with PropertyUsersController::PERMISSIONS.
-        'permissions.*' => 'in:manage_assets,verify_repairs,export_records',
     ];
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        // Only the HAMS permission list; an admin permission or any other key is refused.
+        return $this->rules + ['permissions.*' => Rule::in(array_keys(User::HAMS_PERMISSIONS))];
+    }
 
     public function authorize(): bool
     {

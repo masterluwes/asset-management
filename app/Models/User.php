@@ -1038,6 +1038,17 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
      * A Snipe-IT superuser is the break-glass system account, not one of the four roles,
      * so it gets null and uses the Snipe-IT admin pages.
      */
+    /**
+     * HAMS extra permissions a Property Admin may turn on for their Staff and Maintenance Personnel, and the
+     * Snipe-IT permission key each one sets. This is everything a Property Admin can give, so never add an
+     * admin key (admin, superuser, users.*, groups, settings, import) here.
+     */
+    public const HAMS_PERMISSIONS = [
+        'manage_assets' => 'assets.edit',
+        'verify_repairs' => 'hams.verify_repairs',
+        'export_records' => 'hams.export_records',
+    ];
+
     public function hamsRole(): ?string
     {
         if ($this->isSuperUser()) {

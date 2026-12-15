@@ -162,6 +162,44 @@ class PropertyUsersTest extends TestCase
         $this->assertFalse($staff->isSuperUser());
     }
 
+    public function test_no_hams_permission_gives_admin_power()
+    {
+        $staff = $this->member('Staff', $this->property);
+        $staff->forceFill(['permissions' => json_encode(array_fill_keys(User::HAMS_PERMISSIONS, '1'))])->saveQuietly();
+        $staff = $staff->fresh();
+
+        $this->assertTrue($staff->hasAccess('assets.edit'));
+        $this->assertFalse($staff->isAdmin());
+        $this->assertFalse($staff->isSuperUser());
+        $this->assertFalse($staff->can('admin'));
+        foreach (['import', 'reports.view', 'activity.view', 'manage-property-users', 'manage-property-access'] as $adminAbility) {
+            $this->assertFalse($staff->can($adminAbility), $adminAbility);
+        }
+        $this->assertFalse($staff->can('create', User::class));
+        $this->assertFalse($staff->can('update', $this->propertyAdmin));
+        $this->assertFalse($staff->can('update', Group::first()));
+    }
+
+    public function test_property_admin_cannot_give_admin_power_through_snipe_it_pages_or_the_api()
+    {
+        $staff = $this->member('Staff', $this->property);
+        $staffGroup = Group::where('name', 'Staff')->first();
+
+        $this->actingAs($this->propertyAdmin)
+            ->put(route('users.update', $staff), ['first_name' => $staff->first_name, 'username' => $staff->username, 'permission' => ['superuser' => '1', 'admin' => '1']])
+            ->assertForbidden();
+        $this->put(route('groups.update', $staffGroup), ['name' => 'Staff', 'permission' => ['admin' => '1']])->assertForbidden();
+        $this->actingAsForApi($this->propertyAdmin)
+            ->patchJson(route('api.users.update', $staff), ['permissions' => ['superuser' => '1']])
+            ->assertForbidden();
+        $this->patchJson(route('api.groups.update', $staffGroup), ['permissions' => ['admin' => '1']])->assertForbidden();
+
+        $this->assertFalse($staff->fresh()->isSuperUser());
+        $this->assertFalse($staff->fresh()->isAdmin());
+        $this->assertSame('{}', $staffGroup->fresh()->permissions);
+        $this->assertFalse($this->propertyAdmin->fresh()->isAdmin());
+    }
+
     public function test_property_admin_cannot_reach_other_properties_property_admins_or_themselves()
     {
         $elsewhere = $this->member('Staff', Company::factory()->create());
