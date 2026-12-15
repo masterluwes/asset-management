@@ -119,6 +119,14 @@ $config = [
             'days' => 30,
         ],
 
+        // HAMS: blocked cross-property requests (TI2-70)
+        'security' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/security.log'),
+            'level' => 'warning',
+            'days' => 90,
+        ],
+
         // Sync-adapter log
         'sync-adapters' => [
             'driver' => 'single',

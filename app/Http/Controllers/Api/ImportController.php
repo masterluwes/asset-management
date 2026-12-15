@@ -7,7 +7,11 @@ use App\Helpers\Helper;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ItemImportRequest;
 use App\Http\Transformers\ImportsTransformer;
+use App\Models\AssetModel;
+use App\Models\Category;
+use App\Models\Company;
 use App\Models\Import;
+use App\Models\Manufacturer;
 use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
@@ -279,6 +283,17 @@ class ImportController extends Controller
     public function process(ItemImportRequest $request, $import_id): JsonResponse
     {
         $this->authorize('import');
+
+        // Shared lists can only be created by those allowed to create them outside the importer (TI2-69).
+        $sharedListModel = [
+            'category' => Category::class,
+            'manufacturer' => Manufacturer::class,
+            'assetModel' => AssetModel::class,
+        ][$request->input('import-type')] ?? null;
+
+        if ($sharedListModel && Company::isFullMultipleCompanySupportEnabled()) {
+            $this->authorize('create', $sharedListModel);
+        }
 
         // Demo mode: uploads stay blocked at store(), but superadmins can
         // still process the seeded sample imports so the demo shows off
