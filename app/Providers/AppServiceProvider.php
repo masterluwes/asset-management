@@ -73,6 +73,13 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
+        // HAMS assets are retired, never deleted (FR-05): refused for every role, page, bulk action and API call.
+        \App\Models\Asset::deleting(function (\App\Models\Asset $asset) {
+            if (\Illuminate\Support\Facades\DB::table('companies')->where('id', $asset->company_id)->whereNotNull('property_code')->exists()) {
+                abort(403, trans('hams/assets.no_delete'));
+            }
+        });
+
         // Signed-in users who open a guest-only page (e.g. /login) go back to their HAMS workspace.
         RedirectIfAuthenticated::redirectUsing(
             fn ($request) => $request->user()?->hamsRole() ? route('hams.workspace') : route('home')

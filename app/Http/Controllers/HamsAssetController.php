@@ -37,12 +37,12 @@ class HamsAssetController extends Controller
         return view('hams.assets.create', [
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
             'nextTag' => $this->nextTag($property),
-            'models' => $this->models()->orderBy('categories.name')->orderBy('models.name')
+            'models' => self::models()->orderBy('categories.name')->orderBy('models.name')
                 ->get(['models.id', 'models.name', 'categories.name as type']),
             'floors' => (clone $rooms)->where('hams_type', 'floor')->orderBy('hams_sort_order')->orderBy('name')->get(['id', 'name']),
             'rooms' => $rooms->where('hams_type', 'room')->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key')
                 ->get(['id', 'parent_id', 'hams_room_number', 'name', 'hams_out_of_service']),
-            'statuses' => $this->statuses()->orderBy('name')->get(['id', 'name']),
+            'statuses' => self::statuses()->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -56,26 +56,13 @@ class HamsAssetController extends Controller
             $request->only('name', 'serial', 'old_label')));
         $this->logOtherPropertyLocation($property, $request->input('room_id'));
         $data = $request->validate([
-            'model_id' => ['required', 'integer', Rule::exists('models', 'id')->where(fn ($q) => $q->whereNull('deleted_at')
-                ->whereIn('category_id', DB::table('categories')->where('category_type', 'asset')->whereNull('deleted_at')->select('id')))],
-            'status_id' => ['required', 'integer', Rule::exists('status_labels', 'id')->where(fn ($q) => $q->whereNull('deleted_at')->where('archived', 0))],
-            // A room of another property gets the same answer as a room that does not exist.
-            'room_id' => ['required', 'integer', Rule::exists('locations', 'id')->where(fn ($q) => $q->where('company_id', $property)
-                ->where('hams_type', 'room')->whereNull('deleted_at'))],
+            'model_id' => self::modelRule(),
+            'status_id' => self::statusRule(),
+            'room_id' => self::roomRule($property),
             'name' => ['nullable', 'string', 'max:255'],
-            // Unique within the property, ignoring case; the message never names another property.
-            'serial' => ['nullable', 'string', 'max:191', function (string $attribute, mixed $value, \Closure $fail) use ($property) {
-                if (DB::table('assets')->where('company_id', $property)->whereNull('deleted_at')
-                    ->whereRaw('LOWER(serial) = ?', [mb_strtolower($value)])->exists()) {
-                    $fail(trans('hams/assets.serial_taken'));
-                }
-            }],
+            'serial' => self::serialRule($property),
             'old_label' => ['nullable', 'string', 'max:100'],
-        ], [
-            'model_id.*' => trans('hams/assets.model_invalid'),
-            'status_id.*' => trans('hams/assets.status_invalid'),
-            'room_id.*' => trans('hams/assets.room_invalid'),
-        ]);
+        ], array_map('trans', self::MESSAGES));
 
         $asset = DB::transaction(function () use ($property, $data) {
             $asset = new Asset;
@@ -89,6 +76,7 @@ class HamsAssetController extends Controller
             if (! $asset->save()) {
                 throw ValidationException::withMessages($asset->getErrors()->toArray());
             }
+            HamsAssetRecordController::record($property, $asset->id, 'registered', null, $asset->asset_tag, null);
 
             return $asset;
         });
@@ -116,15 +104,63 @@ class HamsAssetController extends Controller
         return $prefix.str_pad((string) ($last + 1), 5, '0', STR_PAD_LEFT);
     }
 
-    private function models()
+    /** Validation messages shared by registration and editing; none of them names another property. */
+    public const MESSAGES = [
+        'model_id.*' => 'hams/assets.model_invalid',
+        'status_id.*' => 'hams/assets.status_invalid',
+        'room_id.*' => 'hams/assets.room_invalid',
+    ];
+
+    public static function models()
     {
         return DB::table('models')->join('categories', 'categories.id', '=', 'models.category_id')
             ->whereNull('models.deleted_at')->whereNull('categories.deleted_at')->where('categories.category_type', 'asset');
     }
 
-    private function statuses()
+    /** Statuses an asset can be given directly; archived ones (Retired) only come from the Retire action. */
+    public static function statuses()
     {
         return DB::table('status_labels')->whereNull('deleted_at')->where('archived', 0);
+    }
+
+    /** @return array<int, mixed> */
+    public static function modelRule(): array
+    {
+        return ['required', 'integer', Rule::exists('models', 'id')->where(fn ($q) => $q->whereNull('deleted_at')
+            ->whereIn('category_id', DB::table('categories')->where('category_type', 'asset')->whereNull('deleted_at')->select('id')))];
+    }
+
+    /** @return array<int, mixed> */
+    public static function statusRule(): array
+    {
+        return ['required', 'integer', Rule::exists('status_labels', 'id')->where(fn ($q) => $q->whereNull('deleted_at')->where('archived', 0))];
+    }
+
+    /**
+     * A room of another property gets the same answer as a room that does not exist.
+     *
+     * @return array<int, mixed>
+     */
+    public static function roomRule(int $property): array
+    {
+        return ['required', 'integer', Rule::exists('locations', 'id')->where(fn ($q) => $q->where('company_id', $property)
+            ->where('hams_type', 'room')->whereNull('deleted_at'))];
+    }
+
+    /**
+     * Unique within the property, ignoring case; the message never names another property.
+     *
+     * @return array<int, mixed>
+     */
+    public static function serialRule(int $property, ?int $ignoreAsset = null): array
+    {
+        return ['nullable', 'string', 'max:191', function (string $attribute, mixed $value, \Closure $fail) use ($property, $ignoreAsset) {
+            if (DB::table('assets')->where('company_id', $property)->whereNull('deleted_at')
+                ->when($ignoreAsset, fn ($q, $id) => $q->where('id', '!=', $id))
+                ->whereRaw('LOWER(serial) = ?', [mb_strtolower($value)])->exists()) {
+                $fail(trans('hams/assets.serial_taken'));
+            }
+        }];
     }
 
     /**
@@ -189,6 +225,9 @@ class HamsAssetController extends Controller
 
         return view('hams.assets.index', [
             'page' => $roomsOnly ? 'rooms' : 'registry',
+            // Property Admins and Staff with "Manage assets" open an asset to edit or move it.
+            'canManage' => auth()->user()->hamsRole() === 'property'
+                || (auth()->user()->hamsRole() === 'staff' && auth()->user()->hasAccess('assets.edit')),
             'pageRoute' => $roomsOnly ? 'hams.assets.rooms' : 'hams.assets.index',
             'assets' => $assets,
             'filters' => $filters,
