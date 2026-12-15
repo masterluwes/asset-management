@@ -18,7 +18,11 @@ class SettingsSeeder extends Seeder
         $settings->site_name = 'Snipe-IT Demo';
         $settings->auto_increment_assets = 1;
         $settings->logo = 'snipe-logo.png';
-        $settings->alert_email = 'service@snipe-it.io';
+        // HAMS always runs with property isolation on and global alert emails off (TI2-68).
+        $settings->alert_email = '';
+        $settings->alerts_enabled = 0;
+        $settings->scope_locations_fmcs = 1;
+        $settings->null_company_is_floater = 0;
         $settings->header_color = null;
         $settings->label2_2d_type = 'QRCODE';
         $settings->default_currency = 'USD';
@@ -52,7 +56,7 @@ class SettingsSeeder extends Seeder
         $settings->ldap_fname_field = 'cn';
         $settings->ldap_lname_field = 'sn';
         $settings->ldap_email = 'mail';
-        $settings->full_multiple_companies_support = 0;
+        $settings->full_multiple_companies_support = 1;
         $settings->label2_1d_type = 'C128';
         $settings->skin = 'blue';
         $settings->email_domain = 'example.org';

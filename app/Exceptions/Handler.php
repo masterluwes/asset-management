@@ -3,6 +3,7 @@
 namespace App\Exceptions;
 
 use App\Helpers\Helper;
+use App\Models\Company;
 use ArieTimmerman\Laravel\SCIMServer\Exceptions\SCIMException;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -15,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Intervention\Image\Exception\NotSupportedException;
 use JsonException;
@@ -98,6 +100,9 @@ class Handler extends ExceptionHandler
      */
     public function render($request, Throwable $e)
     {
+        if ($e instanceof ModelNotFoundException) {
+            $this->logBlockedCrossPropertyRequest($request, $e);
+        }
 
         // Livewire tried to set a property that doesn't exist (e.g. stale browser state sending a bare "0" as a property name)
         if ($e instanceof PublicPropertyNotFoundException) {
@@ -291,5 +296,36 @@ class Handler extends ExceptionHandler
         $this->reportable(function (Throwable $e) {
             //
         });
+    }
+
+    /**
+     * HAMS (TI2-70): a record hidden by property isolation surfaces as "not found".
+     * When it really exists in another property, write the attempt to the security log.
+     *
+     * shortcut: covers route-model-bound lookups only; API actions that use find() and answer "not found" themselves are not logged yet, log them there when TI2-71's matrix finds them.
+     */
+    private function logBlockedCrossPropertyRequest(Request $request, ModelNotFoundException $e): void
+    {
+        $user = $request->user();
+        $modelClass = $e->getModel();
+
+        if (! $user || ! $modelClass || ! Company::isFullMultipleCompanySupportEnabled()) {
+            return;
+        }
+
+        $ids = array_map('intval', $e->getIds());
+        $hiddenRecords = (new $modelClass)->newQueryWithoutScopes()->whereKey($ids)->get();
+
+        if ($hiddenRecords->contains(fn ($record) => ! Company::isCurrentUserHasAccess($record))) {
+            Log::channel('security')->warning('Blocked cross-property request', [
+                'user_id' => $user->id,
+                'username' => $user->username,
+                'method' => $request->method(),
+                'url' => $request->url(),
+                'ip' => $request->ip(),
+                'model' => $modelClass,
+                'ids' => $ids,
+            ]);
+        }
     }
 }

@@ -162,10 +162,13 @@ class SetupController extends Controller
         $data['password'] = $request->input('password');
 
         $settings = new Setting;
-        $settings->full_multiple_companies_support = $request->input('full_multiple_companies_support', 0);
+        // HAMS always runs with property isolation on and global alert emails off (TI2-68).
+        $settings->full_multiple_companies_support = 1;
+        $settings->scope_locations_fmcs = 1;
+        $settings->null_company_is_floater = 0;
         $settings->site_name = $request->input('site_name');
-        $settings->alert_email = $request->input('email');
-        $settings->alerts_enabled = 1;
+        $settings->alert_email = '';
+        $settings->alerts_enabled = 0;
         $settings->pwd_secure_min = 10;
         $settings->brand = 1;
         $request->validate([
