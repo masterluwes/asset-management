@@ -16,7 +16,7 @@
     <script defer src="{{ url('hams/inventory-data.js') }}"></script>
     <script defer src="{{ url('hams/sample-inventory.js') }}"></script>
     <script defer src="{{ url('hams/screens.js') }}"></script>
-    <script defer src="{{ url('hams/dist/workflows.js') }}"></script>
+    <script defer src="{{ url('hams/workflows.js') }}"></script>
     <script defer src="{{ url('hams/workspace.js') }}"></script>
 @endpush
 
