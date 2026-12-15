@@ -138,12 +138,13 @@ let role = "property",
 const filters = new Map();
 function menu() {
   const items = hamsSession && role === "system" ? ["overview", "properties", "profile"] : baseMenus[role];
-  return [
+  // A Set keeps each page once when a granted page also has a real link.
+  return [...new Set([
     ...items.filter((id) => id !== "profile"),
     ...Array.from(grants[role] || []),
-    ...Object.keys(hamsSession?.links || {}).filter(id => role !== "system" && pages[id] && !items.includes(id)),
+    ...Object.keys(hamsSession?.links || {}).filter(id => role !== "system" && pages[id] && id !== "profile"),
     "profile",
-  ];
+  ])];
 }
 function allowed(id) {
   if (id === "inspectionDefect")

@@ -30,6 +30,18 @@ td.location-actions {padding:8px}
 .room-name {display:block;font-weight:400;color:var(--muted)}
 .room-list {font-variant-numeric:tabular-nums;line-height:1.7}
 .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.intro-row {display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-start;justify-content:space-between}
+.intro-row .button {margin-bottom:16px}
+.register-panel {max-width:760px}
+.register-panel .property-fields {gap:18px}
+.register-panel label {align-content:start}
+.register-panel .formgrid {padding:0;gap:18px;align-items:start}
+.register-panel .property-fields small {color:var(--muted)}
+.register-panel .filter-actions {padding-top:4px}
+@media(max-width:650px){.register-panel .formgrid{grid-template-columns:minmax(0,1fr)}}
+.tag-preview {display:grid;gap:2px;padding:12px;background:var(--canvas);border:1px dashed var(--line);border-radius:6px}
+.tag-preview span {font-size:13px;color:var(--muted)}
+.tag-preview strong {font-size:18px;font-variant-numeric:tabular-nums}
 .asset-filters {display:grid;grid-template-columns:2fr repeat(4,minmax(0,1fr));gap:12px 16px;padding:18px var(--section-pad);align-items:start}
 .asset-filters small {display:block;font-weight:400;margin-top:4px}
 .filter-actions {grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap}

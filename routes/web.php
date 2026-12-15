@@ -1123,6 +1123,12 @@ Route::middleware(['auth'])->prefix('floors-and-rooms')->name('hams.locations.')
 // Searchable asset list of the signed-in user's property; the controller enforces role and property.
 Route::middleware(['auth'])->get('asset-registry', [\App\Http\Controllers\HamsAssetController::class, 'index'])
     ->name('hams.assets.index');
+Route::middleware(['auth'])->get('asset-registry/register', [\App\Http\Controllers\HamsAssetController::class, 'create'])
+    ->name('hams.assets.create');
+Route::middleware(['auth'])->post('asset-registry', [\App\Http\Controllers\HamsAssetController::class, 'store'])
+    ->name('hams.assets.store');
+Route::middleware(['auth'])->get('room-assets', [\App\Http\Controllers\HamsAssetController::class, 'rooms'])
+    ->name('hams.assets.rooms');
 
 // Room inspections of the signed-in user's property; the controller enforces role and property.
 Route::middleware(['auth'])->prefix('inspections')->name('hams.inspections.')

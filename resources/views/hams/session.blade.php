@@ -10,7 +10,8 @@
             ] : (request()->attributes->get('hamsManaged') ? array_filter([
                 'profile' => route('profile'),
                 'locations' => route('hams.locations.index'),
-                'assets' => route('hams.assets.index'),
+                'assets' => $hamsRole === 'property' ? route('hams.assets.index') : null,
+                'roomAssets' => $hamsRole === 'staff' ? route('hams.assets.rooms') : null,
                 'inspections' => in_array($hamsRole, ['property', 'staff'], true) ? route('hams.inspections.index') : null,
             ]) : array_filter([
                 'profile' => route('profile'),
