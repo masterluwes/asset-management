@@ -1,0 +1,49 @@
+/* Extras for the real sign-in page (resources/views/auth/login.blade.php). */
+.notice {
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #e7f5f3;
+  color: #0b5c59;
+  font-size: 13px;
+}
+.notice.error {
+  background: #fdecec;
+  color: #a01b1b;
+}
+.auth > div > .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 9px 14px;
+  border: 1px solid #cbd2dc;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.auth .sso {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0;
+  text-decoration: none;
+}
+.auth .separator {
+  margin: 12px 0;
+  text-align: center;
+  font-size: 12px;
+  color: #6b7685;
+}
+.auth details {
+  margin: 4px 0 12px;
+  font-size: 13px;
+}
+.auth .qr {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0;
+}

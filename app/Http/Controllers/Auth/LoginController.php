@@ -384,8 +384,17 @@ class LoginController extends Controller
             $user->saveQuietly();
         }
 
-        // Redirect to the users page
-        return Helper::safeIntended()->with('success', trans('auth/message.signin.success'));
+        return $this->landing()->with('success', trans('auth/message.signin.success'));
+    }
+
+    /**
+     * HAMS users always land on their role's workspace; everyone else keeps Snipe-IT's behaviour.
+     */
+    private function landing(): RedirectResponse
+    {
+        return auth()->user()?->hamsRole()
+            ? redirect()->route('hams.workspace')
+            : Helper::safeIntended();
     }
 
     /**
@@ -498,7 +507,7 @@ class LoginController extends Controller
             $user->saveQuietly();
             $request->session()->put('2fa_authed', $user->id);
 
-            return Helper::safeIntended()->with('success', trans('auth/message.signin.success'));
+            return $this->landing()->with('success', trans('auth/message.signin.success'));
         }
 
         return redirect()->route('two-factor')->with('error', trans('auth/message.two_factor.invalid_code'));

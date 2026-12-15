@@ -1,121 +1,34 @@
-@extends('layouts/basic')
+@extends('layouts.hams-auth')
 
+@section('title', trans('auth/general.send_password_link'))
 
-{{-- Page content --}}
-@section('content')
-
+@section('panel')
+    <h1>{{ trans('auth/general.send_password_link') }}</h1>
 
     @if ($snipeSettings->custom_forgot_pass_url)
-        <!--  The admin settings specify an LDAP password reset URL to let's send them there -->
-        <div class="col-md-4 col-md-offset-4" style="margin-top: 20px;">
-            <div class="box box-header text-center">
-                <h3 class="box-title">
-                    <a href="{{ $snipeSettings->custom_forgot_pass_url  }}" rel="noopener">
-                        {{ trans('auth/general.ldap_reset_password')  }}
-                    </a>
-                </h3>
-            </div>
-        </div>
-
+        <p><a href="{{ $snipeSettings->custom_forgot_pass_url }}" rel="noopener">{{ trans('auth/general.ldap_reset_password') }}</a></p>
     @else
+        <p>{{ trans('general.hams_forgot_password_intro') }}</p>
 
+        @include('partials.hams-notices')
 
-    <form class="form" role="form" method="POST" action="{{ url('/password/email') }}">
-        {!! csrf_field() !!}
-    <div class="container">
-        <div class="row">
+        <form method="POST" action="{{ url('/password/email') }}">
+            @csrf
 
-            <div class="col-md-4 col-md-offset-4">
+            {{-- HAMS accounts use their email address as the Snipe-IT username. --}}
+            <label>{{ trans('general.email') }}
+                <input type="text" name="username" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false"
+                       value="{{ old('username') }}" required autofocus>
+            </label>
 
-                <div class="box login-box" style="width: 100%">
-                        <div class="box-header with-border">
-                            <h2 class="box-title"> {{ trans('auth/general.send_password_link')  }}</h2>
-                        </div>
+            <details>
+                <summary>{{ trans('general.show_help') }}</summary>
+                <p>{!! trans('auth/general.username_help_bottom') !!}</p>
+            </details>
 
-
-                        <div class="login-box-body">
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <x-alert type="info" icon="info-circle">
-                                        {!! trans('auth/general.username_help_top') !!}
-                                    </x-alert>
-                                </div>
-
-
-                            </div>
-                            <div class="row">
-
-
-                                <!-- Notifications -->
-                                <x-notifications />
-
-
-
-                                    <div class="form-group{{ $errors->has('username') ? ' has-error' : '' }}">
-
-                                        <div class="col-md-12">
-                                            <label for="username"><x-icon type="user" /> {{ trans('admin/users/table.username') }} </label>
-                                            <input type="text" class="form-control" name="username" value="{{ old('username') }}" placeholder="{{ trans('admin/users/table.username') }}" aria-label="username">
-                                            <x-form.error name="username" />
-                                        </div>
-                                    </div>
-                            </div>
-
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <br>
-                                    <!-- show help text toggle -->
-                                    <a href="#" id="show">
-                                        <x-icon type="caret-right" />
-                                        {{ trans('general.show_help') }}
-                                    </a>
-
-                                    <!-- hide help text toggle -->
-                                    <a href="#" id="hide" style="display:none">
-                                        <x-icon type="caret-up" />
-                                        {{ trans('general.hide_help') }}
-                                    </a>
-
-                                    <!-- help text  -->
-                                    <p class="help-block" id="help-text" style="display:none">
-                                        {!! trans('auth/general.username_help_bottom') !!}
-                                    </p>
-
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="box-footer">
-                            <button type="submit" class="btn btn-lg btn-primary btn-block">
-                                {{ trans('auth/general.email_reset_password')  }}
-                            </button>
-                        </div>
-
-                    </div>
-            </div>
-        </div>
-    </div>
-
-    </form>
-
+            <div class="footer"><button type="submit" class="button primary">{{ trans('auth/general.email_reset_password') }}</button></div>
+        </form>
     @endif
+
+    <div class="auth-links"><a href="{{ route('login') }}">{{ trans('general.hams_back_to_sign_in') }}</a></div>
 @stop
-
-@push('js')
-    <script nonce="{{ csrf_token() }}">
-        $(document).ready(function () {
-            $("#show").click(function(){
-                $("#help-text").fadeIn(500);
-                $("#show").hide();
-                $("#hide").show();
-            });
-
-            $("#hide").click(function(){
-                $("#help-text").fadeOut(300);
-                $("#show").show();
-                $("#hide").hide();
-            });
-        });
-    </script>
-@endpush
-

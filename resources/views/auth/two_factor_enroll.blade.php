@@ -1,64 +1,25 @@
-@extends('layouts/basic')
+@extends('layouts.hams-auth')
 
+@section('title', trans('admin/settings/general.two_factor_enrollment'))
 
-{{-- Page content --}}
-@section('content')
-    <div class="container">
-        <div class="row">
+@section('panel')
+    <h1>{{ trans('admin/settings/general.two_factor_enrollment') }}</h1>
+    <p>{{ trans('admin/settings/general.two_factor_enrollment_text') }}</p>
 
+    @include('partials.hams-notices')
 
+    <div class="qr">{!! $barcode_obj->getHtmlDiv() !!}</div>
 
-            <div class="col-md-4 col-md-offset-4">
-                <form role="form" action="{{ route('two-factor') }}" method="POST">
+    <form method="POST" action="{{ route('two-factor') }}">
+        @csrf
+        <label>{{ trans('admin/settings/general.two_factor_secret') }}
+            <input type="text" name="two_factor_secret" inputmode="numeric" autocomplete="one-time-code" required autofocus>
+        </label>
+        <div class="footer"><button type="submit" class="button primary">{{ trans('admin/settings/general.two_factor_config_complete') }}</button></div>
+    </form>
 
-                    <div class="box login-box">
-                        <div class="box-header">
-                            <h2 class="box-title"> {{ trans('admin/settings/general.two_factor_enrollment')  }}</h2>
-                        </div>
-
-
-                        <div class="login-box-body">
-                            <div class="row">
-
-                                <!-- Notifications -->
-                                <x-notifications />
-
-                                <div class="col-md-12">
-                                    {{ trans('admin/settings/general.two_factor_enrollment_text') }}
-                                </div>
-
-                                <div class="col-md-12 text-center">
-                                   {!!  $barcode_obj->getHtmlDiv() !!}
-                                </div>
-
-                            </div>
-                            <div class="row">
-
-                                <div class="col-md-12">
-                            <!-- CSRF Token -->
-                            <input type="hidden" name="_token" value="{{ csrf_token() }}" />
-
-                            <fieldset>
-                                <div class="form-group{{ $errors->has('secret') ? ' has-error' : '' }}">
-                                    <input class="form-control" placeholder="{{ trans('admin/settings/general.two_factor_secret')  }}" name="two_factor_secret" type="text" aria-label="two_factor_secret" autofocus>
-                                    <x-form.error name="two_factor_secret" />
-                                </div>
-                            </fieldset>
-                                </div>
-                         </div>
-
-
-
-                        </div>
-                        <div class="box-footer">
-                            <button class="btn btn-lg btn-primary btn-block">{{ trans('admin/settings/general.two_factor_config_complete')  }}</button>
-                        </div>
-
-                    </div>
-            </div>
-            </form>
-        </div>
-    </div>
-
-
+    <form method="POST" action="{{ route('logout.post') }}" class="auth-links">
+        @csrf
+        <button type="submit" class="plain">{{ trans('general.cancel') }}</button>
+    </form>
 @stop

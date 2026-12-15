@@ -12,6 +12,7 @@ use App\Observers\MaintenanceObserver;
 use App\Observers\SettingObserver;
 use App\View\Composers\ImpersonationBannerComposer;
 use App\View\Composers\SidebarComposer;
+use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Http\Client\Response as HttpClientResponse;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Routing\UrlGenerator;
@@ -43,6 +44,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(UrlGenerator $url)
     {
+        // Signed-in users who open a guest-only page (e.g. /login) go back to their HAMS workspace.
+        RedirectIfAuthenticated::redirectUsing(
+            fn ($request) => $request->user()?->hamsRole() ? route('hams.workspace') : route('home')
+        );
+
         /**
          * This is a workaround for proxies/reverse proxies that don't always pass the proper headers.
          *

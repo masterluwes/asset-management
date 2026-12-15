@@ -1,0 +1,304 @@
+"use strict";
+
+// The preview has no server session. Grants reset when the page reloads.
+// On /workspace the server sets window.hamsSession and the role is locked to the signed-in user.
+const hamsSession = window.hamsSession || null;
+const roles = {
+  property: "Property Admin",
+  staff: "Staff",
+  maintenance: "Maintenance Personnel",
+  system: "Super Admin",
+};
+const pages = {
+  dashboard: ["Dashboard", "th-large", "Workspace"],
+  tasks: ["My tasks", "tasks", "Workspace"],
+  overview: ["System overview", "th-large", "Workspace"],
+  assets: ["Asset registry", "boxes", "Property operations"],
+  locations: ["Floors and rooms", "building", "Property operations"],
+  inspections: ["Room inspections", "clipboard-check", "Property operations"],
+  history: ["Inspection history", "history", "Property operations"],
+  defects: ["Defect reports", "flag", "Property operations"],
+  reportDefect: ["Report a defect", "flag", "Property operations"],
+  roomAssets: ["Room assets", "boxes", "Property operations"],
+  maintenance: ["Maintenance management", "tools", "Maintenance"],
+  work: ["Maintenance work list", "tools", "Maintenance"],
+  assignment: ["Repair assignment", "user-plus", "Maintenance"],
+  verification: ["Repair verification", "check-double", "Maintenance"],
+  assigned: ["Assigned repairs", "wrench", "Maintenance"],
+  completed: ["Completed repairs", "check-circle", "Maintenance"],
+  users: ["Users and permissions", "users", "Administration"],
+  reports: ["Reports and exports", "chart-bar", "Administration"],
+  activity: ["Activity history", "history", "Administration"],
+  properties: ["Properties", "hotel", "System administration"],
+  provisioning: [
+    "Property provisioning",
+    "plus-square",
+    "System administration",
+  ],
+  admins: ["Property administrators", "user-shield", "System administration"],
+  health: ["System health", "heartbeat", "Technical operations"],
+  lists: ["Reference lists", "list", "Technical operations"],
+  backups: ["Backup and restore", "database", "Technical operations"],
+  audit: ["Technical audit logs", "history", "Technical operations"],
+  settings: ["Settings", "cog", "Account"],
+  profile: ["My profile", "user-circle", "Account"],
+  notifications: ["Notifications", "bell", "Account"],
+};
+const baseMenus = {
+  property: [
+    "dashboard",
+    "assets",
+    "locations",
+    "inspections",
+    "history",
+    "defects",
+    "maintenance",
+    "assignment",
+    "verification",
+    "users",
+    "reports",
+    "activity",
+    "notifications",
+    "settings",
+    "profile",
+  ],
+  system: [
+    "overview",
+    "properties",
+    "provisioning",
+    "admins",
+    "health",
+    "lists",
+    "backups",
+    "audit",
+    "settings",
+    "profile",
+  ],
+  staff: ["tasks", "profile"],
+  maintenance: [
+    "tasks",
+    "work",
+    "assigned",
+    "completed",
+    "reportDefect",
+    "profile",
+  ],
+};
+const optional = {
+  staff: {
+    inspections: "Inspect rooms",
+    history: "View inspection history",
+    reportDefect: "Report defects",
+    roomAssets: "View room assets",
+    verification: "Verify repairs",
+    reports: "Export reports",
+    notifications: "Receive notifications",
+  },
+  maintenance: {
+    inspections: "Inspect assigned rooms",
+    notifications: "Receive notifications",
+  },
+};
+const grants = {
+  staff: new Set(["inspections", "history", "reportDefect", "roomAssets"]),
+  maintenance: new Set(),
+};
+const children = {
+  assetDetail: ["Asset details", ["assets", "roomAssets"]],
+  assetForm: ["Asset form", ["assets"]],
+  inspectReview: ["Inspection review", ["inspections"]],
+  defectForm: ["Report a defect", ["defects", "reportDefect"]],
+  inspectionDefect: ["Report from inspection", ["defects", "reportDefect"]],
+  defectDetail: ["Defect details", ["defects"]],
+  repairDetail: [
+    "Repair details",
+    ["maintenance", "assigned", "work", "completed"],
+  ],
+  progress: ["Repair progress", ["assigned", "maintenance"]],
+  verifyDetail: ["Verify repair", ["verification"]],
+  userDetail: ["User details", ["users"]],
+  sessions: ["Sessions", ["profile"]],
+  roomDetail: ["Room details", ["locations", "roomAssets", "inspections"]],
+};
+const authPages = {
+  signIn: "Sign in",
+  activate: "Activate invitation",
+  forgot: "Forgot password",
+  reset: "Reset password",
+};
+const lifecycle = ["Deployed", "In Storage", "For Maintenance", "Retired"];
+const conditions = ["Working", "Defective", "Missing"];
+const stages = ["Reported", "Assigned", "In Progress", "Resolved", "Verified"];
+let role = "property",
+  current = "dashboard",
+  from = "",
+  inspectionCondition = "",
+  collapsed = false;
+const filters = new Map();
+function menu() {
+  const items = baseMenus[role];
+  return [
+    ...items.filter((id) => id !== "profile"),
+    ...Array.from(grants[role] || []),
+    "profile",
+  ];
+}
+function allowed(id) {
+  if (id === "inspectionDefect")
+    return (
+      menu().includes("inspections") &&
+      (menu().includes("defects") || menu().includes("reportDefect"))
+    );
+  return (
+    menu().includes(id) ||
+    (Object.hasOwn(children, id) &&
+      children[id][1].some((parent) => menu().includes(parent)))
+  );
+}
+function title(id) {
+  if (id === "settings" && role === "system") return "System settings";
+  if (id === "inspections" && role === "maintenance")
+    return "Assigned inspections";
+  if (id === "verification" && role === "staff")
+    return "Repairs waiting for verification";
+  return (
+    pages[id]?.[0] || children[id]?.[0] || authPages[id] || "Access denied"
+  );
+}
+function icon(name) {
+  return '<i aria-hidden="true" class="fas fa-' + name + '"></i>';
+}
+function esc(value) {
+  return String(value).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[
+        c
+      ])
+  );
+}
+function url(id, origin = "") {
+  return "#/" + role + "/" + id + (origin ? "/" + origin : "");
+}
+function link(id, label = title(id), symbol = "", cls = "") {
+  if (!allowed(id) && !authPages[id]) return "";
+  const origin = cls === "back" || !Object.hasOwn(children, id) ? "" : current;
+  return (
+    '<a class="' +
+    cls +
+    '" href="' +
+    url(id, origin) +
+    '">' +
+    (symbol ? icon(symbol) : "") +
+    esc(label) +
+    "</a>"
+  );
+}
+function action(label, cmd, symbol = "", cls = "button") {
+  return (
+    '<button type="button" class="' +
+    cls +
+    '" data-action="' +
+    cmd +
+    '">' +
+    (symbol ? icon(symbol) : "") +
+    esc(label) +
+    "</button>"
+  );
+}
+function brand() {
+  return '<div class="brand"><span class="monogram" aria-hidden="true">H</span><div><strong>HAMS</strong><small>Hospitality Asset Management</small></div></div>';
+}
+function panel(heading, content, extra = "") {
+  return (
+    '<section class="panel"><header class="panel-head"><h2>' +
+    heading +
+    "</h2>" +
+    extra +
+    "</header>" +
+    content +
+    "</section>"
+  );
+}
+function empty(heading, detail = "") {
+  return (
+    '<div class="empty"><strong>' +
+    heading +
+    "</strong>" +
+    (detail ? "<p>" + detail + "</p>" : "") +
+    "</div>"
+  );
+}
+function table(cols, message, symbol = "inbox") {
+  return (
+    "<table><thead><tr>" +
+    cols.map((c) => '<th scope="col">' + c + "</th>").join("") +
+    '</tr></thead><tbody><tr><td colspan="' +
+    cols.length +
+    '">' +
+    empty(message, "", symbol) +
+    "</td></tr></tbody></table>"
+  );
+}
+function select(label, options = [], hint = "Select an option") {
+  return (
+    "<label>" +
+    label +
+    '<select><option value="">' +
+    hint +
+    "</option>" +
+    options.map((v) => "<option>" + esc(v) + "</option>").join("") +
+    "</select></label>"
+  );
+}
+function field(label, type = "text") {
+  return (
+    "<label>" +
+    label +
+    (type === "textarea"
+      ? '<textarea rows="3"></textarea>'
+      : '<input type="' + type + '" autocomplete="off">') +
+    "</label>"
+  );
+}
+function formSection(legend, fields) {
+  return '<fieldset class="form-section"><legend>'+esc(legend)+'</legend><div class="formgrid">'+fields+'</div></fieldset>';
+}
+function facts(labels, values = {}) {
+  return (
+    '<dl class="facts">' +
+    labels
+      .map(
+        (v) =>
+          "<div><dt>" + v + "</dt><dd>" + esc(values[v] ?? "—") + "</dd></div>"
+      )
+      .join("") +
+    "</dl>"
+  );
+}
+function disabled(label) {
+  return (
+    '<button type="button" disabled class="button primary">' +
+    label +
+    "</button>"
+  );
+}
+function previewEnd(label) {
+  return (
+    '<div class="footer">' +
+    disabled(label) +
+    "<small>Interface preview · Changes are not saved.</small></div>"
+  );
+}
+function checkboxes(names) {
+  return (
+    "<fieldset><legend>Individual permissions</legend>" +
+    names
+      .map(
+        (x) =>
+          '<label class="check"><input type="checkbox">' + esc(x) + "</label>"
+      )
+      .join("") +
+    "</fieldset>"
+  );
+}

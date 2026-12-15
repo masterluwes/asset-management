@@ -1031,6 +1031,27 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
         return $this->checkPermissionSection('superuser');
     }
 
+    /**
+     * HAMS workspace role key (as used in public/hams/navigation.js), taken from the
+     * user's permission group, or null for users outside HAMS.
+     */
+    public function hamsRole(): ?string
+    {
+        if ($this->isSuperUser()) {
+            return 'system';
+        }
+
+        $groups = $this->groups->pluck('name');
+
+        foreach (['Property Admin' => 'property', 'Maintenance Personnel' => 'maintenance', 'Staff' => 'staff'] as $group => $role) {
+            if ($groups->contains($group)) {
+                return $role;
+            }
+        }
+
+        return null;
+    }
+
     public function canImpersonate(): bool
     {
         if (! $this->isSuperUser()) {

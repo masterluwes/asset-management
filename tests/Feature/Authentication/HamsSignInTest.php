@@ -1,0 +1,243 @@
+<?php
+
+namespace Tests\Feature\Authentication;
+
+use App\Models\Group;
+use App\Models\User;
+use Illuminate\Support\Facades\Hash;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class HamsSignInTest extends TestCase
+{
+    public static function roles(): array
+    {
+        return [
+            'property admin' => ['Property Admin', 'property'],
+            'staff' => ['Staff', 'staff'],
+            'maintenance personnel' => ['Maintenance Personnel', 'maintenance'],
+        ];
+    }
+
+    private function hamsUser(string $group): User
+    {
+        $user = User::factory()->create(['username' => 'person@hams.test', 'permissions' => '{}']);
+        $user->groups()->attach(Group::factory()->create(['name' => $group, 'permissions' => '{}']));
+
+        return $user->fresh();
+    }
+
+    public function test_login_page_uses_hams_design()
+    {
+        User::factory()->create(); // otherwise /login redirects to /setup
+
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('Access your property workspace.')
+            ->assertSee('hams/workspace.css')
+            ->assertSee('name="username"', false);
+    }
+
+    public function test_login_page_keeps_remember_me_and_autocomplete_setting()
+    {
+        User::factory()->create();
+        config(['auth.login_autocomplete' => false]);
+
+        $this->get(route('login'))
+            ->assertSee('name="remember"', false)
+            ->assertSee('autocomplete="off"', false)
+            ->assertDontSee('autocomplete="on"', false);
+    }
+
+    public function test_login_page_shows_login_note_google_and_saml_when_configured()
+    {
+        User::factory()->create();
+        $this->settings->set([
+            'login_note' => 'Use your hotel email',
+            'google_login' => '1',
+            'google_client_id' => 'hams.apps.googleusercontent.com',
+            'google_client_secret' => 'client-secret',
+            'saml_enabled' => '1',
+        ]);
+
+        $this->get(route('login'))
+            ->assertSee('Use your hotel email')
+            ->assertSee(route('google.redirect'), false)
+            ->assertSee(route('saml.login'), false);
+    }
+
+    public function test_login_page_hides_google_and_saml_when_not_configured()
+    {
+        User::factory()->create();
+
+        $this->get(route('login'))
+            ->assertDontSee(route('google.redirect'), false)
+            ->assertDontSee(route('saml.login'), false);
+    }
+
+    public function test_dev_preview_link_only_shows_in_local_environment()
+    {
+        User::factory()->create();
+
+        $this->get(route('login'))->assertDontSee('hams/index.html', false);
+
+        $this->app['env'] = 'local';
+        $this->get(route('login'))->assertSee('hams/index.html', false);
+    }
+
+    #[DataProvider('roles')]
+    public function test_group_member_signs_in_and_lands_on_their_role_workspace(string $group, string $role)
+    {
+        $this->hamsUser($group);
+
+        $this->post('/login', ['username' => 'person@hams.test', 'password' => 'password'])
+            ->assertRedirect(route('hams.workspace'));
+
+        $this->get(route('hams.workspace'))
+            ->assertOk()
+            ->assertViewHas('role', $role);
+    }
+
+    public function test_superuser_lands_on_super_admin_workspace()
+    {
+        User::factory()->superuser()->create(['username' => 'boss@hams.test']);
+
+        $this->post('/login', ['username' => 'boss@hams.test', 'password' => 'password'])
+            ->assertRedirect(route('hams.workspace'));
+
+        $this->get(route('hams.workspace'))->assertViewHas('role', 'system');
+    }
+
+    public function test_wrong_password_stays_on_login_with_error()
+    {
+        $this->hamsUser('Staff');
+
+        $this->from(route('login'))
+            ->post('/login', ['username' => 'person@hams.test', 'password' => 'wrong'])
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('error');
+
+        $this->assertGuest();
+    }
+
+    public function test_deactivated_user_cannot_sign_in()
+    {
+        $this->hamsUser('Staff')->update(['activated' => 0]);
+
+        $this->post('/login', ['username' => 'person@hams.test', 'password' => 'password']);
+
+        $this->assertGuest();
+    }
+
+    public function test_password_set_by_admin_is_stored_hashed_and_signs_in()
+    {
+        $this->actingAs(User::factory()->createUsers()->viewUsers()->create())
+            ->post(route('users.store'), [
+                'first_name' => 'New',
+                'last_name' => 'Staff',
+                'username' => 'new.staff@hams.test',
+                'password' => 'Plain-Text-Pass-123!',
+                'password_confirmation' => 'Plain-Text-Pass-123!',
+                'activated' => '1',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $stored = User::where('username', 'new.staff@hams.test')->firstOrFail()->password;
+        $this->assertNotSame('Plain-Text-Pass-123!', $stored);
+        $this->assertStringStartsWith('$2y$', $stored);
+        $this->assertTrue(Hash::check('Plain-Text-Pass-123!', $stored));
+
+        auth()->logout();
+        $this->post('/login', ['username' => 'new.staff@hams.test', 'password' => 'Plain-Text-Pass-123!']);
+        $this->assertAuthenticated();
+    }
+
+    public function test_signing_out_ends_the_session()
+    {
+        $this->hamsUser('Staff');
+
+        $this->post('/login', ['username' => 'person@hams.test', 'password' => 'password'])
+            ->assertRedirect(route('hams.workspace'));
+        $this->assertAuthenticated();
+
+        $this->post(route('logout.post'))->assertRedirect(route('login'));
+
+        $this->assertGuest();
+        $this->get(route('hams.workspace'))->assertRedirect(route('login'));
+    }
+
+    public function test_workspace_requires_sign_in()
+    {
+        User::factory()->create();
+
+        $this->get(route('hams.workspace'))->assertRedirect(route('login'));
+    }
+
+    public function test_user_without_hams_role_cannot_open_workspace()
+    {
+        $this->actingAs(User::factory()->create(['permissions' => '{}']))
+            ->get(route('hams.workspace'))
+            ->assertForbidden();
+    }
+
+    public function test_signed_in_hams_user_visiting_login_goes_to_workspace()
+    {
+        $this->actingAs($this->hamsUser('Staff'))
+            ->get(route('login'))
+            ->assertRedirect(route('hams.workspace'));
+    }
+
+    public function test_forgot_password_page_uses_hams_design()
+    {
+        User::factory()->create();
+
+        $this->get(route('password.request'))
+            ->assertOk()
+            ->assertSee('hams/workspace.css')
+            ->assertSee('action="'.url('/password/email').'"', false)
+            ->assertSee('name="username"', false)
+            ->assertSee(trans('general.hams_back_to_sign_in'));
+    }
+
+    public function test_forgot_password_page_links_to_custom_reset_url_when_set()
+    {
+        $this->settings->set(['custom_forgot_pass_url' => 'https://reset.example.com']);
+
+        User::factory()->create();
+
+        $this->get(route('password.request'))
+            ->assertOk()
+            ->assertSee('https://reset.example.com')
+            ->assertDontSee('name="username"', false);
+    }
+
+    public function test_reset_password_page_uses_hams_design_and_keeps_token()
+    {
+        User::factory()->create();
+
+        $this->get(url('/password/reset/abc123'))
+            ->assertOk()
+            ->assertSee('hams/workspace.css')
+            ->assertSee('name="token" value="abc123"', false)
+            ->assertSee('name="password_confirmation"', false);
+    }
+
+    public function test_two_factor_pages_use_hams_design()
+    {
+        $this->settings->set(['two_factor_enabled' => '2']);
+        $user = User::factory()->create(['two_factor_secret' => '', 'two_factor_enrolled' => 0]);
+
+        $this->actingAs($user)->get(route('two-factor-enroll'))
+            ->assertOk()
+            ->assertSee('hams/workspace.css')
+            ->assertSee('name="two_factor_secret"', false);
+
+        $user->forceFill(['two_factor_enrolled' => 1])->save();
+
+        $this->actingAs($user->fresh())->get(route('two-factor'))
+            ->assertOk()
+            ->assertSee('hams/workspace.css')
+            ->assertSee('name="two_factor_secret"', false)
+            ->assertSee('action="'.route('logout.post').'"', false);
+    }
+}

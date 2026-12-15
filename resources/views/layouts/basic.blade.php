@@ -14,6 +14,7 @@
 
     {{-- stylesheets --}}
     <link rel="stylesheet" href="{{ url(mix('css/dist/all.css')) }}">
+    @stack('page-styles')
 
     @include('partials.theme-mode-tenant-vars')
 
