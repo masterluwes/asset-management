@@ -92,7 +92,10 @@ class HamsPropertyTest extends TestCase
         $member = $this->member($id);
         DB::table('companies')->where('id', $id)->update(['property_active' => false]);
         $this->actingAsForApi($member);
-        $this->getJson('/api/v1/users/me')->assertUnauthorized();
+        $this->getJson('/api/v1/users/me')->assertUnauthorized()
+            ->assertJson(['status' => 'error', 'messages' => trans('general.unauthorized')]);
+        DB::table('companies')->where('id', $id)->update(['property_active' => true]);
+        $this->getJson('/api/v1/users/me')->assertOk();
     }
 
     public function test_only_super_admin_can_manage_properties_and_revoke_members()
@@ -149,12 +152,19 @@ class HamsPropertyTest extends TestCase
         event(new \Illuminate\Console\Events\CommandStarting($job, $input, $output));
         $this->assertNotNull(Asset::find($visible->id));
         $this->assertNull(Asset::find($hidden->id));
+        // A job started by another job must not lift the filter when it finishes.
+        event(new \Illuminate\Console\Events\CommandStarting('snipeit:expiring-alerts', $input, $output));
+        event(new \Illuminate\Console\Events\CommandFinished('snipeit:expiring-alerts', $input, $output, 0));
+        $this->assertNull(Asset::find($hidden->id));
         event(new \Illuminate\Console\Events\CommandFinished($job, $input, $output, 0));
         $this->assertNotNull(Asset::find($hidden->id));
     }
 
     public function test_history_cannot_be_deleted()
     {
+        if (! in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('Enforced by MySQL triggers.');
+        }
         $id = $this->hotel();
         $this->expectException(\Illuminate\Database\QueryException::class);
         DB::table('hams_property_history')->where('company_id', $id)->delete();

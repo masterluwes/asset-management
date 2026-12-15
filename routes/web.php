@@ -1148,7 +1148,7 @@ Route::middleware(['auth'])->get('workspace', function () {
     }
     if (request()->attributes->get('hamsManaged')) {
         $propertyIds = $user->companies()->whereNotNull('property_code')->where('property_active', true)->pluck('companies.id');
-        $assigned = $user->assets()->withoutTrashed()->whereIn('assets.company_id', $propertyIds);
+        $assigned = $user->assets()->whereIn('assets.company_id', $propertyIds);
 
         return view('hams.workspace', [
             'role' => $role,
@@ -1159,7 +1159,7 @@ Route::middleware(['auth'])->get('workspace', function () {
     }
     $inventory = $user->can('index', \App\Models\Asset::class)
         ? \App\Models\Asset::query()->assetsForShow()
-        : $user->assets()->withoutTrashed();
+        : $user->assets();
 
     return view('hams.workspace', [
         'role' => $role,

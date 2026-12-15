@@ -25,6 +25,10 @@ class HamsPropertyController extends Controller
         $query = $this->properties()->where('id', $id);
         $property = ($lock ? $query->lockForUpdate() : $query)->first();
         abort_unless($property, 404);
+        // The lock triggers exist only on MySQL, so the first user or asset (deleted ones too) is checked here as well.
+        $property->property_code_locked = $property->property_code_locked
+            || DB::table('company_user')->where('company_id', $id)->exists()
+            || DB::table('assets')->where('company_id', $id)->exists();
 
         return $property;
     }

@@ -52,8 +52,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
             append: [
                 CheckForDebug::class,
                 CheckLocale::class,
-                \App\Http\Middleware\HamsPropertyAccess::class,
                 CheckUserIsActivated::class,
+                \App\Http\Middleware\HamsPropertyAccess::class,
                 CheckForTwoFactor::class,
                 IssueFreshApiTokenIfTwoFactorComplete::class,
                 CheckColorSettings::class,
@@ -71,8 +71,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
                 // clears it) -- otherwise an OIDC bearer would be wiped before the
                 // oidc guard sees it. A Passport token falls through cleanly.
                 'auth:oidc,api',
-                \App\Http\Middleware\HamsPropertyAccess::class,
                 CheckUserIsActivated::class,
+                \App\Http\Middleware\HamsPropertyAccess::class,
                 EnforceApiTwoFactorEnrollment::class,
                 EnforceApiUserAgent::class,
                 CheckLocale::class,

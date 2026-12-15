@@ -39,6 +39,11 @@ return new class extends Migration
             $table->timestamp('created_at');
         });
 
+        // The triggers use MySQL syntax; on other drivers the controllers enforce the same rules.
+        if (! in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            return;
+        }
+
         $prefix = DB::getTablePrefix();
         $locations = $prefix.'locations';
         $shape = "
@@ -94,10 +99,12 @@ return new class extends Migration
 
     public function down(): void
     {
-        $prefix = DB::getTablePrefix();
-        foreach (['location_insert', 'location_update', 'location_delete', 'asset_room_INSERT', 'asset_room_UPDATE',
-            'asset_used_INSERT', 'asset_used_UPDATE', 'location_history_UPDATE', 'location_history_DELETE'] as $trigger) {
-            DB::unprepared("DROP TRIGGER IF EXISTS {$prefix}hams_{$trigger}");
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            $prefix = DB::getTablePrefix();
+            foreach (['location_insert', 'location_update', 'location_delete', 'asset_room_INSERT', 'asset_room_UPDATE',
+                'asset_used_INSERT', 'asset_used_UPDATE', 'location_history_UPDATE', 'location_history_DELETE'] as $trigger) {
+                DB::unprepared("DROP TRIGGER IF EXISTS {$prefix}hams_{$trigger}");
+            }
         }
         Schema::dropIfExists('hams_location_history');
         Schema::table('locations', function (Blueprint $table) {

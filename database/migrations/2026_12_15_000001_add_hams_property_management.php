@@ -28,6 +28,11 @@ return new class extends Migration
             $table->timestamp('created_at');
         });
 
+        // The triggers use MySQL syntax; on other drivers the controllers enforce the same rules.
+        if (! in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            return;
+        }
+
         // The lock survives transfers, detaching the last member and soft deletes.
         $prefix = DB::getTablePrefix();
         foreach (['company_user', 'assets'] as $table) {
@@ -61,10 +66,12 @@ return new class extends Migration
 
     public function down(): void
     {
-        $prefix = DB::getTablePrefix();
-        foreach (['lock_company_user_INSERT', 'lock_company_user_UPDATE', 'lock_assets_INSERT', 'lock_assets_UPDATE',
-            'property_guard', 'no_delete', 'history_UPDATE', 'history_DELETE'] as $trigger) {
-            DB::unprepared("DROP TRIGGER IF EXISTS {$prefix}hams_{$trigger}");
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            $prefix = DB::getTablePrefix();
+            foreach (['lock_company_user_INSERT', 'lock_company_user_UPDATE', 'lock_assets_INSERT', 'lock_assets_UPDATE',
+                'property_guard', 'no_delete', 'history_UPDATE', 'history_DELETE'] as $trigger) {
+                DB::unprepared("DROP TRIGGER IF EXISTS {$prefix}hams_{$trigger}");
+            }
         }
         Schema::dropIfExists('hams_property_history');
         Schema::table('companies', function (Blueprint $table) {

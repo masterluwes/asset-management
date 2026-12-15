@@ -49,20 +49,21 @@ class AppServiceProvider extends ServiceProvider
             'snipeit:inventory-alerts', 'snipeit:expiring-alerts', 'snipeit:expected-checkin',
             'snipeit:upcoming-audits', 'snipeit:pull-inventory', 'snipeit:push-inventory',
         ];
-        $jobDepth = 0;
-        \Illuminate\Support\Facades\Event::listen(\Illuminate\Console\Events\CommandFinished::class, function ($event) use ($propertyJobs, &$jobDepth) {
-            if (in_array($event->command, $propertyJobs, true)) {
-                $jobDepth = max(0, $jobDepth - 1);
+        // 'hams.property_job' holds the name of the outermost running job; nested commands leave it alone.
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Console\Events\CommandFinished::class, function ($event) {
+            if (app()->bound('hams.property_job') && app('hams.property_job') === $event->command) {
+                app()->forgetInstance('hams.property_job');
             }
         });
-        \Illuminate\Support\Facades\Event::listen(\Illuminate\Console\Events\CommandStarting::class, function ($event) use ($propertyJobs, &$jobDepth) {
-            if (! in_array($event->command, $propertyJobs, true) || $jobDepth++ > 0) {
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Console\Events\CommandStarting::class, function ($event) use ($propertyJobs) {
+            if (! in_array($event->command, $propertyJobs, true) || app()->bound('hams.property_job')) {
                 return;
             }
+            app()->instance('hams.property_job', $event->command);
             foreach ([\App\Models\Asset::class, \App\Models\Accessory::class, \App\Models\License::class,
                 \App\Models\Component::class, \App\Models\Consumable::class, \App\Models\SyncAdapterInstance::class] as $model) {
-                $model::addGlobalScope('active_property', function ($query) use (&$jobDepth) {
-                    if (! $jobDepth) {
+                $model::addGlobalScope('active_property', function ($query) {
+                    if (! app()->bound('hams.property_job')) {
                         return;
                     }
                     $column = $query->qualifyColumn('company_id');

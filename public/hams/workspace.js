@@ -43,7 +43,7 @@ function toast(text) {
 function sidebar() {
   return (
     '<aside class="sidebar" id="navigation" aria-label="Workspace sidebar">' +
-    (hamsSession ? '<a href="'+esc(hamsSession.home)+'" aria-label="HAMS workspace">'+brand()+'</a>' : brand()) +
+    (hamsSession ? '<a href="'+esc(hamsSession.home)+'">'+brand()+'</a>' : brand()) +
     '<button type="button" class="drawer-close icon-button" data-action="menu" aria-label="Close navigation">' +
     icon("times") +
     '</button><nav aria-label="Main navigation" data-workflow="navigation">' +
@@ -60,7 +60,7 @@ function sidebar() {
 }
 function profileMenu() {
   return (
-    '<details id="account"><summary aria-label="Account menu"><span class="avatar">' +
+    '<details id="account"><summary><span class="avatar" aria-hidden="true">' +
     { property: "PA", staff: "ST", system: "SA", maintenance: "MP" }[role] +
     '</span><span class="account-name">' +
     esc(hamsSession ? hamsSession.name : roles[role]) +
