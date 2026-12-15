@@ -7,6 +7,9 @@
 
     @include('partials.hams-notices')
 
+    @if (! $linkWorks)
+        <p class="notice error" role="alert">{{ trans('hams.link_used') }}</p>
+    @else
     <form method="POST" action="{{ url('/password/reset') }}">
         @csrf
         <input type="hidden" name="token" value="{{ $token }}">
@@ -24,6 +27,7 @@
 
         <div class="footer"><button type="submit" class="button primary">{{ trans('hams.save_password') }}</button></div>
     </form>
+    @endif
 
     <div class="auth-links"><a href="{{ route('login') }}">{{ trans('general.hams_back_to_sign_in') }}</a></div>
 @stop

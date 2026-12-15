@@ -105,5 +105,6 @@ return [
 
     // Set-password page, used both for invites and for forgotten passwords.
     'choose_password' => 'Choose your password',
+    'link_used' => 'This link has already been used or has expired. If you have set your password, sign in. If not, ask for a new link.',
     'save_password' => 'Save password',
 ];

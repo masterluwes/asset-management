@@ -44,16 +44,17 @@ class PasswordResetFormEnumerationTest extends TestCase
         $unknownResponse->assertStatus(200);
     }
 
-    public function test_form_renders_for_unknown_email_without_leaking_existence(): void
+    public function test_unknown_email_gets_the_same_page_as_a_known_email_without_leaking_existence(): void
     {
-        $response = $this->get('/password/reset/arbitrary-token?email=never-registered@example.test');
+        // HAMS: a link that cannot work shows a "link used or expired" notice instead of the form. The page is
+        // identical whether or not the email is in the users table.
+        User::factory()->create(['email' => 'known-user@example.test', 'activated' => 1]);
 
-        $response->assertStatus(200);
-        // Form markup is identical regardless of whether the email was in
-        // the users table.
-        $response->assertSee('name="token"', false);
-        $response->assertSee('name="username"', false);
-        $response->assertSee('name="password"', false);
+        $known = $this->get('/password/reset/arbitrary-token?email=known-user@example.test');
+        $unknown = $this->get('/password/reset/arbitrary-token?email=never-registered@example.test');
+
+        $unknown->assertStatus(200)->assertSee(trans('hams.link_used'))->assertDontSee('name="password"', false);
+        $this->assertSame($known->getContent(), $unknown->getContent());
     }
 
     public function test_form_does_not_redirect_for_unknown_email(): void

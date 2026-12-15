@@ -63,19 +63,15 @@ class ResetPasswordController extends Controller
 
     public function showResetForm(Request $request, $token = null)
     {
-        /*
-         * Always render the form, regardless of whether the supplied email
-         * resolves to an account to prevent email oracle.
-         * Token + user validation now happens only in reset(),
-         * which already returns identical responses for valid and invalid credentials.
-         */
-        return view('auth.passwords.reset')->with(
-            [
-                'token' => $token,
-                // Invite and reset emails put the address in the link as ?email=, so the person does not have to retype it.
-                'username' => $request->input('username', $request->input('email')),
-            ]
-        );
+        // Invite and reset emails put the address in the link as ?email=, so the person does not have to retype it.
+        $username = (string) $request->input('username', $request->input('email'));
+
+        // A used or expired link shows a notice instead of a form that cannot work. An unknown account gets the
+        // same page as a bad token, so this tells nobody which accounts exist.
+        $user = User::where('username', User::usernameForSignIn($username))->where('activated', '1')->whereNotNull('email')->first();
+        $linkWorks = $user && $token && ($this->broker()->tokenExists($user, $token) || \Password::broker('invites')->tokenExists($user, $token));
+
+        return view('auth.passwords.reset')->with(['token' => $token, 'username' => $username, 'linkWorks' => $linkWorks]);
     }
 
     public function reset(Request $request)
