@@ -109,9 +109,18 @@ class ResetPasswordController extends Controller
                         $this->resetPassword($user, $password);
                     });
 
+                // Invite links are kept in their own table with a longer life (see config/auth.php).
+                if ($response === \Password::INVALID_TOKEN) {
+                    $response = \Password::broker('invites')->reset(
+                        $this->credentials($request), function ($user, $password) {
+                            $this->resetPassword($user, $password);
+                        });
+                }
+
                 // Check if the password reset above actually worked
                 if ($response == \Password::PASSWORD_RESET) {
                     Log::debug('Password reset for '.$user->username.' worked');
+                    $user->forgetPasswordLinks();
 
                     return redirect()->guest('login')->with('success', trans('passwords.reset'));
                 }

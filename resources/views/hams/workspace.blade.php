@@ -10,6 +10,7 @@
             'name' => auth()->user()->display_name ?: auth()->user()->getFullNameAttribute(),
             'logout' => route('logout.post'),
             'csrf' => csrf_token(),
+            'accessUrl' => auth()->user()->can('manage-property-access') ? route('hams.access.index') : null,
         ]) }};
     </script>
     <script defer src="{{ url('hams/navigation.js') }}"></script>

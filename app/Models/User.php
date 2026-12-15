@@ -1052,6 +1052,28 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
         return null;
     }
 
+    /**
+     * HAMS account status: revoked accounts cannot sign in, invited ones have never signed in.
+     */
+    public function hamsStatus(): string
+    {
+        if (! $this->activated) {
+            return 'revoked';
+        }
+
+        return $this->last_login ? 'active' : 'invited';
+    }
+
+    /**
+     * Cancels every unused invite and forgot-password link sent to this user.
+     */
+    public function forgetPasswordLinks(): void
+    {
+        foreach ([config('auth.passwords.users.table'), config('auth.passwords.invites.table')] as $table) {
+            DB::table($table)->where('email', $this->getEmailForPasswordReset())->delete();
+        }
+    }
+
     public function canImpersonate(): bool
     {
         if (! $this->isSuperUser()) {

@@ -112,8 +112,8 @@ return [
 
         'invites' => [
             'provider' => 'users',
-            'table' => 'password_resets',
-            'expire' => env('INVITE_PASSWORD_LINK_EXPIRES', 2880),
+            'table' => 'password_invites',
+            'expire' => 2880, // HAMS: invite links work for 48 hours.
             'throttle' => env('LOGIN_MAX_ATTEMPTS', 5),
         ],
     ],

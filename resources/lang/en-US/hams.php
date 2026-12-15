@@ -1,0 +1,68 @@
+<?php
+
+return [
+    'user_access' => 'User access',
+    'user_access_intro' => 'Invite Property Admins, see every property\'s accounts, and revoke or restore access. Hotel data such as assets, rooms, inspections and repairs is not shown here.',
+    'back_to_workspace' => 'Back to workspace',
+
+    'invite_title' => 'Invite a Property Admin',
+    'invite_help' => 'The invitee gets an email with a link to choose their own password. The link works once and expires after 48 hours.',
+    'first_name' => 'First name',
+    'last_name' => 'Last name',
+    'email' => 'Work email',
+    'property' => 'Property',
+    'choose_property' => 'Choose a property',
+    'no_properties' => 'There are no properties yet. Add a property before inviting its Property Admin.',
+    'send_invite' => 'Send invite',
+
+    'properties' => 'Properties',
+    'active_property_admins' => 'Active Property Admins',
+    'no_active_admin' => 'No active Property Admin',
+
+    'accounts' => 'User accounts',
+    'name' => 'Name',
+    'role' => 'Role',
+    'status' => 'Status',
+    'last_sign_in' => 'Last sign-in',
+    'never' => 'Never',
+    'actions' => 'Actions',
+    'all_properties' => 'All properties',
+    'all_roles' => 'All roles',
+    'all_statuses' => 'All statuses',
+    'filter' => 'Filter',
+    'clear_filters' => 'Clear filters',
+    'no_accounts' => 'No accounts match these filters.',
+    'no_role' => 'No HAMS role',
+    'no_property' => 'No property',
+    'roles' => [
+        'system' => 'Super Admin',
+        'property' => 'Property Admin',
+        'staff' => 'Staff',
+        'maintenance' => 'Maintenance Personnel',
+    ],
+    'statuses' => [
+        'active' => 'Active',
+        'invited' => 'Invited',
+        'revoked' => 'Revoked',
+    ],
+
+    'resend_invite' => 'Resend invite',
+    'revoke' => 'Revoke',
+    'restore' => 'Restore',
+    'reason' => 'Reason',
+    'restore_reason' => 'Reason for restoring access',
+
+    'revoke_access' => 'Revoke access',
+    'revoke_intro' => ':name will not be able to sign in from now on. Open sessions end on their next action, API tokens are rejected, and unused invite or reset links stop working. Their records and history stay unchanged.',
+    'last_admin_warning' => 'This is the last active Property Admin of :property. The property will be flagged "No active Property Admin" until a new one is invited.',
+    'also_revoke' => 'Also revoke other users of :property (optional)',
+    'whole_hotel' => 'Closing a whole hotel? Switch off the property instead of revoking each account.',
+
+    'invite_sent' => 'Invite sent to :email.',
+    'invite_not_pending' => 'This account has already signed in or is revoked, so it has no pending invite.',
+    'revoked' => '{0} Access revoked for :name.|{1} Access revoked for :name and 1 other account.|[2,*] Access revoked for :name and :count other accounts.',
+    'restored' => 'Access restored for :name.',
+    'cannot_revoke_self' => 'You cannot revoke your own account.',
+    'already_revoked' => 'This account is already revoked.',
+    'email_taken' => 'This email address is already used by another account. Each email can have only one account across all properties.',
+];
