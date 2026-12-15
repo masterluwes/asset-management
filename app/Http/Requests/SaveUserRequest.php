@@ -42,35 +42,25 @@ class SaveUserRequest extends FormRequest
             'location_id' => 'nullable|integer|exists:locations,id|fmcs_location',
         ];
 
+        // HAMS: no password rules. Nobody sets another user's password: the user sets it through
+        // the welcome (invite) email or the forgot-password link, and the controllers ignore it.
         switch ($this->method()) {
 
             // Brand new user
             case 'POST':
                 $rules['first_name'] = 'required|string|min:1';
                 $rules['username'] = 'required_unless:ldap_import,1|string|min:1';
-                if ($this->input('ldap_import') == false && $this->boolean('activated')) {
-                    // Password rules only apply when the user will actually be
-                    // able to log in. If "This user can login" is unchecked,
-                    // the password is functionally useless (activation gates
-                    // authentication) so we skip the required + complexity
-                    // rules entirely and the controller inserts an unencrypted
-                    // placeholder via User::noPassword() so no Hash::check can
-                    // ever match it at login time.
-                    $rules['password'] = Setting::passwordComplexityRulesSaving('store').'|confirmed';
-                }
                 break;
 
                 // Save all fields
             case 'PUT':
                 $rules['first_name'] = 'required|string|min:1';
                 $rules['username'] = 'required_unless:ldap_import,1|string|min:1';
-                $rules['password'] = Setting::passwordComplexityRulesSaving('update').'|confirmed';
                 $rules['company_id'] = ['nullable', 'integer', 'exists:companies,id', new UserCannotSwitchCompaniesIfItemsAssigned];
                 break;
 
                 // Save only what's passed
             case 'PATCH':
-                $rules['password'] = Setting::passwordComplexityRulesSaving('update');
                 $rules['company_id'] = ['nullable', 'integer', 'exists:companies,id', new UserCannotSwitchCompaniesIfItemsAssigned];
                 break;
 

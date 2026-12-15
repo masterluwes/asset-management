@@ -81,6 +81,8 @@ class UpdateUserTool extends Tool
         // strip the lookup fields so they don't get validated as updates.
         $input = array_merge($request->all(), $resolvedFks);
         unset($input['new_username'], $input['new_email'], $input['username'], $input['email']);
+        // HAMS: nobody sets another user's password; the user does, through a reset link.
+        unset($input['password']);
         if ($request->filled('new_username')) {
             $input['username'] = $request->get('new_username');
         }
@@ -97,12 +99,6 @@ class UpdateUserTool extends Tool
             $validated = Validator::make($input, $rules)->validate();
         } catch (ValidationException $e) {
             return Response::make(Response::error($e->validator->errors()->first()));
-        }
-
-        // Hash the validated plaintext password before fill. Everything
-        // else in $validated flows straight through.
-        if (isset($validated['password'])) {
-            $validated['password'] = bcrypt($validated['password']);
         }
 
         $user->fill(array_merge($input, $validated));
@@ -165,7 +161,6 @@ class UpdateUserTool extends Tool
             'new_email' => $schema->string()->description('New email address'),
             'first_name' => $schema->string()->description('First name'),
             'last_name' => $schema->string()->description('Last name'),
-            'password' => $schema->string()->description('New password (min 8 characters)'),
             'employee_num' => $schema->string()->description('Employee number'),
             'jobtitle' => $schema->string()->description('Job title'),
             'phone' => $schema->string()->description('Phone number'),

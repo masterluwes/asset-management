@@ -63,7 +63,7 @@ class UpdateUserTest extends TestCase
         $this->assertEquals('Mabel', $user->first_name, 'First name was not updated');
         $this->assertEquals('Mora', $user->last_name, 'Last name was not updated');
         $this->assertEquals('mabel', $user->username, 'Username was not updated');
-        $this->assertTrue(Hash::check('super-secret', $user->password), 'Password was not updated');
+        $this->assertFalse(Hash::check('super-secret', $user->password), 'An admin must not be able to set the password');
         $this->assertEquals('mabel@onlymurderspod.com', $user->email, 'Email was not updated');
         $this->assertArrayHasKey('a.new.permission', $user->decodePermissions(), 'Permissions were not updated');
         $this->assertTrue((bool) $user->activated, 'User not marked as activated');
@@ -146,7 +146,7 @@ class UpdateUserTest extends TestCase
         $this->assertEquals('Mabel', $user->first_name, 'First name was not updated');
         $this->assertEquals('Mora', $user->last_name, 'Last name was not updated');
         $this->assertEquals('mabel', $user->username, 'Username was not updated');
-        $this->assertTrue(Hash::check('super-secret', $user->password), 'Password was not updated');
+        $this->assertFalse(Hash::check('super-secret', $user->password), 'An admin must not be able to set the password');
         $this->assertEquals('mabel@example.org', $user->email, 'Email was not updated');
         $this->assertArrayHasKey('a.new.permission', $user->decodePermissions(), 'Permissions were not updated');
         $this->assertTrue((bool) $user->activated, 'User not marked as activated');

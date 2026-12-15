@@ -5,6 +5,7 @@ namespace Tests\Feature\Authentication;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -140,25 +141,42 @@ class HamsSignInTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_password_set_by_admin_is_stored_hashed_and_signs_in()
+    public function test_password_typed_by_an_admin_does_not_sign_in()
     {
         $this->actingAs(User::factory()->createUsers()->viewUsers()->create())
             ->post(route('users.store'), [
                 'first_name' => 'New',
                 'last_name' => 'Staff',
                 'username' => 'new.staff@hams.test',
+                'email' => 'new.staff@hams.test',
                 'password' => 'Plain-Text-Pass-123!',
                 'password_confirmation' => 'Plain-Text-Pass-123!',
                 'activated' => '1',
             ])
             ->assertSessionHasNoErrors();
 
-        $stored = User::where('username', 'new.staff@hams.test')->firstOrFail()->password;
-        $this->assertNotSame('Plain-Text-Pass-123!', $stored);
+        auth()->logout();
+        $this->post('/login', ['username' => 'new.staff@hams.test', 'password' => 'Plain-Text-Pass-123!']);
+        $this->assertGuest();
+    }
+
+    public function test_password_set_by_the_user_is_stored_hashed_and_signs_in()
+    {
+        $user = User::factory()->create(['username' => 'new.staff@hams.test', 'email' => 'new.staff@hams.test']);
+        $token = Password::broker('invites')->createToken($user);
+
+        $this->post(url('/password/reset'), [
+            'token' => $token,
+            'username' => 'new.staff@hams.test',
+            'password' => 'Plain-Text-Pass-123!',
+            'password_confirmation' => 'Plain-Text-Pass-123!',
+        ]);
+        auth()->logout();
+
+        $stored = $user->fresh()->password;
         $this->assertStringStartsWith('$2y$', $stored);
         $this->assertTrue(Hash::check('Plain-Text-Pass-123!', $stored));
 
-        auth()->logout();
         $this->post('/login', ['username' => 'new.staff@hams.test', 'password' => 'Plain-Text-Pass-123!']);
         $this->assertAuthenticated();
     }
