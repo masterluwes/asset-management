@@ -1138,6 +1138,8 @@ Route::middleware(['auth'])->prefix('inspections')->name('hams.inspections.')
         Route::post('rooms/{room}', 'open')->whereNumber('room')->name('open');
         Route::get('checklists/{checklist}', 'checklist')->whereNumber('checklist')->name('checklist');
         Route::post('checklists/{checklist}', 'submit')->whereNumber('checklist')->name('submit');
+        Route::get('rooms/{room}/history', 'history')->whereNumber('room')->name('history');
+        Route::get('{inspection}', 'show')->whereNumber('inspection')->name('show');
     });
 
 // HAMS workspace, locked to the signed-in user's role (see User::hamsRole()).

@@ -1,0 +1,37 @@
+@extends('hams.inspections.layout')
+@section('inspection')
+    <div class="page-head">
+        <h1>{{ trans('hams/inspections.history_title', ['room' => $room->hams_room_number]) }}</h1>
+        <span>{{ $property->name }} &middot; {{ $room->floor }}</span>
+    </div>
+    <a class="button" href="{{ route('hams.inspections.index', ['floor' => $room->floor_id]) }}">{{ trans('hams/inspections.back_to_rooms') }}</a>
+
+    <section class="panel">
+        <form method="GET" action="{{ route('hams.inspections.history', $roomId) }}" class="date-filter">
+            <label>{{ trans('hams/inspections.from') }} <input type="date" name="from" value="{{ $filters['from'] ?? '' }}"></label>
+            <label>{{ trans('hams/inspections.to') }} <input type="date" name="to" value="{{ $filters['to'] ?? '' }}"></label>
+            <button class="button primary">{{ trans('hams/inspections.filter') }}</button>
+            <a class="button" href="{{ route('hams.inspections.history', $roomId) }}">{{ trans('hams/inspections.clear') }}</a>
+        </form>
+    </section>
+
+    <section class="panel">
+        @if ($inspections->isEmpty())
+            <div class="empty"><strong>{{ trans('hams/inspections.no_inspections') }}</strong></div>
+        @else
+            <ul class="tap-list">
+                @foreach ($inspections as $inspection)
+                    @php($at = now()->parse($inspection->submitted_at))
+                    <li>
+                        <a class="tap history-item" href="{{ route('hams.inspections.show', $inspection->id) }}">
+                            <strong>{{ $at->format('M j, Y') }} &middot; {{ $at->format('g:i A') }}</strong>
+                            <span>{{ $inspection->inspector_name }}</span>
+                            <small>{{ trans('hams/inspections.counts', ['working' => (int) $inspection->working, 'defective' => (int) $inspection->defective, 'missing' => (int) $inspection->missing]) }}</small>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+            @include('hams.properties.pager', ['items' => $inspections])
+        @endif
+    </section>
+@stop

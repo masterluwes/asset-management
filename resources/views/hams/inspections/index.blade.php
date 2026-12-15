@@ -38,6 +38,7 @@
                                     <small>{{ $room->last_inspected_at ? trans('hams/inspections.last_inspected', ['date' => $room->last_inspected_at->format('M j, Y')]) : trans('hams/inspections.never_inspected') }}</small>
                                 </button>
                             </form>
+                            @if ($room->last_inspected_at)<a class="history-link" href="{{ route('hams.inspections.history', $room->id) }}">{{ trans('hams/inspections.past_inspections') }}</a>@endif
                         </li>
                     @endforeach
                 </ul>

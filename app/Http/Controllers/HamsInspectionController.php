@@ -23,6 +23,8 @@ class HamsInspectionController extends Controller
 
     private const RECENTLY_OPENED_MINUTES = 30;
 
+    private const HISTORY_PER_PAGE = 20;
+
     public function index(Request $request): View
     {
         $property = $this->propertyId(self::INSPECTORS);
@@ -155,6 +157,88 @@ class HamsInspectionController extends Controller
         }
 
         return $submitted();
+    }
+
+    /**
+     * A room's past inspections, newest first, with each one's result counts (TI2-32). Read-only.
+     */
+    public function history(Request $request, int $room): View
+    {
+        $property = $this->propertyId(self::INSPECTORS);
+        $found = DB::table('locations')->where('id', $room)->where('company_id', $property)->where('hams_type', 'room')->exists();
+        abort_unless($found, 404);
+        $filters = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date', 'after_or_equal:from']]);
+
+        $inspections = DB::table('hams_inspections as i')->where('i.room_id', $room)->where('i.company_id', $property)
+            ->when($filters['from'] ?? null, fn ($query, $from) => $query->where('i.submitted_at', '>=', now()->parse($from)->startOfDay()))
+            ->when($filters['to'] ?? null, fn ($query, $to) => $query->where('i.submitted_at', '<=', now()->parse($to)->endOfDay()))
+            ->leftJoin('hams_inspection_results as r', 'r.inspection_id', '=', 'i.id')
+            ->groupBy('i.id', 'i.inspector_name', 'i.submitted_at')
+            ->select(['i.id', 'i.inspector_name', 'i.submitted_at'])
+            ->selectRaw("SUM(CASE WHEN r.result = 'working' THEN 1 ELSE 0 END) as working, SUM(CASE WHEN r.result = 'defective' THEN 1 ELSE 0 END) as defective, SUM(CASE WHEN r.result = 'missing' THEN 1 ELSE 0 END) as missing")
+            ->orderByDesc('i.submitted_at')->orderByDesc('i.id')
+            ->paginate(self::HISTORY_PER_PAGE)->withQueryString();
+
+        return view('hams.inspections.history', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'room' => $this->room($room),
+            'roomId' => $room,
+            'inspections' => $inspections,
+            'filters' => $filters,
+        ]);
+    }
+
+    /**
+     * One past inspection as recorded, each result next to the room's previous inspection (TI2-32). Read-only.
+     */
+    public function show(int $inspection): View
+    {
+        $property = $this->propertyId(self::INSPECTORS);
+        $inspection = DB::table('hams_inspections')->where('id', $inspection)->where('company_id', $property)->first();
+        abort_unless($inspection, 404);
+
+        $previous = DB::table('hams_inspections')->where('room_id', $inspection->room_id)->where('id', '<', $inspection->id)->max('id');
+        $previousResults = DB::table('hams_inspection_results')->where('inspection_id', $previous)->pluck('result', 'asset_id');
+        $now = DB::table('assets')->whereIn('assets.id', DB::table('hams_inspection_results')->where('inspection_id', $inspection->id)->select('asset_id'))
+            ->leftJoin('status_labels', 'status_labels.id', '=', 'assets.status_id')
+            ->leftJoin('locations as room', fn ($join) => $join->on('room.id', '=', 'assets.location_id')->where('room.hams_type', 'room'))
+            ->get(['assets.id', 'assets.location_id', 'assets.deleted_at', 'status_labels.archived', 'room.hams_room_number'])->keyBy('id');
+
+        $results = DB::table('hams_inspection_results')->where('inspection_id', $inspection->id)->get()
+            ->each(function ($result) use ($previousResults, $now, $inspection) {
+                $result->previous = $previousResults[$result->asset_id] ?? null;
+                $result->changed = $result->previous !== null && $result->previous !== $result->result;
+                $asset = $now[$result->asset_id] ?? null;
+                // Shown next to the recorded result, which itself never changes.
+                $result->now = match (true) {
+                    ! $asset || $asset->deleted_at || $asset->archived => trans('hams/inspections.now_retired'),
+                    (int) $asset->location_id !== (int) $inspection->room_id => $asset->hams_room_number
+                        ? trans('hams/inspections.now_in_room', ['room' => $asset->hams_room_number]) : trans('hams/inspections.now_not_in_a_room'),
+                    default => null,
+                };
+            })
+            // New Defective or Missing first, then other changes, then the rest; by tag within each.
+            ->sortBy([
+                fn ($a, $b) => $this->changeRank($a) <=> $this->changeRank($b),
+                fn ($a, $b) => [strlen($a->asset_tag), $a->asset_tag] <=> [strlen($b->asset_tag), $b->asset_tag],
+            ])->values();
+
+        return view('hams.inspections.show', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'inspection' => $inspection,
+            'room' => $this->room($inspection->room_id),
+            'results' => $results,
+            'hasPrevious' => $previous !== null,
+        ]);
+    }
+
+    private function changeRank(object $result): int
+    {
+        return match (true) {
+            $result->changed && $result->result !== 'working' => 0,
+            $result->changed => 1,
+            default => 2,
+        };
     }
 
     /**
