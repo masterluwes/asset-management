@@ -233,6 +233,9 @@ class AuthServiceProvider extends ServiceProvider
         // HAMS Super Admin user access screen: invite Property Admins, revoke and restore accounts.
         Gate::define('manage-property-access', fn ($user) => $user->hamsRole() === 'system');
 
+        // HAMS users and permissions screen: a Property Admin manages their own property's Staff and Maintenance Personnel.
+        Gate::define('manage-property-users', fn ($user) => $user->hamsRole() === 'property');
+
         // Can the user import CSVs?
         Gate::define('import', function ($user) {
             if ($user->hasAccess('import')) {

@@ -11,10 +11,11 @@
             'logout' => route('logout.post'),
             'csrf' => csrf_token(),
             'accessUrl' => auth()->user()->can('manage-property-access') ? route('hams.access.index') : null,
+            'usersUrl' => auth()->user()->hamsRole() === 'property' ? route('hams.users.index') : null,
         ]) }};
     </script>
     {{-- The file time in the URL makes browsers fetch a script again after it changes. --}}
-    @foreach (['navigation', 'inventory-data', 'sample-inventory', 'screens', 'workflows', 'workspace'] as $script)
+    @foreach (['navigation', 'inventory-data', 'sample-inventory', 'screens', 'workflows', 'workspace', 'user-links'] as $script)
         <script defer src="{{ url('hams/'.$script.'.js') }}?v={{ filemtime(public_path('hams/'.$script.'.js')) }}"></script>
     @endforeach
 @endpush

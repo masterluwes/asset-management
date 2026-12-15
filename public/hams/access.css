@@ -19,3 +19,9 @@
 .access .role-change { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .access .role-change summary { list-style: none; cursor: pointer; }
 .access .role-change summary::-webkit-details-marker { display: none; }
+.access .base-right { display: block; margin-top: 4px; color: #5b6470; }
+.access form.inline { flex-wrap: wrap; align-items: center; }
+.access input[type="checkbox"] { width: auto; padding: 0; }
+.access .formgrid .permission-list { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+.access .permission-list legend { width: 100%; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: #435064; }
+.access .permission-list label, .access form.inline label { display: flex; gap: 6px; align-items: center; font-weight: 400; }

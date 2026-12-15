@@ -1,0 +1,216 @@
+<?php
+
+namespace Tests\Feature\Users\Ui;
+
+use App\Enums\ActionType;
+use App\Models\Company;
+use App\Models\Group;
+use App\Models\User;
+use App\Notifications\WelcomeNotification;
+use Illuminate\Support\Facades\Notification;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class PropertyUsersTest extends TestCase
+{
+    private Company $property;
+
+    private User $propertyAdmin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->property = Company::factory()->create(['name' => 'Harbor House']);
+        $this->propertyAdmin = $this->member('Property Admin', $this->property);
+    }
+
+    private function member(string $group, ?Company $company = null, array $attributes = []): User
+    {
+        $factory = $company ? User::factory()->forCompany($company) : User::factory()->withoutCompany();
+        $user = $factory->create($attributes + ['last_login' => now(), 'permissions' => '{}']);
+        $user->groups()->attach(Group::firstOrCreate(['name' => $group], ['permissions' => '{}'])->id);
+
+        return $user->fresh();
+    }
+
+    public function test_page_renders()
+    {
+        $staff = $this->member('Staff', $this->property, ['email' => 'mia@harborhouse.test']);
+        $this->member('Maintenance Personnel', $this->property, ['email' => 'ben@harborhouse.test']);
+        $this->member('Property Admin', $this->property, ['email' => 'other.admin@harborhouse.test']);
+        $this->member('Staff', Company::factory()->create(), ['email' => 'elsewhere@other.test']);
+        $staff->forceFill(['permissions' => '{"assets.edit":"1"}'])->saveQuietly();
+
+        $this->actingAs($this->propertyAdmin)->get(route('hams.users.index'))
+            ->assertOk()
+            ->assertSee('mia@harborhouse.test')
+            ->assertSee('ben@harborhouse.test')
+            ->assertSee(trans('hams.permissions.manage_assets'))
+            ->assertDontSee('other.admin@harborhouse.test')
+            ->assertDontSee($this->propertyAdmin->email)
+            ->assertDontSee('elsewhere@other.test');
+    }
+
+    public function test_requires_permission()
+    {
+        $this->actingAs($this->member('Staff', $this->property))->get(route('hams.users.index'))->assertForbidden();
+        $this->actingAs($this->member('Maintenance Personnel', $this->property))->get(route('hams.users.index'))->assertForbidden();
+        $this->actingAs($this->member('Super Admin'))->get(route('hams.users.index'))->assertForbidden();
+        $this->actingAs(User::factory()->superuser()->create())->get(route('hams.users.index'))->assertForbidden();
+    }
+
+    public function test_property_admin_invites_staff_into_their_own_property_with_chosen_permissions()
+    {
+        Notification::fake();
+        $otherProperty = Company::factory()->create();
+
+        $this->actingAs($this->propertyAdmin)->post(route('hams.users.store'), [
+            'first_name' => 'Mia',
+            'email' => 'mia@harborhouse.test',
+            'role' => 'staff',
+            'permissions' => ['manage_assets', 'export_records'],
+            'company_id' => $otherProperty->id,
+        ])->assertRedirect(route('hams.users.index'));
+
+        $invited = User::where('email', 'mia@harborhouse.test')->firstOrFail();
+        $this->assertSame('staff', $invited->hamsRole());
+        $this->assertSame([$this->property->id], $invited->companies->pluck('id')->all());
+        $this->assertTrue($invited->hasAccess('assets.edit'));
+        $this->assertTrue($invited->hasAccess('hams.export_records'));
+        $this->assertFalse($invited->hasAccess('hams.verify_repairs'));
+        $this->assertSame($invited->noPassword(), $invited->password);
+        Notification::assertSentTo($invited, WelcomeNotification::class);
+        $this->assertDatabaseHas('action_logs', ['item_id' => $invited->id, 'action_type' => ActionType::Invited->value, 'created_by' => $this->propertyAdmin->id]);
+    }
+
+    /**
+     * @return array<string, array{0: array<string, mixed>, 1: string}>
+     */
+    public static function escalatingInvites(): array
+    {
+        return [
+            'admin role' => [['role' => 'property'], 'role'],
+            'super admin role' => [['role' => 'system'], 'role'],
+            'admin permission' => [['permissions' => ['admin']], 'permissions.0'],
+            'user management permission' => [['permissions' => ['users.edit']], 'permissions.0'],
+            'superuser permission' => [['permissions' => ['superuser' => '1']], 'permissions.superuser'],
+        ];
+    }
+
+    #[DataProvider('escalatingInvites')]
+    public function test_invite_that_tries_to_give_admin_power_is_refused(array $attempt, string $errorKey)
+    {
+        Notification::fake();
+
+        $this->actingAs($this->propertyAdmin)
+            ->post(route('hams.users.store'), $attempt + ['first_name' => 'Eve', 'email' => 'eve@harborhouse.test', 'role' => 'staff'])
+            ->assertSessionHasErrors($errorKey);
+
+        $this->assertDatabaseMissing('users', ['email' => 'eve@harborhouse.test']);
+        Notification::assertNothingSent();
+    }
+
+    public function test_permissions_turn_on_and_off_keep_other_permissions_and_are_logged()
+    {
+        $staff = $this->member('Staff', $this->property);
+        $staff->forceFill(['permissions' => '{"assets.edit":"1","assets.view":"1"}'])->saveQuietly();
+
+        $this->actingAs($this->propertyAdmin)
+            ->post(route('hams.users.permissions', $staff), ['permissions' => ['verify_repairs']])
+            ->assertRedirect(route('hams.users.index'));
+
+        $staff = $staff->fresh();
+        $this->assertFalse($staff->hasAccess('assets.edit'));
+        $this->assertTrue($staff->hasAccess('hams.verify_repairs'));
+        $this->assertTrue($staff->hasAccess('assets.view'));
+        $this->assertDatabaseHas('action_logs', [
+            'item_id' => $staff->id,
+            'action_type' => ActionType::PermissionsChanged->value,
+            'created_by' => $this->propertyAdmin->id,
+            'log_meta' => json_encode(['permissions' => ['old' => 'Manage assets', 'new' => 'Verify repairs']]),
+        ]);
+
+        $this->post(route('hams.users.permissions', $staff), []);
+        $this->assertFalse($staff->fresh()->hasAccess('hams.verify_repairs'));
+    }
+
+    public function test_permission_change_applies_on_the_next_request_without_signing_out()
+    {
+        $staff = $this->member('Staff', $this->property);
+        $this->actingAs($staff)->get(route('hams.users.index'))->assertForbidden();
+        $this->assertFalse(auth()->user()->hasAccess('hams.export_records'));
+
+        $this->actingAs($this->propertyAdmin)->post(route('hams.users.permissions', $staff), ['permissions' => ['export_records']]);
+
+        $this->assertTrue(User::find($staff->id)->hasAccess('hams.export_records'));
+    }
+
+    public function test_permission_change_that_tries_to_give_admin_power_is_refused()
+    {
+        $staff = $this->member('Staff', $this->property);
+
+        $this->actingAs($this->propertyAdmin)
+            ->post(route('hams.users.permissions', $staff), ['permissions' => ['users.edit', 'admin']])
+            ->assertSessionHasErrors(['permissions.0', 'permissions.1']);
+        $this->post(route('hams.users.permissions', $staff), ['permissions' => ['superuser' => '1']])
+            ->assertSessionHasErrors('permissions.superuser');
+
+        $staff = $staff->fresh();
+        $this->assertFalse($staff->hasAccess('users.edit'));
+        $this->assertFalse($staff->isAdmin());
+        $this->assertFalse($staff->isSuperUser());
+    }
+
+    public function test_property_admin_cannot_reach_other_properties_property_admins_or_themselves()
+    {
+        $elsewhere = $this->member('Staff', Company::factory()->create());
+        $otherAdmin = $this->member('Property Admin', $this->property);
+        $superAdmin = $this->member('Super Admin');
+        $this->actingAs($this->propertyAdmin);
+
+        foreach ([$elsewhere, $otherAdmin, $this->propertyAdmin, $superAdmin] as $target) {
+            $this->post(route('hams.users.permissions', $target), ['permissions' => ['manage_assets']])->assertNotFound();
+            $this->post(route('hams.users.revoke', $target), ['reason' => 'x'])->assertNotFound();
+            $this->post(route('hams.users.restore', $target), ['reason' => 'x'])->assertNotFound();
+            $this->post(route('hams.users.resend', $target))->assertNotFound();
+            $this->assertTrue($target->fresh()->isActivated());
+            $this->assertFalse($target->fresh()->hasAccess('assets.edit'));
+        }
+    }
+
+    public function test_revoke_needs_a_reason_blocks_sign_in_and_can_be_restored_with_a_reason()
+    {
+        $staff = $this->member('Maintenance Personnel', $this->property);
+        $this->actingAs($this->propertyAdmin);
+
+        $this->post(route('hams.users.revoke', $staff), ['reason' => ''])->assertSessionHasErrors('reason');
+        $this->assertTrue($staff->fresh()->isActivated());
+
+        $this->post(route('hams.users.revoke', $staff), ['reason' => 'Left the hotel'])->assertRedirect(route('hams.users.index'));
+        $this->assertSame('revoked', $staff->fresh()->hamsStatus());
+        $this->assertDatabaseHas('action_logs', ['item_id' => $staff->id, 'action_type' => ActionType::AccessRevoked->value, 'note' => 'Left the hotel', 'created_by' => $this->propertyAdmin->id]);
+
+        $this->actingAs($staff->fresh())->get(route('hams.workspace'))->assertRedirect();
+        $this->assertGuest();
+
+        $this->actingAs($this->propertyAdmin)->post(route('hams.users.restore', $staff), ['reason' => ''])->assertSessionHasErrors('reason');
+        $this->post(route('hams.users.restore', $staff), ['reason' => 'Rehired']);
+        $this->assertTrue($staff->fresh()->isActivated());
+        $this->assertDatabaseHas('action_logs', ['item_id' => $staff->id, 'action_type' => ActionType::AccessRestored->value, 'note' => 'Rehired']);
+    }
+
+    public function test_invite_can_be_resent_only_while_pending()
+    {
+        Notification::fake();
+        $invited = $this->member('Staff', $this->property, ['last_login' => null]);
+        $active = $this->member('Staff', $this->property);
+        $this->actingAs($this->propertyAdmin);
+
+        $this->post(route('hams.users.resend', $invited))->assertSessionHas('success');
+        $this->post(route('hams.users.resend', $active))->assertSessionHas('error', trans('hams.invite_not_pending'));
+
+        Notification::assertSentTo($invited, WelcomeNotification::class);
+        Notification::assertNotSentTo($active, WelcomeNotification::class);
+    }
+}
