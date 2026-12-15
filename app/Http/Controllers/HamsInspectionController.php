@@ -66,6 +66,8 @@ class HamsInspectionController extends Controller
             // Submitted inspections are read-only.
             return redirect()->route('hams.inspections.index', ['floor' => $room->floor_id]);
         }
+        // The room may have been set out of service or removed since the checklist was opened.
+        $this->inspectableRoom($property, $checklist->room_id);
 
         $order = json_decode($checklist->asset_ids, true);
         $assets = $this->assetQuery($property)->whereIn('assets.id', $order)->get()
@@ -81,7 +83,7 @@ class HamsInspectionController extends Controller
             'recentlyOpened' => DB::table('hams_room_checklists')->where('room_id', $checklist->room_id)
                 ->where('opened_by', '!=', $checklist->opened_by)
                 ->whereBetween('opened_at', [now()->parse($checklist->opened_at)->subMinutes(self::RECENTLY_OPENED_MINUTES), $checklist->opened_at])
-                ->orderByDesc('opened_at')->get(['opened_by_name', 'opened_at']),
+                ->orderByDesc('opened_at')->get(['opened_by_name', 'opened_at'])->unique('opened_by_name'),
         ]);
     }
 
@@ -101,6 +103,7 @@ class HamsInspectionController extends Controller
         if (DB::table('hams_inspections')->where('checklist_id', $checklist->id)->exists()) {
             return $submitted();
         }
+        $this->inspectableRoom($property, $checklist->room_id);
 
         $loaded = json_decode($checklist->asset_ids, true);
         if ($loaded === []) {
@@ -288,15 +291,18 @@ class HamsInspectionController extends Controller
      */
     private function rooms(int $property, int $floor, int $intervalDays): Collection
     {
-        return DB::table('locations')->where('company_id', $property)->where('parent_id', $floor)->where('hams_type', 'room')
+        $rooms = DB::table('locations')->where('company_id', $property)->where('parent_id', $floor)->where('hams_type', 'room')
             ->whereNull('deleted_at')->where('hams_out_of_service', false)
             ->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key')
-            ->get(['id', 'hams_room_number', 'name'])
-            ->each(function ($room) use ($intervalDays) {
-                $last = DB::table('hams_inspections')->where('room_id', $room->id)->max('submitted_at');
-                $room->last_inspected_at = $last ? now()->parse($last) : null;
-                $room->due = ! $last || $room->last_inspected_at->lte(now()->subDays($intervalDays));
-            });
+            ->get(['id', 'hams_room_number', 'name']);
+        $lastInspected = DB::table('hams_inspections')->whereIn('room_id', $rooms->pluck('id'))->groupBy('room_id')
+            ->selectRaw('room_id, max(submitted_at) as last_inspected')->pluck('last_inspected', 'room_id');
+
+        return $rooms->each(function ($room) use ($intervalDays, $lastInspected) {
+            $last = $lastInspected[$room->id] ?? null;
+            $room->last_inspected_at = $last ? now()->parse($last) : null;
+            $room->due = ! $last || $room->last_inspected_at->lte(now()->subDays($intervalDays));
+        });
     }
 
     private function inspectableRoom(int $property, int $room): object

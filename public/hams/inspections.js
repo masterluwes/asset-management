@@ -12,12 +12,16 @@
   var key = form.dataset.draftKey;
   var items = Array.prototype.slice.call(form.querySelectorAll(".checklist-item"));
 
+  var DRAFT_MAX_AGE = 24 * 60 * 60 * 1000;
+
+  // A draft older than 24 hours is dropped.
   function readDraft() {
     try {
-      return JSON.parse(localStorage.getItem(key)) || {};
-    } catch (e) {
-      return {};
-    }
+      var stored = JSON.parse(localStorage.getItem(key));
+      if (stored && stored.savedAt && Date.now() - stored.savedAt < DRAFT_MAX_AGE) return stored.items || {};
+    } catch (e) {}
+    localStorage.removeItem(key);
+    return {};
   }
 
   // Values the server sent back (after an error or a room change) win over the draft.
@@ -39,7 +43,7 @@
       var note = item.querySelector("textarea").value;
       if (checked || note) draft[item.dataset.asset] = { result: checked ? checked.value : null, note: note };
     });
-    localStorage.setItem(key, JSON.stringify(draft));
+    localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), items: draft }));
   }
 
   form.addEventListener("change", function (event) {
@@ -62,7 +66,8 @@
       event.preventDefault();
       message.textContent = form.dataset.missingMessage;
       message.hidden = false;
-      missing[0].scrollIntoView({ behavior: "smooth", block: "center" });
+      var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      missing[0].scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
       missing[0].querySelector("input[type=radio]").focus({ preventScroll: true });
       return;
     }

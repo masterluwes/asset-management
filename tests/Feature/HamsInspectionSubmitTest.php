@@ -170,6 +170,33 @@ class HamsInspectionSubmitTest extends TestCase
         $this->assertDatabaseCount('hams_inspections', 0);
     }
 
+    public function test_a_user_of_another_property_cannot_view_or_submit_the_checklist(): void
+    {
+        $this->member($this->property, 'Staff', 'Ben');
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $checklist = $this->openedChecklist($room);
+
+        $this->member($this->property('CEB'));
+
+        $this->get(route('hams.inspections.checklist', $checklist))->assertNotFound();
+        $this->submit($checklist, ['results' => [$tv => 'working']])->assertNotFound();
+        $this->assertDatabaseCount('hams_inspections', 0);
+    }
+
+    public function test_a_room_set_out_of_service_after_opening_cannot_be_inspected(): void
+    {
+        $this->member($this->property);
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $checklist = $this->openedChecklist($room);
+
+        DB::table('locations')->where('id', $room)->update(['hams_out_of_service' => true]);
+        $this->get(route('hams.inspections.checklist', $checklist))->assertNotFound();
+        $this->submit($checklist, ['results' => [$tv => 'working']])->assertNotFound();
+        $this->assertDatabaseCount('hams_inspections', 0);
+    }
+
     public function test_a_submitted_checklist_is_read_only(): void
     {
         $this->member($this->property);

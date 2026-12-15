@@ -102,12 +102,15 @@ class HamsRoomChecklistTest extends TestCase
         $room = $this->room('301');
         $this->member($this->property, 'Staff', 'Ben');
         $this->open($room);
+        $this->open($room);
         DB::table('hams_room_checklists')->insert(['company_id' => $this->property, 'room_id' => $room, 'opened_by' => 999,
             'opened_by_name' => 'Old Opener', 'asset_ids' => '[]', 'opened_at' => now()->subMinutes(45)]);
 
         $this->member($this->property, 'Staff', 'Ana');
 
-        $this->followingRedirects()->open($room)->assertOk()->assertSee('Ben Cruz')->assertDontSee('Old Opener');
+        $response = $this->followingRedirects()->open($room)->assertOk()->assertSee('Ben Cruz')->assertDontSee('Old Opener');
+        // Ben opened it twice but is named once.
+        $this->assertSame(1, substr_count($response->getContent(), 'Ben Cruz'));
     }
 
     public function test_out_of_service_and_other_property_rooms_cannot_be_opened(): void

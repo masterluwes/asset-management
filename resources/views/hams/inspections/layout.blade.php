@@ -11,14 +11,14 @@
 @section('content')
     <a class="skip" href="#main">{{ trans('general.skip_to_main_content') }}</a>
     <aside class="sidebar" id="navigation">
-        <a href="{{ route('hams.workspace') }}" class="brand"><span class="monogram">H</span><div><strong>HAMS</strong><small>Hospitality Asset Management</small></div></a>
-        <nav id="hams-navigation" aria-label="Main navigation"><div data-workflow="navigation"></div></nav>
+        <a href="{{ route('hams.workspace') }}" class="brand"><span class="monogram">H</span><div><strong>HAMS</strong><small>{{ trans('hams/inspections.app_tagline') }}</small></div></a>
+        <nav id="hams-navigation" aria-label="{{ trans('hams/inspections.main_navigation') }}"><div data-workflow="navigation"></div></nav>
     </aside>
-    <button class="scrim" aria-label="Close menu" data-menu></button>
+    <button class="scrim" aria-label="{{ trans('hams/inspections.close_menu') }}" data-menu></button>
     <div class="workspace">
         <header class="top">
             <div class="top-left">
-                <button type="button" class="icon-button sidebar-toggle" data-menu aria-label="Toggle navigation" aria-controls="navigation"><i class="fas fa-bars"></i></button>
+                <button type="button" class="icon-button sidebar-toggle" data-menu aria-label="{{ trans('general.toggle_navigation') }}" aria-controls="navigation"><i class="fas fa-bars"></i></button>
                 <a href="{{ route('hams.workspace') }}">{{ trans('general.hams_roles.'.auth()->user()->hamsRole()) }}</a> / <span>{{ trans('hams/inspections.title') }}</span>
             </div>
             <form action="{{ route('logout.post') }}" method="POST">@csrf<button class="button">{{ trans('hams/assets.sign_out') }}</button></form>

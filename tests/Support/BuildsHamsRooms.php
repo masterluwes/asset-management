@@ -26,6 +26,9 @@ trait BuildsHamsRooms
 
     private int $floor;
 
+    /** Fake checklist ids for inspected(); a counter, so they never collide. */
+    private int $nextChecklistId = 1_000_000;
+
     private function setUpHamsRooms(): void
     {
         $this->television = AssetModel::factory()->create(['name' => 'Samsung 43"',
@@ -74,7 +77,7 @@ trait BuildsHamsRooms
 
     private function inspected(int $room, string $when): void
     {
-        DB::table('hams_inspections')->insert(['company_id' => $this->property, 'room_id' => $room, 'checklist_id' => random_int(1, 1_000_000),
+        DB::table('hams_inspections')->insert(['company_id' => $this->property, 'room_id' => $room, 'checklist_id' => ++$this->nextChecklistId,
             'inspector_id' => 1, 'inspector_name' => 'Someone', 'inspector_role' => 'staff', 'submitted_at' => $when]);
     }
 

@@ -59,4 +59,7 @@ return [
     'now_in_room' => 'Now in Room :room',
     'now_not_in_a_room' => 'Now not in a room',
     'back_to_history' => 'Back to past inspections',
+    'app_tagline' => 'Hospitality Asset Management',
+    'main_navigation' => 'Main navigation',
+    'close_menu' => 'Close menu',
 ];
