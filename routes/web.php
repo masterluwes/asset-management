@@ -1137,6 +1137,7 @@ Route::middleware(['auth'])->prefix('inspections')->name('hams.inspections.')
         Route::patch('interval', 'updateInterval')->name('interval');
         Route::post('rooms/{room}', 'open')->whereNumber('room')->name('open');
         Route::get('checklists/{checklist}', 'checklist')->whereNumber('checklist')->name('checklist');
+        Route::post('checklists/{checklist}', 'submit')->whereNumber('checklist')->name('submit');
     });
 
 // HAMS workspace, locked to the signed-in user's role (see User::hamsRole()).

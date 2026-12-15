@@ -1,5 +1,9 @@
 @extends('hams.inspections.layout')
+@push('head')
+    <script defer src="{{ asset('hams/inspections.js') }}"></script>
+@endpush
 @section('inspection')
+    @if (session('clearDraft'))<span hidden data-clear-draft="{{ session('clearDraft') }}"></span>@endif
     <div class="page-head"><h1>{{ trans('hams/inspections.title') }}</h1><span>{{ $property->name }} &middot; {{ $property->property_code }}</span></div>
     <p class="location-intro">{{ trans('hams/inspections.intro') }}</p>
 

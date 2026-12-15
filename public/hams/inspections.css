@@ -18,3 +18,19 @@
 .checklist-type {padding:0 16px}
 .checklist-item {display:flex;flex-wrap:wrap;gap:4px 12px;padding:14px 4px;border-bottom:1px solid #e4e9ee;overflow-wrap:anywhere}
 .checklist-item small {flex-basis:100%}
+.sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.result-choice {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex-basis:100%;margin:8px 0 0;padding:0;border:0;min-width:0}
+.result {display:block;margin:0;cursor:pointer}
+.result input {position:absolute;opacity:0}
+.result span {display:flex;align-items:center;justify-content:center;min-height:48px;padding:6px;border:1px solid #c9d3dc;border-radius:10px;background:#fff;font-size:15px;font-weight:600;text-align:center}
+.result input:focus-visible + span {outline:3px solid #296282;outline-offset:2px}
+.result-working input:checked + span {background:#e3f4ea;border-color:#1e7a46;color:#1e5c37}
+.result-defective input:checked + span {background:#fff3cd;border-color:#a06a00;color:#7a5200}
+.result-missing input:checked + span {background:#ffedf0;border-color:#9d2336;color:#9d2336}
+.result-note {flex-basis:100%;font-weight:400}
+.result-note textarea {width:100%;min-height:44px;resize:vertical}
+.checklist-item.missing {background:#ffedf0;border-left:4px solid #9d2336;padding-left:10px}
+.last-condition {flex-basis:100%;color:#5b6670}
+.defect-flag {margin-left:6px;padding:1px 8px;border-radius:999px;background:#ffedf0;color:#9d2336;font-weight:600}
+.submit-bar {position:sticky;bottom:0;padding:12px 16px;background:#fff;border-top:1px solid #e4e9ee}
+.submit-bar .button {width:100%;min-height:52px;justify-content:center;font-size:16px}
