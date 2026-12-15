@@ -255,6 +255,7 @@ class HamsSignInTest extends TestCase
             ->assertOk()
             ->assertSee('hams/workspace.css')
             ->assertSee('name="token" value="abc123"', false)
+            ->assertSee(trans('hams.choose_password'))
             ->assertSee('name="password_confirmation"', false);
     }
 

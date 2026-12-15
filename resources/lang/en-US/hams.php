@@ -102,4 +102,8 @@ return [
     'permission_not_allowed' => 'Only Manage assets, Verify repairs and Export records can be given here.',
     'revoke_reason' => 'Reason for revoking access',
     'no_people' => 'No Staff or Maintenance Personnel yet.',
+
+    // Set-password page, used both for invites and for forgotten passwords.
+    'choose_password' => 'Choose your password',
+    'save_password' => 'Save password',
 ];
