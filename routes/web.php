@@ -1118,6 +1118,7 @@ Route::middleware(['auth', 'can:manage-property-access'])->prefix('workspace/acc
             ->push(trans('hams.revoke_access'), route('hams.access.revoke.confirm', $user)));
     Route::post('{user}/revoke', [PropertyAccessController::class, 'revoke'])->name('revoke');
     Route::post('{user}/restore', [PropertyAccessController::class, 'restore'])->name('restore');
+    Route::post('{user}/property-admin', [PropertyAccessController::class, 'assignPropertyAdmin'])->name('property-admin');
 });
 
 Route::middleware(['auth'])->get(

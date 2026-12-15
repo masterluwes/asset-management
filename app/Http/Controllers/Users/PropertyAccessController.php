@@ -139,6 +139,42 @@ class PropertyAccessController extends Controller
     }
 
     /**
+     * Gives an existing account the Property Admin role, the only role a Super Admin may assign.
+     * No role is read from the request, so a crafted request cannot ask for any other.
+     */
+    public function assignPropertyAdmin(AccountAccessRequest $request, User $user): RedirectResponse
+    {
+        if ($error = $this->roleChangeRefusal($user)) {
+            return redirect()->route('hams.access.index')->with('error', $error);
+        }
+
+        $oldRole = $user->hamsRole() ? trans('hams.roles.'.$user->hamsRole()) : trans('hams.no_role');
+
+        DB::transaction(function () use ($user, $request, $oldRole) {
+            // One HAMS role per account: drop the old role group, keep any other Snipe-IT groups.
+            $user->groups()->detach(Group::whereIn('name', ['Staff', 'Maintenance Personnel'])->pluck('id'));
+            $user->groups()->attach(Group::firstOrCreate(['name' => self::ROLE_GROUPS['property']], ['permissions' => '{}'])->id);
+            $this->log($user, ActionType::RoleChanged, $request->input('reason'), ['role' => ['old' => $oldRole, 'new' => trans('hams.roles.property')]]);
+        });
+
+        return redirect()->route('hams.access.index')->with('success', trans('hams.role_changed', ['name' => $user->full_name]));
+    }
+
+    /**
+     * Why this account cannot be made a Property Admin, or null when it can.
+     */
+    private function roleChangeRefusal(User $user): ?string
+    {
+        return match (true) {
+            $user->id === auth()->id() => trans('hams.cannot_change_own_role'),
+            $user->isSuperUser() || $user->hamsRole() === 'system' => trans('hams.cannot_change_super_admin'),
+            $user->hamsRole() === 'property' => trans('hams.already_property_admin'),
+            $user->companies()->doesntExist() => trans('hams.needs_property'),
+            default => null,
+        };
+    }
+
+    /**
      * Why this account cannot be revoked, or null when it can.
      */
     private function revokeRefusal(User $user): ?string
@@ -207,7 +243,10 @@ class PropertyAccessController extends Controller
         $this->log($user, ActionType::Invited);
     }
 
-    private function log(User $user, ActionType $type, ?string $reason = null): void
+    /**
+     * @param  array<string, array{old: mixed, new: mixed}>  $changes
+     */
+    private function log(User $user, ActionType $type, ?string $reason = null, array $changes = []): void
     {
         $log = new Actionlog;
         $log->item_type = User::class;
@@ -216,6 +255,7 @@ class PropertyAccessController extends Controller
         $log->target_id = $user->id;
         $log->created_by = auth()->id();
         $log->note = $reason;
+        $log->log_meta = $changes ? json_encode($changes) : null;
         $log->logaction($type);
     }
 }

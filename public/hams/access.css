@@ -16,3 +16,6 @@
 .access textarea { width: 100%; }
 .access .button.danger { background: #a01b1b; border-color: #a01b1b; }
 .access form.pad .footer { padding: 16px 0 0; background: none; border: 0; }
+.access .role-change { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.access .role-change summary { list-style: none; cursor: pointer; }
+.access .role-change summary::-webkit-details-marker { display: none; }

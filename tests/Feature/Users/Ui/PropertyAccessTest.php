@@ -394,4 +394,97 @@ class PropertyAccessTest extends TestCase
         $this->post(route('hams.access.revoke', $onlySuperAdmin), ['reason' => 'Left']);
         $this->assertFalse($onlySuperAdmin->fresh()->isActivated());
     }
+
+    public function test_super_admin_lists_accounts_from_every_property()
+    {
+        $this->member('Property Admin', Company::factory()->create(['name' => 'Harbor House']), ['email' => 'harbor@hams.test']);
+        $this->member('Staff', Company::factory()->create(['name' => 'Bay View Hotel']), ['email' => 'bay@hams.test']);
+
+        $this->actingAs($this->superAdmin())
+            ->get(route('hams.access.index'))
+            ->assertSeeInOrder(['bay@hams.test', 'Bay View Hotel'])
+            ->assertSeeInOrder(['harbor@hams.test', 'Harbor House']);
+    }
+
+    public function test_super_admin_can_make_an_existing_account_property_admin_with_a_reason()
+    {
+        $superAdmin = $this->superAdmin();
+        $staff = $this->member('Staff', Company::factory()->create());
+
+        $this->actingAs($superAdmin)
+            ->post(route('hams.access.property-admin', $staff), ['reason' => 'New front office manager'])
+            ->assertRedirect(route('hams.access.index'))
+            ->assertSessionHas('success');
+
+        $staff = $staff->fresh();
+        $this->assertSame('property', $staff->hamsRole());
+        $this->assertSame(['Property Admin'], $staff->groups->pluck('name')->all());
+
+        $log = Actionlog::where('item_id', $staff->id)->where('action_type', ActionType::RoleChanged->value)->first();
+        $this->assertSame($superAdmin->id, (int) $log->created_by);
+        $this->assertSame('New front office manager', $log->note);
+        $this->assertSame(['role' => ['old' => 'Staff', 'new' => 'Property Admin']], json_decode($log->log_meta, true));
+    }
+
+    public function test_role_change_needs_a_reason()
+    {
+        $staff = $this->member('Staff', Company::factory()->create());
+
+        $this->actingAs($this->superAdmin())
+            ->post(route('hams.access.property-admin', $staff), ['reason' => ''])
+            ->assertSessionHasErrors('reason');
+
+        $this->assertSame('staff', $staff->fresh()->hamsRole());
+    }
+
+    public function test_role_change_cannot_be_turned_into_a_higher_role()
+    {
+        $staff = $this->member('Staff', Company::factory()->create());
+        $superGroup = Group::factory()->create(['permissions' => '{"superuser":"1"}']);
+
+        $this->actingAs($this->superAdmin())->post(route('hams.access.property-admin', $staff), [
+            'reason' => 'Promotion',
+            'role' => 'system',
+            'groups' => [$superGroup->id, Group::firstOrCreate(['name' => 'Super Admin'], ['permissions' => '{}'])->id],
+            'permissions' => ['superuser' => '1'],
+        ]);
+
+        $staff = $staff->fresh();
+        $this->assertSame('property', $staff->hamsRole());
+        $this->assertFalse($staff->isSuperUser());
+    }
+
+    public function test_super_admin_cannot_change_their_own_role_a_super_admin_or_an_account_without_a_property()
+    {
+        $superAdmin = $this->superAdmin();
+        $otherSuperAdmin = $this->superAdmin();
+        $breakGlass = User::factory()->superuser()->create();
+        $noProperty = $this->member('Staff');
+        $this->actingAs($superAdmin);
+
+        $this->post(route('hams.access.property-admin', $superAdmin), ['reason' => 'x'])->assertSessionHas('error', trans('hams.cannot_change_own_role'));
+        $this->post(route('hams.access.property-admin', $otherSuperAdmin), ['reason' => 'x'])->assertSessionHas('error', trans('hams.cannot_change_super_admin'));
+        $this->post(route('hams.access.property-admin', $breakGlass), ['reason' => 'x'])->assertSessionHas('error', trans('hams.cannot_change_super_admin'));
+        $this->post(route('hams.access.property-admin', $noProperty), ['reason' => 'x'])->assertSessionHas('error', trans('hams.needs_property'));
+
+        $this->assertSame('system', $otherSuperAdmin->fresh()->hamsRole());
+        $this->assertSame('staff', $noProperty->fresh()->hamsRole());
+        $this->assertDatabaseMissing('action_logs', ['action_type' => ActionType::RoleChanged->value]);
+    }
+
+    public function test_super_admin_cannot_change_roles_through_snipe_it_user_pages_or_the_api()
+    {
+        $superAdmin = $this->superAdmin();
+        $staff = $this->member('Staff', Company::factory()->create());
+        $superGroupId = Group::firstOrCreate(['name' => 'Super Admin'], ['permissions' => '{}'])->id;
+
+        $this->actingAs($superAdmin)
+            ->put(route('users.update', $staff), ['first_name' => $staff->first_name, 'username' => $staff->username, 'groups' => [$superGroupId]])
+            ->assertForbidden();
+        $this->actingAsForApi($superAdmin)
+            ->patchJson(route('api.users.update', $staff), ['groups' => [$superGroupId]])
+            ->assertForbidden();
+
+        $this->assertSame('staff', $staff->fresh()->hamsRole());
+    }
 }

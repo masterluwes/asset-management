@@ -38,6 +38,7 @@ enum ActionType: string
     case Invited = 'invited';
     case AccessRevoked = 'access revoked';
     case AccessRestored = 'access restored';
+    case RoleChanged = 'role changed';
 
     // Licenses
     case DeleteSeats = 'delete seats';

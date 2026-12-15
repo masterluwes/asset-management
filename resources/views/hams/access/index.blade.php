@@ -138,6 +138,17 @@
                                 </form>
                             @endif
                             <a class="button" href="{{ route('hams.access.revoke.confirm', $account) }}">{{ trans('hams.revoke') }}</a>
+                            {{-- Property Admin is the only role a Super Admin can assign, and only within a property. --}}
+                            @if (in_array($account->hamsRole(), ['staff', 'maintenance', null], true) && $account->companies->isNotEmpty())
+                                <details class="role-change">
+                                    <summary class="button">{{ trans('hams.make_property_admin') }}</summary>
+                                    <form method="POST" action="{{ route('hams.access.property-admin', $account) }}" class="inline">
+                                        @csrf
+                                        <input type="text" name="reason" required maxlength="1000" placeholder="{{ trans('hams.reason') }}" aria-label="{{ trans('hams.role_reason') }}">
+                                        <button type="submit" class="button primary">{{ trans('general.save') }}</button>
+                                    </form>
+                                </details>
+                            @endif
                         @endif
                     </div></td>
                 </tr>
