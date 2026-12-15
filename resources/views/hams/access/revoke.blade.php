@@ -23,7 +23,7 @@
         <dl class="facts">
             <div><dt>{{ trans('hams.name') }}</dt><dd>{{ $user->full_name }}</dd></div>
             <div><dt>{{ trans('hams.email') }}</dt><dd>{{ $user->email }}</dd></div>
-            <div><dt>{{ trans('hams.role') }}</dt><dd>{{ $user->hamsRole() ? trans('hams.roles.'.$user->hamsRole()) : trans('hams.no_role') }}</dd></div>
+            <div><dt>{{ trans('hams.role') }}</dt><dd><x-hams-role :user="$user" /></dd></div>
             <div><dt>{{ trans('hams.property') }}</dt><dd>{{ $user->companies->pluck('name')->join(', ') ?: trans('hams.no_property') }}</dd></div>
         </dl>
 
@@ -44,7 +44,7 @@
                     @foreach ($colleagues as $colleague)
                         <label class="check">
                             <input type="checkbox" name="also_revoke[]" value="{{ $colleague->id }}">
-                            {{ $colleague->full_name }} · {{ $colleague->hamsRole() ? trans('hams.roles.'.$colleague->hamsRole()) : trans('hams.no_role') }}
+                            {{ $colleague->full_name }} · <x-hams-role :user="$colleague" />
                         </label>
                     @endforeach
                     <p class="hint">{{ trans('hams.whole_hotel') }}</p>

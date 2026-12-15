@@ -27,6 +27,11 @@ class PropertyAccessTest extends TestCase
         return $user->fresh();
     }
 
+    private function superAdmin(): User
+    {
+        return $this->member('Super Admin');
+    }
+
     private function invite(User $superAdmin, Company $company, string $email = 'ana@harborhouse.test'): string
     {
         Notification::fake();
@@ -76,7 +81,7 @@ class PropertyAccessTest extends TestCase
         $this->member('Property Admin', $company, ['first_name' => 'Ana', 'email' => 'ana@harborhouse.test']);
         Asset::factory()->create(['company_id' => $company->id, 'name' => 'Lobby TV secret asset']);
 
-        $this->actingAs(User::factory()->superuser()->create())
+        $this->actingAs($this->superAdmin())
             ->get(route('hams.access.index'))
             ->assertOk()
             ->assertSee('ana@harborhouse.test')
@@ -101,7 +106,7 @@ class PropertyAccessTest extends TestCase
         $this->member('Staff', $harbor, ['email' => 'harbor-staff@hams.test']);
         $this->member('Property Admin', $bay, ['email' => 'bay-admin@hams.test', 'activated' => 0]);
         $this->member('Property Admin', $bay, ['email' => 'bay-invited@hams.test', 'last_login' => null]);
-        $this->actingAs(User::factory()->superuser()->create());
+        $this->actingAs($this->superAdmin());
 
         $this->get(route('hams.access.index', ['company_id' => $harbor->id, 'role' => 'property']))
             ->assertSee('harbor-admin@hams.test')
@@ -122,14 +127,14 @@ class PropertyAccessTest extends TestCase
     {
         $this->member('Property Admin', Company::factory()->create(['name' => 'Harbor House']), ['activated' => 0]);
 
-        $this->actingAs(User::factory()->superuser()->create())
+        $this->actingAs($this->superAdmin())
             ->get(route('hams.access.index'))
             ->assertSee(trans('hams.no_active_admin'));
     }
 
     public function test_invite_creates_a_property_admin_and_emails_a_set_password_link()
     {
-        $superAdmin = User::factory()->superuser()->create();
+        $superAdmin = $this->superAdmin();
         $company = Company::factory()->create();
 
         $this->invite($superAdmin, $company);
@@ -149,7 +154,7 @@ class PropertyAccessTest extends TestCase
 
     public function test_invite_cannot_grant_a_higher_role_or_set_a_password()
     {
-        $superAdmin = User::factory()->superuser()->create();
+        $superAdmin = $this->superAdmin();
         $superGroup = Group::factory()->create(['permissions' => '{"superuser":"1"}']);
         Notification::fake();
 
@@ -172,7 +177,7 @@ class PropertyAccessTest extends TestCase
     {
         User::factory()->forCompany(Company::factory()->create())->create(['email' => 'taken@hams.test']);
 
-        $this->actingAs(User::factory()->superuser()->create())
+        $this->actingAs($this->superAdmin())
             ->post(route('hams.access.store'), [
                 'first_name' => 'Ana',
                 'email' => 'taken@hams.test',
@@ -185,7 +190,7 @@ class PropertyAccessTest extends TestCase
 
     public function test_invite_link_works_once_within_48_hours()
     {
-        $token = $this->invite(User::factory()->superuser()->create(), Company::factory()->create());
+        $token = $this->invite($this->superAdmin(), Company::factory()->create());
 
         $this->travel(47)->hours();
         $this->setPassword('ana@harborhouse.test', $token);
@@ -198,7 +203,7 @@ class PropertyAccessTest extends TestCase
 
     public function test_invite_link_expires_after_48_hours()
     {
-        $token = $this->invite(User::factory()->superuser()->create(), Company::factory()->create());
+        $token = $this->invite($this->superAdmin(), Company::factory()->create());
 
         $this->travel(49)->hours();
         $this->setPassword('ana@harborhouse.test', $token);
@@ -208,7 +213,7 @@ class PropertyAccessTest extends TestCase
 
     public function test_resending_an_invite_cancels_the_old_link()
     {
-        $superAdmin = User::factory()->superuser()->create();
+        $superAdmin = $this->superAdmin();
         $oldToken = $this->invite($superAdmin, Company::factory()->create());
         $invited = User::where('email', 'ana@harborhouse.test')->first();
 
@@ -225,7 +230,7 @@ class PropertyAccessTest extends TestCase
 
     public function test_revoking_blocks_sign_in_sessions_tokens_and_unused_links()
     {
-        $superAdmin = User::factory()->superuser()->create();
+        $superAdmin = $this->superAdmin();
         $staff = $this->member('Staff', Company::factory()->create(), ['password' => bcrypt(self::NEW_PASSWORD)]);
         DB::table('password_resets')->insert(['email' => $staff->email, 'token' => 'x', 'created_at' => now()]);
         DB::table('password_invites')->insert(['email' => $staff->email, 'token' => 'y', 'created_at' => now()]);
@@ -258,7 +263,7 @@ class PropertyAccessTest extends TestCase
     {
         $staff = $this->member('Staff', Company::factory()->create());
 
-        $this->actingAs(User::factory()->superuser()->create())
+        $this->actingAs($this->superAdmin())
             ->post(route('hams.access.revoke', $staff), ['reason' => ''])
             ->assertSessionHasErrors('reason');
 
@@ -267,7 +272,7 @@ class PropertyAccessTest extends TestCase
 
     public function test_super_admin_cannot_revoke_their_own_account()
     {
-        $superAdmin = User::factory()->superuser()->create();
+        $superAdmin = $this->superAdmin();
 
         $this->actingAs($superAdmin)
             ->post(route('hams.access.revoke', $superAdmin), ['reason' => 'Oops'])
@@ -282,7 +287,7 @@ class PropertyAccessTest extends TestCase
         $admin = $this->member('Property Admin', $company);
         $staff = $this->member('Staff', $company, ['first_name' => 'Mia']);
 
-        $this->actingAs(User::factory()->superuser()->create())
+        $this->actingAs($this->superAdmin())
             ->get(route('hams.access.revoke.confirm', $admin))
             ->assertOk()
             ->assertSee('value="'.$staff->id.'"', false)
@@ -299,7 +304,7 @@ class PropertyAccessTest extends TestCase
         $notChosen = $this->member('Maintenance Personnel', $company);
         $otherProperty = $this->member('Staff', Company::factory()->create());
 
-        $this->actingAs(User::factory()->superuser()->create())
+        $this->actingAs($this->superAdmin())
             ->post(route('hams.access.revoke', $admin), ['reason' => 'Contract ended', 'also_revoke' => [$chosen->id, $otherProperty->id]]);
 
         $this->assertFalse($admin->fresh()->isActivated());
@@ -310,7 +315,7 @@ class PropertyAccessTest extends TestCase
 
     public function test_revoked_account_can_be_restored_with_a_reason_and_keeps_its_history()
     {
-        $superAdmin = User::factory()->superuser()->create();
+        $superAdmin = $this->superAdmin();
         $staff = $this->member('Staff', Company::factory()->create(), ['activated' => 0]);
         $history = Actionlog::factory()->count(1)->create(['item_type' => User::class, 'item_id' => $staff->id]);
 
@@ -333,8 +338,60 @@ class PropertyAccessTest extends TestCase
 
     public function test_impersonation_is_turned_off()
     {
-        $this->actingAs(User::factory()->superuser()->create())
+        $this->actingAs($this->superAdmin())
             ->post(route('users.impersonate.start', User::factory()->create()))
             ->assertNotFound();
+    }
+
+    public function test_super_admin_cannot_invite_another_super_admin()
+    {
+        Notification::fake();
+
+        $this->actingAs($this->superAdmin())
+            ->post(route('hams.access.store'), ['first_name' => 'Eve', 'email' => 'eve@hams.test', 'role' => 'system'])
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('users', ['email' => 'eve@hams.test']);
+    }
+
+    public function test_break_glass_account_can_invite_a_super_admin_without_a_property()
+    {
+        Notification::fake();
+
+        $this->actingAs(User::factory()->superuser()->create())
+            ->post(route('hams.access.store'), ['first_name' => 'Sam', 'email' => 'sam@hams.test', 'role' => 'system'])
+            ->assertRedirect(route('hams.access.index'));
+
+        $invited = User::where('email', 'sam@hams.test')->first();
+        $this->assertSame('system', $invited->hamsRole());
+        $this->assertFalse($invited->isSuperUser());
+        $this->assertCount(0, $invited->companies);
+        Notification::assertSentTo($invited, WelcomeNotification::class);
+    }
+
+    public function test_break_glass_account_cannot_be_revoked()
+    {
+        $breakGlass = User::factory()->superuser()->create();
+
+        $this->actingAs($this->superAdmin())
+            ->post(route('hams.access.revoke', $breakGlass), ['reason' => 'Tidy up'])
+            ->assertSessionHas('error', trans('hams.cannot_revoke_break_glass'));
+
+        $this->assertTrue($breakGlass->fresh()->isActivated());
+    }
+
+    public function test_last_active_super_admin_cannot_be_revoked()
+    {
+        $onlySuperAdmin = $this->superAdmin();
+        $breakGlass = User::factory()->superuser()->create();
+
+        $this->actingAs($breakGlass)
+            ->post(route('hams.access.revoke', $onlySuperAdmin), ['reason' => 'Left'])
+            ->assertSessionHas('error', trans('hams.last_super_admin'));
+        $this->assertTrue($onlySuperAdmin->fresh()->isActivated());
+
+        $this->superAdmin();
+        $this->post(route('hams.access.revoke', $onlySuperAdmin), ['reason' => 'Left']);
+        $this->assertFalse($onlySuperAdmin->fresh()->isActivated());
     }
 }

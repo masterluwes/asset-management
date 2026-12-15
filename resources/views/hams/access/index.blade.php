@@ -15,14 +15,19 @@
             <h1>{{ trans('hams.user_access') }}</h1>
             <p>{{ trans('hams.user_access_intro') }}</p>
         </div>
-        <a class="button" href="{{ route('hams.workspace') }}">{{ trans('hams.back_to_workspace') }}</a>
+        @if (auth()->user()->hamsRole())
+            <a class="button" href="{{ route('hams.workspace') }}">{{ trans('hams.back_to_workspace') }}</a>
+        @else
+            <a class="button" href="{{ route('home') }}">{{ trans('hams.back_to_admin') }}</a>
+        @endif
     </header>
 
     @include('partials.hams-notices')
 
     <section class="panel">
-        <header class="panel-head"><h2>{{ trans('hams.invite_title') }}</h2></header>
-        @if ($properties->isEmpty())
+        @php($canInviteSuperAdmin = auth()->user()->isSuperUser())
+        <header class="panel-head"><h2>{{ trans($canInviteSuperAdmin ? 'hams.invite_title_break_glass' : 'hams.invite_title') }}</h2></header>
+        @if ($properties->isEmpty() && ! $canInviteSuperAdmin)
             <p class="pad">{{ trans('hams.no_properties') }}</p>
         @else
             <form method="POST" action="{{ route('hams.access.store') }}">
@@ -37,8 +42,17 @@
                     <label>{{ trans('hams.email') }}
                         <input type="email" name="email" value="{{ old('email') }}" required maxlength="191" autocomplete="off">
                     </label>
+                    @if ($canInviteSuperAdmin)
+                        <label>{{ trans('hams.role') }}
+                            <select name="role">
+                                @foreach (['property', 'system'] as $role)
+                                    <option value="{{ $role }}" @selected(old('role', 'property') === $role)>{{ trans('hams.roles.'.$role) }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                    @endif
                     <label>{{ trans('hams.property') }}
-                        <select name="company_id" required>
+                        <select name="company_id" @required(! $canInviteSuperAdmin)>
                             <option value="">{{ trans('hams.choose_property') }}</option>
                             @foreach ($properties as $property)
                                 <option value="{{ $property['company']->id }}" @selected(old('company_id') == $property['company']->id)>{{ $property['company']->name }}</option>
@@ -47,7 +61,7 @@
                     </label>
                 </div>
                 <div class="footer">
-                    <small>{{ trans('hams.invite_help') }}</small>
+                    <small>{{ trans('hams.invite_help') }}@if ($canInviteSuperAdmin) {{ trans('hams.invite_role_help') }}@endif</small>
                     <button type="submit" class="button primary">{{ trans('hams.send_invite') }}</button>
                 </div>
             </form>
@@ -105,7 +119,7 @@
                 <tr>
                     <td data-label="{{ trans('hams.name') }}">{{ $account->full_name }}</td>
                     <td data-label="{{ trans('hams.email') }}">{{ $account->email }}</td>
-                    <td data-label="{{ trans('hams.role') }}">{{ $account->hamsRole() ? trans('hams.roles.'.$account->hamsRole()) : trans('hams.no_role') }}</td>
+                    <td data-label="{{ trans('hams.role') }}"><x-hams-role :user="$account" /></td>
                     <td data-label="{{ trans('hams.property') }}">{{ $account->companies->pluck('name')->join(', ') ?: trans('hams.no_property') }}</td>
                     <td data-label="{{ trans('hams.status') }}"><span class="status-badge {{ $status }}">{{ trans('hams.statuses.'.$status) }}</span></td>
                     <td data-label="{{ trans('hams.last_sign_in') }}">{{ $account->last_login ? Helper::getFormattedDateObject($account->last_login, 'datetime', false) : trans('hams.never') }}</td>
@@ -116,7 +130,7 @@
                                 <input type="text" name="reason" required maxlength="1000" placeholder="{{ trans('hams.restore_reason') }}" aria-label="{{ trans('hams.restore_reason') }}">
                                 <button type="submit" class="button">{{ trans('hams.restore') }}</button>
                             </form>
-                        @elseif ($account->id !== auth()->id())
+                        @elseif ($account->id !== auth()->id() && ! $account->isSuperUser())
                             @if ($status === 'invited')
                                 <form method="POST" action="{{ route('hams.access.resend', $account) }}" class="inline">
                                     @csrf

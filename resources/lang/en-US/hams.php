@@ -4,8 +4,10 @@ return [
     'user_access' => 'User access',
     'user_access_intro' => 'Invite Property Admins, see every property\'s accounts, and revoke or restore access. Hotel data such as assets, rooms, inspections and repairs is not shown here.',
     'back_to_workspace' => 'Back to workspace',
+    'back_to_admin' => 'Back to admin dashboard',
 
     'invite_title' => 'Invite a Property Admin',
+    'invite_title_break_glass' => 'Invite a Property Admin or Super Admin',
     'invite_help' => 'The invitee gets an email with a link to choose their own password. The link works once and expires after 48 hours.',
     'first_name' => 'First name',
     'last_name' => 'Last name',
@@ -33,6 +35,8 @@ return [
     'clear_filters' => 'Clear filters',
     'no_accounts' => 'No accounts match these filters.',
     'no_role' => 'No HAMS role',
+    'break_glass' => 'Break-glass system account',
+    'invite_role_help' => 'Only the break-glass account can invite a Super Admin. Super Admins have no property.',
     'no_property' => 'No property',
     'roles' => [
         'system' => 'Super Admin',
@@ -63,6 +67,8 @@ return [
     'revoked' => '{0} Access revoked for :name.|{1} Access revoked for :name and 1 other account.|[2,*] Access revoked for :name and :count other accounts.',
     'restored' => 'Access restored for :name.',
     'cannot_revoke_self' => 'You cannot revoke your own account.',
+    'cannot_revoke_break_glass' => 'The break-glass system account cannot be revoked here.',
+    'last_super_admin' => 'This is the last active Super Admin, so it cannot be revoked. Invite another Super Admin first.',
     'already_revoked' => 'This account is already revoked.',
     'email_taken' => 'This email address is already used by another account. Each email can have only one account across all properties.',
 ];

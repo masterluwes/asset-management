@@ -19,11 +19,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * HAMS Super Admin user access screen: every property's accounts (never the property's
+ * HAMS Super Admin user access screen (also open to the break-glass system account): every property's accounts (never the property's
  * assets, rooms, inspections or repairs), Property Admin invites, and revoking or restoring access.
  */
 class PropertyAccessController extends Controller
 {
+    /** Group behind each role the invite form can assign. */
+    private const ROLE_GROUPS = ['property' => 'Property Admin', 'system' => 'Super Admin'];
+
     public function index(Request $request): View
     {
         // shortcut: filters run on the loaded collection; move them into the query if accounts reach the thousands.
@@ -46,6 +49,11 @@ class PropertyAccessController extends Controller
 
     public function store(InvitePropertyAdminRequest $request): RedirectResponse
     {
+        $role = $request->input('role', 'property');
+
+        // Only the break-glass system account may create Super Admins; nobody can grant a role above their own.
+        abort_if($role === 'system' && ! auth()->user()->isSuperUser(), 403);
+
         $user = new User;
         $user->first_name = $request->input('first_name');
         $user->last_name = $request->input('last_name');
@@ -60,9 +68,12 @@ class PropertyAccessController extends Controller
             return redirect()->back()->withInput()->withErrors($user->getErrors());
         }
 
-        $user->companies()->sync([$request->integer('company_id')]);
-        $user->syncLegacyCompanyIdMirror();
-        $user->groups()->attach(Group::firstOrCreate(['name' => 'Property Admin'], ['permissions' => '{}'])->id);
+        // Super Admins work across all properties, so only a Property Admin gets one.
+        if ($role === 'property') {
+            $user->companies()->sync([$request->integer('company_id')]);
+            $user->syncLegacyCompanyIdMirror();
+        }
+        $user->groups()->attach(Group::firstOrCreate(['name' => self::ROLE_GROUPS[$role]], ['permissions' => '{}'])->id);
         $this->sendInvite($user);
 
         return redirect()->route('hams.access.index')->with('success', trans('hams.invite_sent', ['email' => $user->email]));
@@ -132,7 +143,6 @@ class PropertyAccessController extends Controller
      */
     private function revokeRefusal(User $user): ?string
     {
-        // Only Super Admins use this screen and none can revoke themselves, so one active Super Admin always remains.
         if ($user->id === auth()->id()) {
             return trans('hams.cannot_revoke_self');
         }
@@ -141,7 +151,26 @@ class PropertyAccessController extends Controller
             return trans('hams.already_revoked');
         }
 
+        if ($user->isSuperUser()) {
+            return trans('hams.cannot_revoke_break_glass');
+        }
+
+        if ($user->hamsRole() === 'system' && ! $this->hasAnotherActiveSuperAdmin($user)) {
+            return trans('hams.last_super_admin');
+        }
+
         return null;
+    }
+
+    /**
+     * The break-glass account may revoke Super Admins, so the last active one is protected.
+     */
+    private function hasAnotherActiveSuperAdmin(User $user): bool
+    {
+        return User::with('groups')->where('activated', 1)->whereKeyNot($user->id)
+            ->whereHas('groups', fn ($groups) => $groups->where('name', self::ROLE_GROUPS['system']))
+            ->get()
+            ->contains(fn (User $other) => $other->hamsRole() === 'system');
     }
 
     /**
@@ -160,7 +189,7 @@ class PropertyAccessController extends Controller
         return User::with('groups')->where('activated', 1)
             ->whereHas('companies', fn ($companies) => $companies->whereIn('companies.id', $propertyIds))
             ->whereKeyNot([$user->id, auth()->id()])->orderBy('first_name')->get()
-            ->reject(fn (User $colleague) => $colleague->isSuperUser())->values();
+            ->reject(fn (User $colleague) => $colleague->isSuperUser() || $colleague->hamsRole() === 'system')->values();
     }
 
     /**

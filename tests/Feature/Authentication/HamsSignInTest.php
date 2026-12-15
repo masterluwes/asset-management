@@ -13,6 +13,7 @@ class HamsSignInTest extends TestCase
     public static function roles(): array
     {
         return [
+            'super admin' => ['Super Admin', 'system'],
             'property admin' => ['Property Admin', 'property'],
             'staff' => ['Staff', 'staff'],
             'maintenance personnel' => ['Maintenance Personnel', 'maintenance'],
@@ -22,7 +23,7 @@ class HamsSignInTest extends TestCase
     private function hamsUser(string $group): User
     {
         $user = User::factory()->create(['username' => 'person@hams.test', 'permissions' => '{}']);
-        $user->groups()->attach(Group::factory()->create(['name' => $group, 'permissions' => '{}']));
+        $user->groups()->attach(Group::firstOrCreate(['name' => $group], ['permissions' => '{}']));
 
         return $user->fresh();
     }
@@ -98,14 +99,24 @@ class HamsSignInTest extends TestCase
             ->assertViewHas('role', $role);
     }
 
-    public function test_superuser_lands_on_super_admin_workspace()
+    public function test_break_glass_superuser_lands_on_the_snipe_it_admin_pages_not_a_hams_workspace()
     {
-        User::factory()->superuser()->create(['username' => 'boss@hams.test']);
+        User::factory()->superuser()->create(['username' => 'breakglass@hams.test']);
 
-        $this->post('/login', ['username' => 'boss@hams.test', 'password' => 'password'])
-            ->assertRedirect(route('hams.workspace'));
+        $this->post('/login', ['username' => 'breakglass@hams.test', 'password' => 'password'])
+            ->assertRedirect(route('home'));
 
-        $this->get(route('hams.workspace'))->assertViewHas('role', 'system');
+        $this->get(route('hams.workspace'))->assertForbidden();
+    }
+
+    public function test_super_admin_cannot_open_hotel_data_in_snipe_it_pages()
+    {
+        $superAdmin = $this->hamsUser('Super Admin');
+        $this->post('/login', ['username' => 'person@hams.test', 'password' => 'password']);
+
+        $this->get(route('hardware.index'))->assertForbidden();
+        $this->get(route('users.index'))->assertForbidden();
+        $this->actingAsForApi($superAdmin)->getJson('/api/v1/hardware')->assertForbidden();
     }
 
     public function test_wrong_password_stays_on_login_with_error()
