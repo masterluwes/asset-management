@@ -45,6 +45,8 @@ const pages = {
   profile: ["My profile", "user-circle", "Account"],
   notifications: ["Notifications", "bell", "Account"],
 };
+// Signed in, this menu item opens the real user access screen (see workspace.js render()).
+if (hamsSession?.accessUrl) pages.admins = ["User access", "user-shield", "System administration"];
 const baseMenus = {
   property: [
     "dashboard",

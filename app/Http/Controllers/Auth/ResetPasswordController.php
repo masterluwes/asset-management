@@ -88,6 +88,8 @@ class ResetPasswordController extends Controller
 
         $request->validate($this->rules());
 
+        $request->merge(['username' => User::usernameForSignIn((string) $request->input('username'))]);
+
         Log::debug('Checking if '.$request->input('username').' exists');
         // Check to see if the user even exists - we'll treat the response the same to prevent user sniffing
         if ($user = User::where('username', '=', $request->input('username'))->where('activated', '1')->whereNotNull('email')->first()) {
@@ -109,9 +111,18 @@ class ResetPasswordController extends Controller
                         $this->resetPassword($user, $password);
                     });
 
+                // Invite links are kept in their own table with a longer life (see config/auth.php).
+                if ($response === \Password::INVALID_TOKEN) {
+                    $response = \Password::broker('invites')->reset(
+                        $this->credentials($request), function ($user, $password) {
+                            $this->resetPassword($user, $password);
+                        });
+                }
+
                 // Check if the password reset above actually worked
                 if ($response == \Password::PASSWORD_RESET) {
                     Log::debug('Password reset for '.$user->username.' worked');
+                    $user->forgetPasswordLinks();
 
                     return redirect()->guest('login')->with('success', trans('passwords.reset'));
                 }

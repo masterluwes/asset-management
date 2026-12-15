@@ -147,6 +147,8 @@ function render(focus = false) {
   if (priorRole !== role || id === "signIn") clearWorkDrafts();
   const enteringInspection = current !== "inspections" || priorRole !== role;
   current = id && /^[a-zA-Z]+$/.test(id) ? id : baseMenus[role][0];
+  // Signed-in Super Admins manage real accounts on the server-rendered user access screen.
+  if (hamsSession?.accessUrl && current === "admins") return location.replace(hamsSession.accessUrl);
   if (enteringInspection && current === "inspections" && role !== "maintenance" && allowed("inspections")) {
     inspectionAsset = sampleAssets.find(a=>a.tag===location.hash.split("/")[4]) || inspectionAsset;
     inspectionCondition = currentInspectionDraft().condition;

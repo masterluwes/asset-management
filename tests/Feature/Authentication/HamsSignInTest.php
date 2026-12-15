@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Authentication;
 
+use App\Models\Asset;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -13,6 +15,7 @@ class HamsSignInTest extends TestCase
     public static function roles(): array
     {
         return [
+            'super admin' => ['Super Admin', 'system'],
             'property admin' => ['Property Admin', 'property'],
             'staff' => ['Staff', 'staff'],
             'maintenance personnel' => ['Maintenance Personnel', 'maintenance'],
@@ -22,7 +25,7 @@ class HamsSignInTest extends TestCase
     private function hamsUser(string $group): User
     {
         $user = User::factory()->create(['username' => 'person@hams.test', 'permissions' => '{}']);
-        $user->groups()->attach(Group::factory()->create(['name' => $group, 'permissions' => '{}']));
+        $user->groups()->attach(Group::firstOrCreate(['name' => $group], ['permissions' => '{}']));
 
         return $user->fresh();
     }
@@ -98,14 +101,30 @@ class HamsSignInTest extends TestCase
             ->assertViewHas('role', $role);
     }
 
-    public function test_superuser_lands_on_super_admin_workspace()
+    public function test_break_glass_superuser_lands_on_the_snipe_it_admin_pages_not_a_hams_workspace()
     {
-        User::factory()->superuser()->create(['username' => 'boss@hams.test']);
+        User::factory()->superuser()->create(['username' => 'breakglass@hams.test']);
 
-        $this->post('/login', ['username' => 'boss@hams.test', 'password' => 'password'])
-            ->assertRedirect(route('hams.workspace'));
+        $this->post('/login', ['username' => 'breakglass@hams.test', 'password' => 'password'])
+            ->assertRedirect(route('home'));
 
-        $this->get(route('hams.workspace'))->assertViewHas('role', 'system');
+        $this->get(route('hams.workspace'))->assertForbidden();
+    }
+
+    public function test_super_admin_cannot_open_hotel_data_in_snipe_it_pages()
+    {
+        $superAdmin = $this->hamsUser('Super Admin');
+        $this->post('/login', ['username' => 'person@hams.test', 'password' => 'password']);
+
+        $staff = User::factory()->create();
+        $asset = Asset::factory()->create();
+
+        $this->get(route('hardware.index'))->assertForbidden();
+        $this->get(route('hardware.show', $asset))->assertForbidden();
+        $this->get(route('users.index'))->assertForbidden();
+        $this->get(route('users.show', $staff))->assertForbidden();
+        $this->actingAsForApi($superAdmin)->getJson('/api/v1/hardware')->assertForbidden();
+        $this->getJson(route('api.users.show', $staff))->assertForbidden();
     }
 
     public function test_wrong_password_stays_on_login_with_error()
@@ -129,25 +148,42 @@ class HamsSignInTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_password_set_by_admin_is_stored_hashed_and_signs_in()
+    public function test_password_typed_by_an_admin_does_not_sign_in()
     {
         $this->actingAs(User::factory()->createUsers()->viewUsers()->create())
             ->post(route('users.store'), [
                 'first_name' => 'New',
                 'last_name' => 'Staff',
                 'username' => 'new.staff@hams.test',
+                'email' => 'new.staff@hams.test',
                 'password' => 'Plain-Text-Pass-123!',
                 'password_confirmation' => 'Plain-Text-Pass-123!',
                 'activated' => '1',
             ])
             ->assertSessionHasNoErrors();
 
-        $stored = User::where('username', 'new.staff@hams.test')->firstOrFail()->password;
-        $this->assertNotSame('Plain-Text-Pass-123!', $stored);
+        auth()->logout();
+        $this->post('/login', ['username' => 'new.staff@hams.test', 'password' => 'Plain-Text-Pass-123!']);
+        $this->assertGuest();
+    }
+
+    public function test_password_set_by_the_user_is_stored_hashed_and_signs_in()
+    {
+        $user = User::factory()->create(['username' => 'new.staff@hams.test', 'email' => 'new.staff@hams.test']);
+        $token = Password::broker('invites')->createToken($user);
+
+        $this->post(url('/password/reset'), [
+            'token' => $token,
+            'username' => 'new.staff@hams.test',
+            'password' => 'Plain-Text-Pass-123!',
+            'password_confirmation' => 'Plain-Text-Pass-123!',
+        ]);
+        auth()->logout();
+
+        $stored = $user->fresh()->password;
         $this->assertStringStartsWith('$2y$', $stored);
         $this->assertTrue(Hash::check('Plain-Text-Pass-123!', $stored));
 
-        auth()->logout();
         $this->post('/login', ['username' => 'new.staff@hams.test', 'password' => 'Plain-Text-Pass-123!']);
         $this->assertAuthenticated();
     }
@@ -239,5 +275,59 @@ class HamsSignInTest extends TestCase
             ->assertSee('hams/workspace.css')
             ->assertSee('name="two_factor_secret"', false)
             ->assertSee('action="'.route('logout.post').'"', false);
+    }
+
+    private function userWithOwnUsername(): User
+    {
+        return User::factory()->create([
+            'username' => 'wesman',
+            'email' => 'wes@example.org',
+            'password' => Hash::make('Plain-Text-Pass-123!'),
+        ]);
+    }
+
+    public function test_user_can_sign_in_with_email_when_username_differs()
+    {
+        $this->userWithOwnUsername();
+
+        $this->post('/login', ['username' => 'wes@example.org', 'password' => 'Plain-Text-Pass-123!']);
+
+        $this->assertAuthenticated();
+    }
+
+    public function test_user_can_set_password_with_email_when_username_differs()
+    {
+        $user = $this->userWithOwnUsername();
+        $token = Password::broker('invites')->createToken($user);
+
+        $this->post(url('/password/reset'), [
+            'token' => $token,
+            'username' => 'wes@example.org',
+            'password' => 'Brand-New-Pass-456!',
+            'password_confirmation' => 'Brand-New-Pass-456!',
+        ]);
+
+        $this->assertTrue(Hash::check('Brand-New-Pass-456!', $user->fresh()->password));
+    }
+
+    public function test_forgot_password_accepts_email_when_username_differs()
+    {
+        $this->userWithOwnUsername();
+
+        $this->post(route('password.email'), ['username' => 'wes@example.org']);
+
+        $this->assertDatabaseHas('password_resets', ['email' => 'wes@example.org']);
+    }
+
+    public function test_email_shared_by_two_accounts_does_not_sign_in()
+    {
+        $this->userWithOwnUsername();
+        // Accounts made before emails had to be unique can still share one.
+        User::factory()->make(['username' => 'other', 'email' => 'wes@example.org', 'password' => Hash::make('Plain-Text-Pass-123!')])->saveQuietly();
+        $this->assertSame(2, User::where('email', 'wes@example.org')->count());
+
+        $this->post('/login', ['username' => 'wes@example.org', 'password' => 'Plain-Text-Pass-123!']);
+
+        $this->assertGuest();
     }
 }

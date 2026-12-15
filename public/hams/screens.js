@@ -529,7 +529,7 @@ function screen(id) {
       return '<div class="console-layout">'+
         panel("Property administration",shortcuts([
           ["properties","Property directory","Review property records and provisioning status","hotel","violet"],
-          ["admins","Administrator accounts","Manage invitations for property administrators","user-shield","violet"],
+          ["admins",hamsSession?.accessUrl ? "User access" : "Administrator accounts",hamsSession?.accessUrl ? "Invite Property Admins and revoke or restore accounts" : "Manage invitations for property administrators","user-shield","violet"],
           ["lists","Reference lists","Review system-wide categories and reference values","list","violet"]
         ]),link("provisioning","Provision property","plus","button primary"))+
         panel("Technical operations",shortcuts([

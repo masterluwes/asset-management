@@ -550,11 +550,9 @@ class UsersController extends Controller
             ));
         }
 
-        if ($request->filled('password')) {
-            $user->password = bcrypt($request->input('password'));
-        } else {
-            $user->password = $user->noPassword();
-        }
+        // HAMS: an admin never sets the password (this also overwrites any password fill() took
+        // from the payload). The user sets one through the welcome email or a reset link.
+        $user->password = $user->noPassword();
 
         app('App\Http\Requests\ImageUploadRequest')->handleImages($user, 600, 'avatar', 'avatars', 'avatar');
 
@@ -696,10 +694,6 @@ class UsersController extends Controller
         ])));
 
         if ($canEditAuthFields) {
-
-            if ($request->filled('password')) {
-                $user->password = bcrypt($request->input('password'));
-            }
 
             // We need to use has()  instead of filled()
             // here because we need to overwrite permissions

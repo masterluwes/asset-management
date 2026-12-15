@@ -34,7 +34,6 @@ class UpdateUserTest extends TestCase
                 'first_name' => 'Mabel',
                 'last_name' => 'Mora',
                 'username' => 'mabel',
-                'password' => 'super-secret',
                 'email' => 'mabel@onlymurderspod.com',
                 'permissions' => '{"a.new.permission":"1"}',
                 'activated' => true,
@@ -63,7 +62,6 @@ class UpdateUserTest extends TestCase
         $this->assertEquals('Mabel', $user->first_name, 'First name was not updated');
         $this->assertEquals('Mora', $user->last_name, 'Last name was not updated');
         $this->assertEquals('mabel', $user->username, 'Username was not updated');
-        $this->assertTrue(Hash::check('super-secret', $user->password), 'Password was not updated');
         $this->assertEquals('mabel@onlymurderspod.com', $user->email, 'Email was not updated');
         $this->assertArrayHasKey('a.new.permission', $user->decodePermissions(), 'Permissions were not updated');
         $this->assertTrue((bool) $user->activated, 'User not marked as activated');
@@ -116,8 +114,6 @@ class UpdateUserTest extends TestCase
                 'first_name' => 'Mabel',
                 'last_name' => 'Mora',
                 'username' => 'mabel',
-                'password' => 'super-secret',
-                'password_confirmation' => 'super-secret',
                 'email' => 'mabel@example.org',
                 'permissions' => '{"a.new.permission":"1"}',
                 'activated' => true,
@@ -146,7 +142,6 @@ class UpdateUserTest extends TestCase
         $this->assertEquals('Mabel', $user->first_name, 'First name was not updated');
         $this->assertEquals('Mora', $user->last_name, 'Last name was not updated');
         $this->assertEquals('mabel', $user->username, 'Username was not updated');
-        $this->assertTrue(Hash::check('super-secret', $user->password), 'Password was not updated');
         $this->assertEquals('mabel@example.org', $user->email, 'Email was not updated');
         $this->assertArrayHasKey('a.new.permission', $user->decodePermissions(), 'Permissions were not updated');
         $this->assertTrue((bool) $user->activated, 'User not marked as activated');
@@ -262,14 +257,13 @@ class UpdateUserTest extends TestCase
         $response = $this->actingAsForApi($editing_user)
             ->patch(route('api.users.update', $admin), [
                 'first_name' => 'Tampered',
-                'password' => 'attempted-new-password',
                 'permissions' => ['licenses.keys' => '1'],
             ])
             ->assertOk();
 
         $response->assertJson([
             'status' => 'error',
-            'messages' => trans('admin/users/message.auth_fields_denied', ['fields' => 'password, permissions']),
+            'messages' => trans('admin/users/message.auth_fields_denied', ['fields' => 'permissions']),
         ]);
 
         $fresh = $admin->fresh();

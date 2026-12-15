@@ -113,17 +113,9 @@ class UsersController extends Controller
         $user->email = trim($request->input('email'));
         $user->username = trim($request->input('username'));
         $user->display_name = $request->input('display_name');
-        if ($request->filled('password')) {
-            $user->password = bcrypt($request->input('password'));
-        } else {
-            // SaveUserRequest only skips password validation when the
-            // user is being created deactivated. If we got here with no
-            // password, the user cannot log in anyway, so store the
-            // noPassword placeholder raw. Hash::check at login always
-            // fails against a plain string, so no authentication path
-            // can ever match this value.
-            $user->password = $user->noPassword();
-        }
+        // HAMS: an admin never sets the password. The noPassword placeholder is stored raw, so
+        // Hash::check never matches it; the user sets a real one through the welcome email or a reset link.
+        $user->password = $user->noPassword();
         $user->first_name = $request->input('first_name');
         $user->last_name = $request->input('last_name');
         $user->locale = $request->input('locale');
@@ -342,11 +334,6 @@ class UsersController extends Controller
             $user->email = trim($request->input('email'));
             $user->activated = $request->input('activated', $request->user()->is($user) ? 1 : 0);
             $user->two_factor_optin = $request->input('two_factor_optin') ?: 0;
-
-            // Do we want to update the user password?
-            if ($request->filled('password')) {
-                $user->password = bcrypt($request->input('password'));
-            }
 
             if ($request->has('permission')) {
                 $user->permissions = json_encode(PreserveUnauthorizedPrivilegedPermissionsAction::run(

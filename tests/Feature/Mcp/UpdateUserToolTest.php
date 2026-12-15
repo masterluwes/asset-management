@@ -90,7 +90,7 @@ class UpdateUserToolTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $user->id, 'email' => 'after@example.com']);
     }
 
-    public function test_updates_password()
+    public function test_ignores_password_update()
     {
         $user = User::factory()->create();
 
@@ -99,7 +99,7 @@ class UpdateUserToolTest extends TestCase
             'password' => 'newpassword99',
         ]);
 
-        $this->assertTrue(Hash::check('newpassword99', $user->fresh()->password));
+        $this->assertSame($user->password, $user->fresh()->password);
     }
 
     public function test_updates_multiple_fields_at_once()

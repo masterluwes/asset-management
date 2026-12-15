@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Company;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -11,38 +12,38 @@ use Illuminate\Database\Seeder;
  * Run with: php artisan db:seed --class=HamsRoleSeeder
  *
  * HAMS signs in by email, so each account's Snipe-IT username is its email address.
+ * Every role is a permission group with no Snipe-IT permissions. The property-side
+ * accounts work at the demo property "Harbor House" (a Snipe-IT company); Super Admin has none.
+ *
+ * The break-glass system account (the Snipe-IT superuser) is not seeded: create it with
+ * php artisan snipeit:create-admin and a strong password.
  */
 class HamsRoleSeeder extends Seeder
 {
     public function run(): void
     {
-        // Super Admin is a Snipe-IT superuser rather than a group member.
-        $this->createAccount('superadmin@hams.test', 'Super', 'Admin', '{"superuser":"1"}');
-
-        $groupAccounts = [
+        $accounts = [
+            'Super Admin' => ['superadmin@hams.test', 'Super', 'Admin'],
             'Property Admin' => ['propertyadmin@hams.test', 'Property', 'Admin'],
             'Staff' => ['staff@hams.test', 'Staff', 'Member'],
             'Maintenance Personnel' => ['maintenance@hams.test', 'Maintenance', 'Personnel'],
         ];
 
-        foreach ($groupAccounts as $groupName => [$email, $firstName, $lastName]) {
-            $this->createAccount($email, $firstName, $lastName, '{}')
-                ->groups()
-                ->syncWithoutDetaching(Group::firstOrCreate(['name' => $groupName], ['permissions' => '{}']));
-        }
-    }
+        $property = Company::firstOrCreate(['name' => 'Harbor House']);
 
-    /**
-     * Returns the existing account or creates it, so the seeder can be re-run safely.
-     */
-    private function createAccount(string $email, string $firstName, string $lastName, string $permissions): User
-    {
-        return User::where('username', $email)->first() ?? User::factory()->create([
-            'username' => $email,
-            'email' => $email,
-            'first_name' => $firstName,
-            'last_name' => $lastName,
-            'permissions' => $permissions,
-        ]);
+        foreach ($accounts as $groupName => [$email, $firstName, $lastName]) {
+            $user = User::where('username', $email)->first() ?? User::factory()->withoutCompany()->create([
+                'username' => $email,
+                'email' => $email,
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+            ]);
+
+            // Also clears superuser rights an older version of this seeder gave superadmin@hams.test.
+            $user->forceFill(['permissions' => '{}'])->saveQuietly();
+            $user->groups()->sync([Group::firstOrCreate(['name' => $groupName], ['permissions' => '{}'])->id]);
+            $user->companies()->sync($groupName === 'Super Admin' ? [] : [$property->id]);
+            $user->syncLegacyCompanyIdMirror();
+        }
     }
 }

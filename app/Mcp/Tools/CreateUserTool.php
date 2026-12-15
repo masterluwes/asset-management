@@ -65,16 +65,11 @@ class CreateUserTool extends Tool
 
         $user = new User;
 
-        // User's $rules marks password as required|min:8. The MCP tool
-        // allows callers to omit password (account gets the noPassword
-        // sentinel so it still passes model validation on save). Pre-
-        // populate password in $input so Validator::make catches short
-        // plaintexts before we hash, then overwrite the validated value
-        // with the bcrypt hash after validation passes.
+        // HAMS: nobody sets another user's password. Any password sent is replaced by the
+        // noPassword sentinel (it still passes the model's required|min:8 rule); the user
+        // sets a real one through the welcome email or a reset link.
         $input = array_merge($request->all(), $resolvedFks);
-        if (! $request->filled('password')) {
-            $input['password'] = $user->noPassword();
-        }
+        $input['password'] = $user->noPassword();
 
         try {
             $validated = Validator::make($input, $user->getPreparedRules())->validate();
@@ -84,7 +79,7 @@ class CreateUserTool extends Tool
 
         // Resolve the requested company before save
         $requestedCompanyIds = [];
-        if (!empty($input['company_id'])) {
+        if (! empty($input['company_id'])) {
             $requestedCompanyIds = [(int) $input['company_id']];
         }
         $permittedCompanyIds = Company::getIdsForCurrentUser($requestedCompanyIds);
@@ -102,13 +97,13 @@ class CreateUserTool extends Tool
             $actor = auth()->user();
             $creatorIsSuper = (bool) $actor?->isSuperUser();
             $creatorHasCompanies = (bool) $actor?->companies()->exists();
-            $strictFmcs = $settings->full_multiple_companies_support && !$settings->null_company_is_floater;
+            $strictFmcs = $settings->full_multiple_companies_support && ! $settings->null_company_is_floater;
 
-            if ($strictFmcs && !$creatorIsSuper && $creatorHasCompanies) {
+            if ($strictFmcs && ! $creatorIsSuper && $creatorHasCompanies) {
                 return Response::make(Response::error(trans('validation.fmcs_company', ['attribute' => trans('general.company')])));
             }
 
-            if (!$actor?->canGrantFloaterStatus()) {
+            if (! $actor?->canGrantFloaterStatus()) {
                 return Response::make(Response::error(trans('admin/users/general.cannot_make_floater')));
             }
         }
@@ -116,12 +111,8 @@ class CreateUserTool extends Tool
         // Validate the group-ids payload up front so the transaction below
         // is a straight-line succeed-or-rollback instead of needing to
         // unwind an already-saved user record.
-        if ($request->filled('group_ids') && !auth()->user()->isSuperUser()) {
+        if ($request->filled('group_ids') && ! auth()->user()->isSuperUser()) {
             return Response::make(Response::error(trans('mcp.superadmin_required_for_groups')));
-        }
-
-        if ($request->filled('password')) {
-            $validated['password'] = bcrypt($validated['password']);
         }
 
         $user->fill(array_merge($input, $validated));
@@ -140,7 +131,7 @@ class CreateUserTool extends Tool
             &$errorMessage,
             &$groupIds
         ) {
-            if (!$user->save()) {
+            if (! $user->save()) {
                 $saveFailed = true;
                 $errorMessage = $user->getErrors()->first();
 
@@ -181,7 +172,6 @@ class CreateUserTool extends Tool
             'last_name' => $schema->string()->description('Last name'),
             'username' => $schema->string()->description('Username (required, must be unique)'),
             'email' => $schema->string()->description('Email address'),
-            'password' => $schema->string()->description('Password (min 8 characters; if omitted, account will have no password set)'),
             'employee_num' => $schema->string()->description('Employee number'),
             'jobtitle' => $schema->string()->description('Job title'),
             'phone' => $schema->string()->description('Phone number'),

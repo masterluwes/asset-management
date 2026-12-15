@@ -132,98 +132,13 @@
                         @endif
 
                 <!-- Password -->
-                {{-- Inline display style pre-hides the row when the user is
-                     landing on the form with activated unchecked (typical for
-                     new-user create). Avoids the FOUC that would happen if we
-                     rendered the fields visible and let snipeit.js hide them
-                     on document-ready. JS still toggles visibility on
-                     subsequent changes to the activated checkbox. The wand
-                     generator button sits in the row's after_input slot
-                     (col-md-1 sibling of the input column) so it lines up
-                     with the "new" button pattern from x-input.user-select
-                     instead of being fused into the input-group. --}}
-                        <x-form.row
-                            :label="trans('admin/users/table.password')"
-                            name="password"
-                            :style="((old('activated') == '1') || ($user->activated == '1')) ? null : 'display: none;'"
-                        >
-                            {{-- Wand is available whenever the actor can edit auth fields on a
-                                 non-LDAP record AND either they're creating a new user (demo
-                                 mode still lets you spin up test accounts) OR they're editing
-                                 outside demo mode. Editing an existing user in demo mode is the
-                                 only combination that hides the wand. --}}
-                            @if (Gate::allows('canEditAuthFields', $user) && $user->ldap_import != '1' && (! $user->id || Gate::allows('editableOnDemo')))
-                                <x-slot:after_input>
-                                    <a href="#" class="btn btn-sm btn-theme" id="genPassword" data-password-length="{{ $snipeSettings->pwd_secure_min + 9 }}" data-tooltip="true" title="{{ trans('admin/users/general.generate_password') }}">
-                                        <i class="fa-solid fa-wand-magic-sparkles fa-fw"></i>
-                                    </a>
-                                </x-slot:after_input>
-                            @endif
+                {{-- HAMS: nobody types another user's password. Users set their own through
+                     the welcome (invite) email or the forgot-password link. --}}
+                        <x-form.row :label="trans('admin/users/table.password')" name="password">
                             <x-slot:input>
-                                @if ($user->ldap_import!='1' || str_contains(Route::currentRouteName(), 'clone'))
-                                    <div class="input-group">
-                                        @if ((! Gate::allows('canEditAuthFields', $user)) || ((! Gate::allows('editableOnDemo')) && ($user->id)))
-                                            <input type="password" name="password" class="form-control form-control--disabled" id="password" value="" maxlength="500" autocomplete="off" disabled>
-                                        @else
-                                            <input type="password" name="password" class="form-control js-antifill-readonly" id="password" value="" maxlength="500" autocomplete="off" onfocus="this.removeAttribute('readonly');" readonly {{ ((Helper::checkIfRequired($user, 'password')) && (! $user->id)) ? ' required' : '' }}>
-                                        @endif
-                                        <span class="input-group-addon">
-                                            {{-- jQuery's multi-selector: this eye toggles the visibility of
-                                                 both the password and the confirmation field in one click, so
-                                                 the confirmation row doesn't need its own eye addon. --}}
-                                            <i data-toggle="#password, #password_confirm" class="fa fa-fw fa-eye toggle-password" aria-hidden="true"></i>
-                                            <span class="sr-only">{{ trans('general.toggle_password_visibility') }}</span>
-                                        </span>
-                                    </div>
-                                    <x-form.error name="password"/>
-                        @else
-                                    <p class="form-control-static">{{ trans('general.managed_ldap') }}</p>
-                        @endif
-
-                                @cannot('canEditAuthFields', $user)
-                                    <x-form.help name="password-permission" icon="locked">
-                                        {{ trans('general.action_permission_generic', ['action' => trans('general.edit'), 'item_type' => trans('general.password')]) }}
-                                    </x-form.help>
-                                @endcannot
-
-                                <x-demo-lock :item="$user"/>
+                                <p class="form-control-static">{{ trans('admin/users/general.password_set_by_user') }}</p>
                             </x-slot:input>
                         </x-form.row>
-
-                @if (($user->ldap_import!='1') || str_contains(Route::currentRouteName(), 'clone'))
-                    <!-- Password Confirm -->
-                            <x-form.row
-                                :label="trans('admin/users/table.password_confirm')"
-                                name="password_confirmation"
-                                :style="((old('activated') == '1') || ($user->activated == '1')) ? null : 'display: none;'"
-                            >
-                                <x-slot:input>
-                                    <div class="input-group">
-                                        @if ((! Gate::allows('canEditAuthFields', $user)) || ((! Gate::allows('editableOnDemo')) && ($user->id)))
-                                            <input type="password" name="password_confirmation" id="password_confirm" class="form-control form-control--disabled" value="" maxlength="500" autocomplete="off" aria-label="password_confirmation" disabled>
-                                        @else
-                                            <input type="password" name="password_confirmation" id="password_confirm" class="form-control js-antifill-readonly" value="" maxlength="500" autocomplete="off" aria-label="password_confirmation" {{ (! $user->id) ? ' required' : '' }} onfocus="this.removeAttribute('readonly');" readonly>
-                                        @endif
-                                        <span class="input-group-addon">
-                                            {{-- Shares the same multi-selector data-toggle as the password
-                                                 field's eye so both eyes and both fields stay in sync — see
-                                                 the .toggle-password handler in snipeit.js. --}}
-                                            <i data-toggle="#password, #password_confirm" class="fa fa-fw fa-eye toggle-password" aria-hidden="true"></i>
-                                            <span class="sr-only">{{ trans('general.toggle_password_visibility') }}</span>
-                                        </span>
-                                    </div>
-
-                                    @cannot('canEditAuthFields', $user)
-                                        <x-form.help name="password_confirmation-permission" icon="locked">
-                                            {{ trans('general.action_permission_generic', ['action' => trans('general.edit'), 'item_type' => trans('general.password')]) }}
-                                        </x-form.help>
-                                    @endcannot
-
-                                    <x-demo-lock :item="$user"/>
-                                    <x-form.error name="password_confirmation"/>
-                                </x-slot:input>
-                            </x-form.row>
-                @endif
 
                   <!-- Email -->
                         <x-form.row :label="trans('admin/users/table.email')" name="email" :item="$user">

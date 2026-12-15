@@ -19,8 +19,6 @@ class CreateUserTest extends TestCase
             ->postJson(route('api.users.store'), [
                 'first_name' => 'Joe',
                 'username' => 'joe',
-                'password' => 'joe_password',
-                'password_confirmation' => 'joe_password',
             ])
             ->assertForbidden();
     }
@@ -34,8 +32,6 @@ class CreateUserTest extends TestCase
                 'company_id' => [$company->id],
                 'first_name' => 'Joe',
                 'username' => 'joe',
-                'password' => 'joe_password',
-                'password_confirmation' => 'joe_password',
             ])
             ->assertStatusMessageIs('error')
             ->assertJson(function (AssertableJson $json) {
@@ -52,8 +48,6 @@ class CreateUserTest extends TestCase
                 'department_id' => [$department->id],
                 'first_name' => 'Joe',
                 'username' => 'joe',
-                'password' => 'joe_password',
-                'password_confirmation' => 'joe_password',
             ])
             ->assertStatusMessageIs('error')
             ->assertJson(function (AssertableJson $json) {
@@ -70,8 +64,6 @@ class CreateUserTest extends TestCase
                 'first_name' => 'Test First Name',
                 'last_name' => 'Test Last Name',
                 'username' => 'testuser',
-                'password' => 'testpassword1235!!',
-                'password_confirmation' => 'testpassword1235!!',
                 'activated' => '1',
                 'email' => 'foo@example.org',
                 'notes' => 'Test Note',
@@ -109,8 +101,6 @@ class CreateUserTest extends TestCase
                 'first_name' => 'Test First Name',
                 'last_name' => 'Test Last Name',
                 'username' => 'testuser',
-                'password' => 'testpassword1235!!',
-                'password_confirmation' => 'testpassword1235!!',
                 'send_welcome' => '1',
                 'activated' => '1',
                 'email' => 'foo@example.org',
@@ -139,8 +129,6 @@ class CreateUserTest extends TestCase
                 'first_name' => 'Taylor',
                 'last_name' => 'Tester',
                 'username' => 'taylor-create-api',
-                'password' => 'testpassword1235!!',
-                'password_confirmation' => 'testpassword1235!!',
                 'permissions' => '{"admin":"1","superuser":"1","users.view":"1"}',
             ])
             ->assertOk()
@@ -161,8 +149,6 @@ class CreateUserTest extends TestCase
                 'first_name' => 'Alex',
                 'last_name' => 'Admin',
                 'username' => 'alex-create-api',
-                'password' => 'testpassword1235!!',
-                'password_confirmation' => 'testpassword1235!!',
                 'permissions' => [
                     'admin' => '1',
                     'superuser' => '1',
