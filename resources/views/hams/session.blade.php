@@ -1,0 +1,23 @@
+<script>
+        window.hamsSession = {{ Illuminate\Support\Js::from([
+            'role' => $hamsRole,
+            'home' => route('hams.workspace'),
+            'managed' => (bool) request()->attributes->get('hamsManaged'),
+            'links' => $hamsRole === 'system' ? [
+                'profile' => route('profile'),
+                'properties' => route('hams.properties.index'),
+                'provisioning' => route('hams.properties.index').'#create',
+            ] : (request()->attributes->get('hamsManaged') ? ['profile' => route('profile')] : array_filter([
+                'profile' => route('profile'),
+                'personalAssets' => route('view-assets'),
+                'assets' => auth()->user()->can('index', \App\Models\Asset::class) ? route('hardware.index') : null,
+                'locations' => auth()->user()->can('view', \App\Models\Location::class) ? route('locations.index') : null,
+                'users' => auth()->user()->can('index', \App\Models\User::class) ? route('users.index') : null,
+                'maintenance' => auth()->user()->can('index', \App\Models\Maintenance::class) ? route('maintenances.index') : null,
+                'settings' => auth()->user()->isSuperUser() ? route('settings.index') : null,
+            ])),
+            'name' => auth()->user()->display_name ?: auth()->user()->getFullNameAttribute(),
+            'logout' => route('logout.post'),
+            'csrf' => csrf_token(),
+        ]) }};
+    </script>

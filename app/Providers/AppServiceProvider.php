@@ -44,6 +44,34 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(UrlGenerator $url)
     {
+        // Scheduled inventory scans run without an authenticated company scope.
+        $propertyJobs = [
+            'snipeit:inventory-alerts', 'snipeit:expiring-alerts', 'snipeit:expected-checkin',
+            'snipeit:upcoming-audits', 'snipeit:pull-inventory', 'snipeit:push-inventory',
+        ];
+        $jobDepth = 0;
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Console\Events\CommandFinished::class, function ($event) use ($propertyJobs, &$jobDepth) {
+            if (in_array($event->command, $propertyJobs, true)) {
+                $jobDepth = max(0, $jobDepth - 1);
+            }
+        });
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Console\Events\CommandStarting::class, function ($event) use ($propertyJobs, &$jobDepth) {
+            if (! in_array($event->command, $propertyJobs, true) || $jobDepth++ > 0) {
+                return;
+            }
+            foreach ([\App\Models\Asset::class, \App\Models\Accessory::class, \App\Models\License::class,
+                \App\Models\Component::class, \App\Models\Consumable::class, \App\Models\SyncAdapterInstance::class] as $model) {
+                $model::addGlobalScope('active_property', function ($query) use (&$jobDepth) {
+                    if (! $jobDepth) {
+                        return;
+                    }
+                    $column = $query->qualifyColumn('company_id');
+                    $query->where(fn ($q) => $q->whereNull($column)->orWhereNotIn($column,
+                        \Illuminate\Support\Facades\DB::table('companies')->select('id')->where('property_active', false)));
+                });
+            }
+        });
+
         // Signed-in users who open a guest-only page (e.g. /login) go back to their HAMS workspace.
         RedirectIfAuthenticated::redirectUsing(
             fn ($request) => $request->user()?->hamsRole() ? route('hams.workspace') : route('home')

@@ -35,6 +35,10 @@ class DashboardController extends Controller
      */
     public function index(): View|RedirectResponse
     {
+        if (auth()->user()?->hamsRole()) {
+            return redirect()->route('hams.workspace');
+        }
+
         if (! Gate::allows('canViewUsersAndCheckoutables')) {
             Session::reflash();
 

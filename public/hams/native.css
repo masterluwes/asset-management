@@ -1,0 +1,124 @@
+html[data-theme="light"] {
+    --main-theme-color: #123b43;
+    --link-color: #086b68;
+    --default-label-link-text: #086b68;
+    --nav-primary-text-color: white;
+    --nav-hover-text-color: #c8f5e9;
+    --btn-theme-text-color: white;
+}
+body .main-header .navbar, body .main-sidebar, body .wrapper { background-color: #123b43; }
+.main-header .navbar .hams-brand { color: white; font-weight: 700; letter-spacing: .035em; }
+.hams-brand small { color: #bce2df; margin-inline-start: 12px; font-weight: 400; letter-spacing: normal; }
+.main-sidebar .sidebar-menu > li > a { color: #e5f6f4; padding-block: 13px; }
+.main-sidebar .sidebar-menu > li.active > a,
+.main-sidebar .sidebar-menu > li:hover > a { background: #196364; color: white; border-left-color: #8ee5cb; }
+.main-sidebar .sidebar-menu .treeview-menu { background: #0e3037; }
+.main-sidebar .treeview-menu > li > a { color: #c6e5e2; }
+.main-sidebar .treeview-menu > li.active > a, .main-sidebar .treeview-menu > li > a:hover { color: white; }
+html[data-theme="light"] .content-wrapper { background: #f5f8f8; color: #182d35; }
+html[data-theme="light"] .content .box.box-default { border: 1px solid #d4e1e1; border-radius: 8px; box-shadow: 0 2px 4px #123b4306; }
+html[data-theme="light"] .content .box-header.with-border { border-bottom-color: #d4e1e1; }
+html[data-theme="light"] .content table.table thead th { background-color: #edf5f4; color: #29454b; }
+html[data-theme="light"] .content .table-hover tbody tr:hover { background-color: #f0faf7; }
+.content-wrapper .btn.btn-primary { color: white; background: #086b68; border-color: #086b68; border-radius: 5px; }
+.content-wrapper .btn.btn-primary:hover { background: #075552; }
+.content-wrapper .form-control:focus { border-color: #177b79; box-shadow: 0 0 0 2px #177b7926; }
+
+/* Use the HAMS rail on Laravel forms and lists, including the compact menu. */
+.hams-native .main-sidebar {
+    position:fixed; top:0; bottom:0; padding:0; overflow-y:auto; z-index:1040;
+    background:#123b43; color:#effaf8; scrollbar-width:thin;
+}
+.hams-native .main-header .navbar { background:#fff; border-bottom:1px solid #d4e1e1; }
+.hams-native .main-header .navbar .sidebar-toggle,
+.hams-native .main-header .navbar .nav > li > a,
+.hams-native .main-header .navbar .hams-crumb { color:#193d44 !important; }
+.hams-native .main-header .navbar .nav > li > a:hover,
+.hams-native .main-header .navbar .sidebar-toggle:hover {background:#dcf4ef}
+.hams-crumb { display:flex; align-items:center; height:50px; font-weight:600; }
+.hams-native .main-header .navbar-custom-menu > ul > li:has(> a[accesskey]),
+.hams-native .main-header .navbar-custom-menu > ul > li:has(> a[data-tooltip]) { display:none; }
+.hams-native .main-header .navbar-custom-menu .navbar-form {margin-block:8px}
+.hams-native .content-wrapper {min-height:100vh; font:14px/1.5 "Segoe UI",Arial,sans-serif;}
+.hams-native .content-header {padding:26px 26px 0}
+.hams-native .content {padding:16px 26px}
+.hams-native .content-header .pagetitle {font-weight:650;letter-spacing:-.03em}
+.hams-native .box {box-shadow:none;border-radius:8px}
+.hams-native .box-header {padding:16px 18px}
+.hams-native .box-body {padding:16px 18px}
+.hams-native .box-header .box-title {font-size:16px;font-weight:600}
+.hams-native .form-control,.hams-native .btn {border-radius:5px}
+.hams-native .table > tbody > tr > td {padding:12px 10px;vertical-align:middle}
+.hams-identity {color:white;display:flex;gap:10px;align-items:center;padding:20px 12px;border-bottom:1px solid #346068}
+.hams-identity:hover,.hams-identity:focus {color:white}
+.hams-identity b {background:#9de5d2;color:#104848;font:25px Georgia,serif;padding:4px 9px;border-radius:5px}
+.hams-identity span {font-size:20px;line-height:1.2;font-weight:650}
+.hams-identity small {display:block;color:#b7d7d5;font-size:11px;font-weight:400}
+#hams-navigation {padding:16px 10px 8px}
+#hams-navigation a,#hams-navigation button,.hams-more summary {
+    display:flex;gap:10px;align-items:center;width:100%;padding:10px;min-height:42px;
+    background:none;border:0;border-radius:5px;color:#effaf8;font-size:13px;text-align:left;cursor:pointer;
+}
+#hams-navigation button,.hams-more summary {font-weight:600}
+#hams-navigation i,.hams-more summary i {color:#b7d7d5;width:17px;text-align:center}
+#hams-navigation .disclosure-arrow {margin-left:auto;font-size:10px}
+#hams-navigation [aria-expanded=true] .disclosure-arrow {transform:rotate(90deg)}
+#hams-navigation .section-links {margin-left:18px;border-left:1px solid #41656c;padding-left:6px}
+#hams-navigation .section-links a {min-height:34px;padding:8px}
+#hams-navigation .section-links i {display:none}
+#hams-navigation .nav-home {padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid #41656c}
+#hams-navigation a:hover,#hams-navigation button:hover,.hams-more summary:hover {background:#204f56}
+#hams-navigation .active {background:#196364;box-shadow:inset 3px 0 #8ee5cb}
+.hams-more summary {padding-inline:20px;list-style:none}
+@media(min-width:768px) {
+    .hams-native.sidebar-collapse .hams-identity {padding:12px 7px}
+    .hams-native.sidebar-collapse .hams-identity span,.hams-native.sidebar-collapse #hams-navigation span,
+    .hams-native.sidebar-collapse .disclosure-arrow,.hams-native.sidebar-collapse .hams-more {display:none}
+    .hams-native.sidebar-collapse #hams-navigation {padding-inline:5px}
+    .hams-native.sidebar-collapse .section-links {display:none}
+}
+@media(max-width:767px) {
+    .hams-native .content-header {padding:14px 12px 0}
+    .hams-native .content {padding:12px}
+    .hams-native .hams-crumb {display:none}
+    .hams-native .main-header .navbar-custom-menu .navbar-form {display:none}
+    .hams-native .main-header .navbar {margin:0}
+}
+
+.hams-native .main-header, .hams-native .main-header .navbar.navbar-static-top,
+.hams-native .main-header .navbar-custom-menu, .hams-native .main-header .left-navblock,
+.hams-native .main-header .navbar .nav > li > a:not(:hover),
+.hams-native .main-header .navbar .sidebar-toggle:not(:hover) { background:#fff !important; }
+.hams-native .main-header .navbar .sidebar-toggle { margin-left:0 !important; }
+.hams-native .main-header .navbar .sidebar-toggle:before,
+.hams-native .main-header .navbar .nav > li > a > i {color:#193d44 !important}
+.hams-native .main-sidebar a.hams-identity {color:white !important}
+.hams-native .main-header .navbar .navbar-custom-menu .nav > li:has(>a[data-tooltip]) {display:none!important}
+.hams-native .fixed-table-toolbar .btn-group > .btn.btn-default {background:#fff;color:#23565b;border-color:#c9dcd9}
+.hams-native .fixed-table-toolbar .btn-group > .btn.btn-default:hover {background:#dcf4ef}
+.hams-native .box-body .table thead th {font-weight:600;font-size:13px}
+.hams-native .box-body .table .no-records-found td {padding:36px;background:#fff;color:#526973}
+@media(max-width:767px) {
+    .hams-native.sidebar-open .main-sidebar { padding-top:0!important }
+    .hams-native .navbar .sidebar-toggle-mobile i {color:#123b43!important}
+}
+
+.hams-native .main-header .navbar-custom-menu > ul.navbar-nav,
+.hams-native .main-header .navbar-custom-menu > ul.navbar-nav > li:has(#tagSearch) { background:white!important }
+.hams-native .hams-crumb { padding-inline:8px; }
+@media(max-width:767px) {
+    .hams-native .main-header .navbar-custom-menu li:has(.sidebar-toggle-mobile) {display:none!important}
+    .hams-native .fixed-table-toolbar .bs-bars {width:100%;max-width:100%}
+    .hams-native .form-inline:has([name=bulk_actions]) {display:flex;gap:5px;max-width:100%}
+    .hams-native .form-inline label[for=bulk_actions] {display:none}
+    .hams-native .form-inline [name=bulk_actions],
+    .hams-native .form-inline [name=bulk_actions] + .select2-container {width:calc(100% - 52px)!important;min-width:0!important}
+    .hams-native .fixed-table-toolbar .columns {display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-start}
+}
+@media(max-width:767px) {
+    .hams-native .fixed-table-toolbar .bs-bars:has([name=bulk_actions]),
+    .hams-native .hidden-print:has(> form [name=bulk_actions]) {
+        min-width:0!important; width:100%!important; max-width:calc(100vw - 64px)!important;
+    }
+    .hams-native .form-inline select[name=bulk_actions].select2-hidden-accessible {width:1px!important}
+}

@@ -349,6 +349,9 @@ class LoginController extends Controller
             try {
                 Log::debug('Attempting to log user in by LDAP authentication.');
                 $user = $this->loginViaLdap($request);
+                if ($user && ! $user->hasActivePropertyAccess()) {
+                    return back()->with('error', trans('auth/message.account_not_found'));
+                }
                 Auth::login($user, $request->input('remember'));
 
                 // If the user was unable to login via LDAP, log the error and let them fall through to
@@ -362,7 +365,7 @@ class LoginController extends Controller
         if (! $user) {
             Log::debug('Authenticating user against database.');
             // Try to log the user in
-            if (! Auth::attempt(['username' => $request->input('username'), 'password' => $request->input('password'), 'activated' => 1], $request->input('remember'))) {
+            if (! Auth::attemptWhen(['username' => $request->input('username'), 'password' => $request->input('password'), 'activated' => 1], fn ($account) => $account->hasActivePropertyAccess(), $request->input('remember'))) {
                 if (! $lockedOut) {
                     $this->incrementLoginAttempts($request);
                 }

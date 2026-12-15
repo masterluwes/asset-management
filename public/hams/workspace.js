@@ -23,6 +23,15 @@ function stateScreen() {
         action("Retry", "retry", "redo") +
         "</div>"
     );
+  if (hamsSession && current === baseMenus[role][0]) {
+    const records = document.getElementById("live-inventory").innerHTML;
+    if (current === "tasks") return screen(current) + records;
+    if (role === "system") return records;
+    const actions = [["inspections","Inspect a room","Open the room checklist","clipboard-check","teal"],
+         ["defects","Defect reports","Review equipment issues","flag","amber"],
+         ["assignment","Assign a repair","Review unassigned work","user-plus","violet"]];
+    return '<div class="live-dashboard">' + records + panel("Quick actions", shortcuts(actions)) + '</div>';
+  }
   return screen(current);
 }
 function toast(text) {
@@ -34,7 +43,7 @@ function toast(text) {
 function sidebar() {
   return (
     '<aside class="sidebar" id="navigation" aria-label="Workspace sidebar">' +
-    brand() +
+    (hamsSession ? '<a href="'+esc(hamsSession.home)+'" aria-label="HAMS workspace">'+brand()+'</a>' : brand()) +
     '<button type="button" class="drawer-close icon-button" data-action="menu" aria-label="Close navigation">' +
     icon("times") +
     '</button><nav aria-label="Main navigation" data-workflow="navigation">' +
@@ -122,6 +131,10 @@ function render(focus = false) {
   if (modal.open) modal.close();
   let [, requestedRole, id, origin] = location.hash.split("/");
   const priorRole = role;
+  if (hamsSession && requestedRole === hamsSession.role && Object.hasOwn(hamsSession.links, id)) {
+    location.replace(hamsSession.links[id]);
+    return;
+  }
   if (hamsSession && (requestedRole !== hamsSession.role || Object.hasOwn(authPages, id))) {
     // Signed in: another role's pages and the preview sign-in screens are off limits.
     requestedRole = hamsSession.role;
@@ -200,7 +213,7 @@ function render(focus = false) {
   }
   window.hamsWorkflows?.mount(app, {
     stages,
-    navigation: menu().map(id => ({id, label:title(id), icon:pages[id][1], group:pages[id][2], href:url(id)})),
+    navigation: workspaceNavigation(),
     currentPage: current,
     activeItem: menu().includes(current) ? current : children[current]?.[1].find(id=>id===from && allowed(id)) || children[current]?.[1].find(allowed),
     expandSidebar: () => {
@@ -271,11 +284,7 @@ function dialog(titleText, body) {
   if (!modal.open) modal.showModal();
 }
 function roleOptions() {
-  const preview = new URL(location.href);
-  if (demoMode) preview.searchParams.delete("demo");
-  else preview.searchParams.set("demo", "1");
   return (
-    '<div class="toolbar"><a class="button" href="'+esc(preview.href)+'">'+(demoMode ? "Open empty preview" : "Open sample property")+'</a></div>' +
     '<div class="role-list">' +
     Object.entries(roles)
       .map(

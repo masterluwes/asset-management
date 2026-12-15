@@ -1500,3 +1500,17 @@ dialog {border-radius:8px; max-height:85dvh;}
 .condition-scale .d2 {background:#af4056}
 :focus-visible {outline-color:#177b79}
 .sidebar :focus-visible {outline-color:#9aedd6}
+
+.sidebar > a:has(.brand) { color: white; text-decoration: none; }
+.live-totals { grid-template-columns: repeat(auto-fit,minmax(min(180px,100%),1fr)); }
+.live-totals .metric:has(.blue) { --tone:#23577c; --wash:#e4f2ff; }
+.live-inventory .empty { min-height:145px; gap:16px; justify-items:center; text-align:center; }
+.live-inventory .empty .button.primary { color:white; }
+@media(max-width:650px) { .live-totals { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+.live-inventory .empty { align-items:center; justify-content:center; }
+@media(min-width:1000px) {
+    .live-dashboard {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);column-gap:18px}
+    .live-dashboard .live-totals {grid-column:1/-1}
+    .live-inventory .empty {min-height:210px}
+}

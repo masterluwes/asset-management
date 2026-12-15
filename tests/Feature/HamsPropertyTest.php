@@ -1,0 +1,181 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Asset;
+use App\Models\Group;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class HamsPropertyTest extends TestCase
+{
+    private function asAccount(User $user): self
+    {
+        // Each actor has a separate browser session and authentication hash.
+        $this->flushSession();
+
+        return $this->actingAs($user);
+    }
+
+    private function hotel(): int
+    {
+        $this->asAccount(User::factory()->superuser()->create());
+        $this->post('/properties', ['name' => ' Manila Hotel ', 'code' => ' mnl-01 '])->assertRedirect();
+        $this->assertDatabaseHas('companies', ['name' => 'Manila Hotel', 'property_code' => 'MNL-01',
+            'property_active' => 1, 'parent_id' => null]);
+
+        return DB::table('companies')->where('property_code', 'MNL-01')->value('id');
+    }
+
+    private function member(int $hotel, string $role = 'Staff'): User
+    {
+        $user = User::factory()->withoutCompany()->create(['permissions' => '{}', 'password' => Hash::make('local-test-only')]);
+        $user->groups()->attach(Group::factory()->create(['name' => $role, 'permissions' => '{}']));
+        $user->companies()->attach($hotel);
+
+        return $user;
+    }
+
+    public function test_directory_and_validation()
+    {
+        $id = $this->hotel();
+        $this->get('/properties')->assertOk()->assertSee('Manila Hotel')->assertSee('Manila Hotel (MNL-01)');
+        $this->get('/properties/'.$id)->assertOk()->assertSee('Invite the first Property Admin')
+            ->assertSee('<option value="'.route('hams.properties.show', $id).'#create" selected>', false);
+        $this->post('/properties', ['name' => ' ', 'code' => ' '])->assertSessionHasErrors(['name', 'code']);
+        foreach (['a', '12345678901', 'bad code', 'A_B', 'mnl-01'] as $code) {
+            $this->post('/properties', ['name' => 'Other', 'code' => $code])->assertSessionHasErrors('code');
+        }
+        $this->assertDatabaseCount('hams_property_history', 1);
+        $this->patch('/properties/0', ['name' => 'Invalid', 'code' => 'NO'])->assertNotFound();
+        $this->delete('/properties/'.$id)->assertStatus(405);
+        $this->patch('/properties/'.$id, ['name' => 'New', 'code' => 'abc'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('companies', ['id' => $id, 'property_code' => 'ABC']);
+        $this->member($id);
+        $this->patch('/properties/'.$id, ['name' => 'New', 'code' => 'xyz'])->assertSessionHasErrors('code');
+        $this->patch('/properties/'.$id, ['name' => 'Renamed', 'code' => 'ABC'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('companies', ['id' => $id, 'name' => 'Renamed']);
+    }
+
+    public function test_asset_permanently_locks_code()
+    {
+        $id = $this->hotel();
+        $asset = Asset::factory()->create(['company_id' => $id]);
+        $asset->delete();
+        $this->patch('/properties/'.$id, ['name' => 'Manila', 'code' => 'NEW'])->assertSessionHasErrors('code');
+    }
+
+    public function test_deactivation_and_reactivation()
+    {
+        $id = $this->hotel();
+        $admin = auth()->user();
+        $member = $this->member($id);
+        $data = ['name' => 'Manila Hotel', 'code' => 'MNL-01', 'status' => 'inactive'];
+        $this->patch('/properties/'.$id, $data)->assertSessionHasErrors(['reason', 'confirmation']);
+        $this->patch('/properties/'.$id, $data + ['reason' => 'Closed', 'confirmation' => 'WRONG'])->assertSessionHasErrors('confirmation');
+        $this->patch('/properties/'.$id, $data + ['reason' => 'Closed', 'confirmation' => 'MNL-01'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('hams_property_history', ['actor_id' => $admin->id, 'action' => 'Switched off', 'reason' => 'Closed']);
+        $this->asAccount($member)->get('/workspace')->assertRedirect('/login');
+        $this->assertGuest();
+        $this->post('/login', ['username' => $member->username, 'password' => 'local-test-only']);
+        $this->assertGuest();
+        $this->assertTrue($member->fresh()->isActivated());
+        $this->asAccount($admin)->patch('/properties/'.$id, ['name' => 'Manila Hotel', 'code' => 'MNL-01', 'status' => 'active'])->assertSessionHasNoErrors();
+        $this->asAccount($member)->get('/workspace')->assertOk();
+    }
+
+    public function test_inactive_property_blocks_api()
+    {
+        $id = $this->hotel();
+        $member = $this->member($id);
+        DB::table('companies')->where('id', $id)->update(['property_active' => false]);
+        $this->actingAsForApi($member);
+        $this->getJson('/api/v1/users/me')->assertUnauthorized();
+    }
+
+    public function test_only_super_admin_can_manage_properties_and_revoke_members()
+    {
+        $id = $this->hotel();
+        $admin = auth()->user();
+        $manager = $this->member($id, 'Property Admin');
+        $staff = $this->member($id);
+        $staff->created_by = $manager->id;
+        $staff->saveQuietly();
+        foreach ([$manager, $staff, $this->member($id, 'Maintenance Personnel')] as $user) {
+            $this->asAccount($user)->get('/properties')->assertForbidden();
+            $this->post('/properties', [])->assertForbidden();
+            $this->patch('/properties/'.$id, [])->assertForbidden();
+            $this->get('/workspace')->assertOk()->assertDontSee('Manila Hotel');
+        }
+        $this->asAccount($admin)->get('/hardware')->assertForbidden();
+        $this->post("/properties/$id/members/$manager->id/revoke", ['reason' => 'Leaving'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertFalse($manager->fresh()->isActivated());
+        $this->assertFalse($staff->fresh()->isActivated());
+    }
+
+    public function test_multi_company_revoke_preserves_unrelated_access()
+    {
+        $id = $this->hotel();
+        $member = $this->member($id);
+        $member->companies()->attach(\App\Models\Company::factory()->create()->id);
+        $this->post("/properties/$id/members/$member->id/revoke", ['reason' => 'Leaving'])->assertStatus(409);
+        $this->assertTrue($member->fresh()->isActivated());
+    }
+
+    public function test_picker_and_legacy_endpoints_are_isolated()
+    {
+        $id = $this->hotel();
+        $other = DB::table('companies')->insertGetId(['name' => 'Hidden Hotel', 'property_code' => 'HIDE']);
+        $this->delete('/companies/'.$id)->assertForbidden();
+        $member = User::factory()->withoutCompany()->createAssets()->create();
+        $member->companies()->attach($id);
+        $this->actingAsForApi($member);
+        $this->getJson('/api/v1/companies/selectlist')->assertOk()->assertSee('Manila Hotel')->assertDontSee('Hidden Hotel');
+        $this->getJson('/api/v1/companies/'.$other)->assertForbidden();
+        $this->deleteJson('/api/v1/companies/'.$id)->assertForbidden();
+    }
+
+    public function test_job_skips_inactive_properties_without_affecting_later_queries()
+    {
+        $id = $this->hotel();
+        $other = DB::table('companies')->insertGetId(['name' => 'Hidden Hotel', 'property_code' => 'HIDE', 'property_active' => false]);
+        $visible = Asset::factory()->create(['company_id' => $id]);
+        $hidden = Asset::factory()->create(['company_id' => $other]);
+        $input = new \Symfony\Component\Console\Input\ArrayInput([]);
+        $output = new \Symfony\Component\Console\Output\NullOutput;
+        $job = 'snipeit:upcoming-audits';
+        event(new \Illuminate\Console\Events\CommandStarting($job, $input, $output));
+        $this->assertNotNull(Asset::find($visible->id));
+        $this->assertNull(Asset::find($hidden->id));
+        event(new \Illuminate\Console\Events\CommandFinished($job, $input, $output, 0));
+        $this->assertNotNull(Asset::find($hidden->id));
+    }
+
+    public function test_history_cannot_be_deleted()
+    {
+        $id = $this->hotel();
+        $this->expectException(\Illuminate\Database\QueryException::class);
+        DB::table('hams_property_history')->where('company_id', $id)->delete();
+    }
+
+    public function test_invitation_and_cross_property_membership()
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $id = $this->hotel();
+        $this->post("/properties/$id/invite", [
+            'first_name' => 'Test', 'last_name' => 'Manager', 'email' => 'manager@hotel.test',
+        ])->assertSessionHasNoErrors();
+        $manager = User::where('username', 'manager@hotel.test')->firstOrFail();
+        $this->assertSame('property', $manager->hamsRole());
+        $this->assertDatabaseHas('company_user', ['user_id' => $manager->id, 'company_id' => $id]);
+        $this->post('/properties', ['name' => 'Second Hotel', 'code' => 'SECOND'])->assertSessionHasNoErrors();
+        $other = DB::table('companies')->where('property_code', 'SECOND')->value('id');
+        $this->get('/properties/'.$other)->assertDontSee($manager->username);
+        $this->post("/properties/$other/members/$manager->id/revoke", ['reason' => 'Test'])->assertNotFound();
+        $this->assertTrue($manager->fresh()->isActivated());
+        $this->asAccount($manager)->get('/properties/'.$other)->assertForbidden();
+        $this->get('/workspace')->assertOk()->assertDontSee('Second Hotel');
+    }
+}
