@@ -187,6 +187,10 @@ class HamsAssetTest extends TestCase
         $this->post('/asset-registry', ['serial' => ' sn-tv-1 '] + $valid)
             ->assertSessionHasErrors(['serial' => 'This serial number is already registered.']);
         $this->assertSame(2, DB::table('assets')->count());
+        // Arrays from a tampered request go back to the form with an error, and the form still renders.
+        $this->from('/asset-registry/register')->post('/asset-registry', ['serial' => ['x'], 'name' => ['y'], 'old_label' => ['z']] + $valid)
+            ->assertRedirect('/asset-registry/register')->assertSessionHasErrors(['serial', 'name', 'old_label']);
+        $this->get('/asset-registry/register')->assertOk();
         $this->post('/asset-registry', ['serial' => 'SN-OTHER'] + $valid)->assertSessionHasNoErrors();
         $this->post('/asset-registry', $valid)->assertSessionHasNoErrors();
         $this->post('/asset-registry', $valid)->assertSessionHasNoErrors();

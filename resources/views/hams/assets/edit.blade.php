@@ -7,7 +7,7 @@
         <header class="panel-head"><h2>{{ trans('hams/assets.details') }}</h2></header>
         <form method="post" action="{{ route('hams.assets.update', $asset->id) }}" class="property-fields">
             @csrf @method('PATCH')
-            <input type="hidden" name="version" value="{{ old('version', $version) }}">
+            <input type="hidden" name="version" value="{{ (is_string(old('version')) ? old('version') : $version) }}">
             <div class="tag-preview">
                 <span>{{ trans('hams/assets.tag') }}</span>
                 <strong>{{ $asset->asset_tag }}</strong>
@@ -27,7 +27,7 @@
                 @error('model_id')<span class="error">{{ $message }}</span>@enderror
             </label>
             <label>{{ trans('hams/assets.name') }}
-                <input name="name" maxlength="255" value="{{ old('name', $asset->name) }}">
+                <input name="name" maxlength="255" value="{{ (is_string(old('name')) ? old('name') : $asset->name) }}">
             </label>
             <label>{{ trans('hams/assets.status') }}
                 <select name="status_id" required @error('status_id') aria-invalid="true" @enderror>
@@ -40,15 +40,15 @@
             </label>
             <div class="formgrid">
                 <label>{{ trans('hams/assets.serial') }}
-                    <input name="serial" maxlength="191" value="{{ old('serial', $asset->serial) }}" autocomplete="off" @error('serial') aria-invalid="true" @enderror>
+                    <input name="serial" maxlength="191" value="{{ (is_string(old('serial')) ? old('serial') : $asset->serial) }}" autocomplete="off" @error('serial') aria-invalid="true" @enderror>
                     @error('serial')<span class="error">{{ $message }}</span>@enderror
                 </label>
                 <label>{{ trans('hams/assets.old_label') }}
-                    <input name="old_label" maxlength="100" value="{{ old('old_label', $asset->hams_old_label) }}" autocomplete="off">
+                    <input name="old_label" maxlength="100" value="{{ (is_string(old('old_label')) ? old('old_label') : $asset->hams_old_label) }}" autocomplete="off">
                 </label>
             </div>
             <label>{{ trans('hams/assets.notes') }}
-                <textarea name="notes" maxlength="2000" rows="3">{{ old('notes', $asset->notes) }}</textarea>
+                <textarea name="notes" maxlength="2000" rows="3">{{ (is_string(old('notes')) ? old('notes') : $asset->notes) }}</textarea>
             </label>
             <div class="filter-actions">
                 <button class="button primary">{{ trans('hams/assets.save') }}</button>

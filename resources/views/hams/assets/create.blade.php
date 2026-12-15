@@ -29,7 +29,7 @@
                     @error('model_id')<span class="error">{{ $message }}</span>@enderror
                 </label>
                 <label>{{ trans('hams/assets.name') }}
-                    <input name="name" maxlength="255" value="{{ old('name') }}">
+                    <input name="name" maxlength="255" value="{{ (is_string(old('name')) ? old('name') : '') }}">
                     <small>{{ trans('hams/assets.name_hint') }}</small>
                 </label>
                 <div class="formgrid">
@@ -62,11 +62,11 @@
                 </label>
                 <div class="formgrid">
                     <label>{{ trans('hams/assets.serial') }}
-                        <input name="serial" maxlength="191" value="{{ old('serial') }}" autocomplete="off" @error('serial') aria-invalid="true" @enderror>
+                        <input name="serial" maxlength="191" value="{{ (is_string(old('serial')) ? old('serial') : '') }}" autocomplete="off" @error('serial') aria-invalid="true" @enderror>
                         @error('serial')<span class="error">{{ $message }}</span>@enderror
                     </label>
                     <label>{{ trans('hams/assets.old_label') }}
-                        <input name="old_label" maxlength="100" value="{{ old('old_label') }}" autocomplete="off">
+                        <input name="old_label" maxlength="100" value="{{ (is_string(old('old_label')) ? old('old_label') : '') }}" autocomplete="off">
                         <small>{{ trans('hams/assets.old_label_hint') }}</small>
                     </label>
                 </div>

@@ -53,7 +53,7 @@
                         @csrf
                         <input type="hidden" name="version" value="{{ $version }}">
                         @include('hams.assets.room-picker', ['current' => $asset->location_id])
-                        <label>{{ trans('hams/assets.reason_optional') }}<textarea name="reason" maxlength="500" rows="2">{{ old('reason') }}</textarea></label>
+                        <label>{{ trans('hams/assets.reason_optional') }}<textarea name="reason" maxlength="500" rows="2">{{ (is_string(old('reason')) ? old('reason') : '') }}</textarea></label>
                         <button class="button primary">{{ trans('hams/assets.move_submit') }}</button>
                     </form>
                 </section>
@@ -65,7 +65,7 @@
                         <input type="hidden" name="version" value="{{ $version }}">
                         <p>{{ trans('hams/assets.reinstate_intro') }}</p>
                         @include('hams.assets.room-picker', ['current' => null])
-                        <label>{{ trans('hams/assets.reason') }}<textarea name="reason" required maxlength="500" rows="2">{{ old('reason') }}</textarea></label>
+                        <label>{{ trans('hams/assets.reason') }}<textarea name="reason" required maxlength="500" rows="2">{{ (is_string(old('reason')) ? old('reason') : '') }}</textarea></label>
                         <button class="button primary">{{ trans('hams/assets.reinstate') }}</button>
                     </form>
                 </section>

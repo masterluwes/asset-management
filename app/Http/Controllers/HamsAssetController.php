@@ -60,9 +60,10 @@ class HamsAssetController extends Controller
             'status_id' => self::statusRule(),
             'room_id' => self::roomRule($property),
             'name' => ['nullable', 'string', 'max:255'],
-            'serial' => self::serialRule($property),
+            'serial' => ['nullable', 'string', 'max:191'],
             'old_label' => ['nullable', 'string', 'max:100'],
         ], array_map('trans', self::MESSAGES));
+        self::ensureUniqueSerial($property, $data['serial'] ?? null);
 
         $asset = DB::transaction(function () use ($property, $data) {
             $asset = new Asset;
@@ -148,19 +149,16 @@ class HamsAssetController extends Controller
     }
 
     /**
-     * Unique within the property, ignoring case; the message never names another property.
-     *
-     * @return array<int, mixed>
+     * Serials are unique within the property, ignoring case; the message never names another property.
+     * Called after validate(), so $serial is already a string or null.
      */
-    public static function serialRule(int $property, ?int $ignoreAsset = null): array
+    public static function ensureUniqueSerial(int $property, ?string $serial, ?int $ignoreAsset = null): void
     {
-        return ['nullable', 'string', 'max:191', function (string $attribute, mixed $value, \Closure $fail) use ($property, $ignoreAsset) {
-            if (DB::table('assets')->where('company_id', $property)->whereNull('deleted_at')
-                ->when($ignoreAsset, fn ($q, $id) => $q->where('id', '!=', $id))
-                ->whereRaw('LOWER(serial) = ?', [mb_strtolower($value)])->exists()) {
-                $fail(trans('hams/assets.serial_taken'));
-            }
-        }];
+        if ($serial && DB::table('assets')->where('company_id', $property)->whereNull('deleted_at')
+            ->when($ignoreAsset, fn ($q, $id) => $q->where('id', '!=', $id))
+            ->whereRaw('LOWER(serial) = ?', [mb_strtolower($serial)])->exists()) {
+            throw ValidationException::withMessages(['serial' => trans('hams/assets.serial_taken')]);
+        }
     }
 
     /**

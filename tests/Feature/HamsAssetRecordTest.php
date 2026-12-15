@@ -161,6 +161,9 @@ class HamsAssetRecordTest extends TestCase
         $this->patch("/asset-registry/$this->asset", $this->edit(['status_id' => $this->retired]))->assertSessionHasErrors('status_id');
         $this->patch("/asset-registry/$this->asset", $this->edit(['serial' => ' sn-taken ']))
             ->assertSessionHasErrors(['serial' => 'This serial number is already registered.']);
+        $this->from("/asset-registry/$this->asset/edit")->patch("/asset-registry/$this->asset", $this->edit(['serial' => ['x'], 'name' => ['y'], 'notes' => ['z']]))
+            ->assertRedirect("/asset-registry/$this->asset/edit")->assertSessionHasErrors(['serial', 'name', 'notes']);
+        $this->get("/asset-registry/$this->asset/edit")->assertOk();
         $this->patch("/asset-registry/$this->asset", $this->edit())->assertSessionHas('success', 'Nothing was changed.');
 
         $this->patch("/asset-registry/$this->asset", $this->edit(['asset_tag' => 'HACKED', 'model_id' => $this->minibar,

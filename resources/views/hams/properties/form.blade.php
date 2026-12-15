@@ -15,11 +15,11 @@
         @csrf
         @isset($hotel) @method('PATCH') @endisset
         <label>Property name
-            <input name="name" required maxlength="191" value="{{ old('name', $hotel->name ?? '') }}" @error('name') aria-invalid="true" @enderror>
+            <input name="name" required maxlength="191" value="{{ (is_string(old('name')) ? old('name') : $hotel->name ?? '') }}" @error('name') aria-invalid="true" @enderror>
             @error('name')<span class="error">{{ $message }}</span>@enderror
         </label>
         <label>Code
-            <input name="code" required value="{{ ($hotel->property_code_locked ?? false) ? $hotel->property_code : old('code', $hotel->property_code ?? '') }}" @readonly($hotel->property_code_locked ?? false) @error('code') aria-invalid="true" @enderror>
+            <input name="code" required value="{{ ($hotel->property_code_locked ?? false) ? $hotel->property_code : (is_string(old('code')) ? old('code') : $hotel->property_code ?? '') }}" @readonly($hotel->property_code_locked ?? false) @error('code') aria-invalid="true" @enderror>
             <small>{{ ($hotel->property_code_locked ?? false) ? 'Locked after the first user or asset.' : '2 to 10 letters, numbers or hyphens. Example: MNL-01' }}</small>
             @error('code')<span class="error">{{ $message }}</span>@enderror
         </label>
@@ -34,7 +34,7 @@
                 <legend>Pause access for all property users</legend>
                 <label>Type {{ $hotel->property_code ?? 'the property code' }} to confirm<input name="confirmation" autocomplete="off"></label>
                 @error('confirmation')<span class="error">{{ $message }}</span>@enderror
-                <label>Reason for switching off<textarea name="reason" maxlength="1000">{{ old('reason') }}</textarea></label>
+                <label>Reason for switching off<textarea name="reason" maxlength="1000">{{ (is_string(old('reason')) ? old('reason') : '') }}</textarea></label>
                 @error('reason')<span class="error">{{ $message }}</span>@enderror
             </fieldset>
         @endif

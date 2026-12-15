@@ -7,7 +7,7 @@
         <header class="panel-head"><h2>{{ $asset->asset_tag }} &middot; {{ $asset->name ?: $asset->model }}</h2></header>
         <form method="post" action="{{ route('hams.assets.retire', $asset->id) }}" class="property-fields">
             @csrf
-            <input type="hidden" name="version" value="{{ old('version', $version) }}">
+            <input type="hidden" name="version" value="{{ (is_string(old('version')) ? old('version') : $version) }}">
             <p>{{ trans('hams/assets.retire_intro', ['tag' => $asset->asset_tag]) }}</p>
             <label>{{ trans('hams/assets.retire_reason') }}
                 <select name="reason" required @error('reason') aria-invalid="true" @enderror>
@@ -19,12 +19,12 @@
                 @error('reason')<span class="error">{{ $message }}</span>@enderror
             </label>
             <label>{{ trans('hams/assets.retire_note') }}
-                <textarea name="note" maxlength="500" rows="2" @error('note') aria-invalid="true" @enderror>{{ old('note') }}</textarea>
+                <textarea name="note" maxlength="500" rows="2" @error('note') aria-invalid="true" @enderror>{{ (is_string(old('note')) ? old('note') : '') }}</textarea>
                 <small>{{ trans('hams/assets.retire_note_hint') }}</small>
                 @error('note')<span class="error">{{ $message }}</span>@enderror
             </label>
             <label>{{ trans('hams/assets.retired_on') }}
-                <input type="date" name="retired_on" required max="{{ now()->toDateString() }}" value="{{ old('retired_on', now()->toDateString()) }}">
+                <input type="date" name="retired_on" required max="{{ now()->toDateString() }}" value="{{ (is_string(old('retired_on')) ? old('retired_on') : now()->toDateString()) }}">
                 @error('retired_on')<span class="error">{{ $message }}</span>@enderror
             </label>
             <label class="check"><input type="checkbox" name="confirm" value="1" required> {{ trans('hams/assets.retire_confirm') }}</label>

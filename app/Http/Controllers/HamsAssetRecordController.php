@@ -68,11 +68,12 @@ class HamsAssetRecordController extends Controller
             'model_id' => HamsAssetController::modelRule(),
             'status_id' => HamsAssetController::statusRule(),
             'name' => ['nullable', 'string', 'max:255'],
-            'serial' => HamsAssetController::serialRule($property, $asset),
+            'serial' => ['nullable', 'string', 'max:191'],
             'old_label' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'version' => ['required', 'string'],
         ], array_map('trans', HamsAssetController::MESSAGES));
+        HamsAssetController::ensureUniqueSerial($property, $data['serial'] ?? null, $asset);
 
         $changed = DB::transaction(function () use ($property, $asset, $data) {
             $record = $this->lockedForChange($property, $asset, $data['version']);
