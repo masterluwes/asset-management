@@ -1,37 +1,17 @@
-@extends('layouts.hams')
-@section('title', trans('hams/assets.title'))
-@push('head')
-    @include('hams.session', ['hamsRole' => auth()->user()->hamsRole()])
-    <script defer src="{{ asset('hams/workflows.js') }}"></script>
-    <script type="module" src="{{ asset('hams/navigation.js') }}"></script>
-    <script defer src="{{ asset('hams/properties.js') }}"></script>
-    <link rel="stylesheet" href="{{ asset('hams/properties.css') }}">
-@endpush
-@section('content')
-    <a class="skip" href="#main">{{ trans('general.skip_to_main_content') }}</a>
-    <aside class="sidebar" id="navigation">
-        <a href="{{ route('hams.workspace') }}" class="brand"><span class="monogram">H</span><div><strong>HAMS</strong><small>Hospitality Asset Management</small></div></a>
-        <nav id="hams-navigation" aria-label="Main navigation"><div data-workflow="navigation"></div></nav>
-    </aside>
-    <button class="scrim" aria-label="Close menu" data-menu></button>
-    <div class="workspace">
-        <header class="top">
-            <div class="top-left">
-                <button type="button" class="icon-button sidebar-toggle" data-menu aria-label="Toggle navigation" aria-controls="navigation"><i class="fas fa-bars"></i></button>
-                <a href="{{ route('hams.workspace') }}">{{ trans('general.hams_roles.'.auth()->user()->hamsRole()) }}</a> / <span>{{ trans('hams/assets.title') }}</span>
+@extends('hams.assets.layout')
+@section('title', trans($page === 'rooms' ? 'hams/assets.rooms_title' : 'hams/assets.title'))
+@section('page')
+            <div class="intro-row">
+                <p class="location-intro">{{ trans($page === 'rooms' ? 'hams/assets.rooms_intro' : 'hams/assets.intro', ['property' => $property->name]) }}</p>
+                @if ($page === 'registry')<a class="button primary" href="{{ route('hams.assets.create') }}"><i class="fas fa-plus" aria-hidden="true"></i> {{ trans('hams/assets.register') }}</a>@endif
             </div>
-            <form action="{{ route('logout.post') }}" method="POST">@csrf<button class="button">{{ trans('hams/assets.sign_out') }}</button></form>
-        </header>
-        <main id="main" class="property-main">
-            <div class="page-head"><h1>{{ trans('hams/assets.title') }}</h1><span>{{ $property->name }} &middot; {{ $property->property_code }}</span></div>
-            <p class="location-intro">{{ trans('hams/assets.intro', ['property' => $property->name]) }}</p>
 
             <section class="panel">
                 <button type="button" class="button filter-toggle" aria-expanded="false" aria-controls="asset-filters">
                     <i class="fas fa-filter" aria-hidden="true"></i> {{ trans('hams/assets.filters') }}
                     @if ($active = count(array_filter($filters)))<span class="filter-count">{{ $active }}</span>@endif
                 </button>
-                <form method="get" action="{{ route('hams.assets.index') }}" id="asset-filters" class="asset-filters">
+                <form method="get" action="{{ route($pageRoute) }}" id="asset-filters" class="asset-filters">
                     <label class="asset-search">{{ trans('hams/assets.search') }}
                         <input type="search" name="q" maxlength="100" value="{{ $filters['q'] }}" autocomplete="off" aria-describedby="asset-search-hint">
                         <small id="asset-search-hint">{{ trans('hams/assets.search_hint') }}</small>
@@ -70,7 +50,7 @@
                     </label>
                     <div class="filter-actions">
                         <button class="button primary">{{ trans('hams/assets.apply') }}</button>
-                        <a class="button" href="{{ route('hams.assets.index') }}">{{ trans('hams/assets.clear') }}</a>
+                        <a class="button" href="{{ route($pageRoute) }}">{{ trans('hams/assets.clear') }}</a>
                     </div>
                 </form>
             </section>
@@ -81,7 +61,7 @@
                     <div class="empty">
                         <strong>{{ trans('hams/assets.none') }}</strong>
                         <p>{{ trans('hams/assets.none_hint') }}</p>
-                        <a class="button" href="{{ route('hams.assets.index') }}">{{ trans('hams/assets.clear') }}</a>
+                        <a class="button" href="{{ route($pageRoute) }}">{{ trans('hams/assets.clear') }}</a>
                     </div>
                 @else
                     <table class="sample-table asset-table">
@@ -117,6 +97,4 @@
                     @include('hams.properties.pager', ['items' => $assets])
                 @endif
             </section>
-        </main>
-    </div>
 @stop

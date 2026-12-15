@@ -77,9 +77,11 @@ class HamsAssetTest extends TestCase
     public function test_page_renders()
     {
         $property = $this->property('MNL-01');
-        foreach (['Property Admin', 'Staff', 'Maintenance Personnel'] as $role) {
+        $this->member($property);
+        $this->get('/asset-registry')->assertOk()->assertSee('Asset registry')->assertSee('Hotel MNL-01');
+        foreach (['Staff', 'Maintenance Personnel'] as $role) {
             $this->member($property, $role);
-            $this->get('/asset-registry')->assertOk()->assertSee('Asset registry')->assertSee('Hotel MNL-01');
+            $this->get('/room-assets')->assertOk()->assertSee('Room assets')->assertSee('Hotel MNL-01');
         }
     }
 
@@ -88,8 +90,22 @@ class HamsAssetTest extends TestCase
         $property = $this->property('MNL-01');
         $this->actingAs(User::factory()->superuser()->create());
         $this->get('/asset-registry')->assertForbidden();
-        $this->member($property, 'Unrelated group');
-        $this->get('/asset-registry')->assertForbidden();
+        foreach (['Staff', 'Maintenance Personnel', 'Unrelated group'] as $role) {
+            $this->member($property, $role);
+            $this->get('/asset-registry')->assertForbidden();
+        }
+        $this->get('/room-assets')->assertForbidden();
+    }
+
+    public function test_sidebar_offers_asset_registry_to_property_admin_and_room_assets_to_staff()
+    {
+        $property = $this->property('MNL-01');
+        $this->member($property);
+        $this->get('/workspace')->assertSee('asset-registry')->assertDontSee('room-assets');
+        $this->member($property, 'Staff');
+        $this->get('/workspace')->assertSee('room-assets')->assertDontSee('asset-registry');
+        $this->member($property, 'Maintenance Personnel');
+        $this->get('/workspace')->assertDontSee('asset-registry')->assertDontSee('room-assets');
     }
 
     public function test_filters_work_alone_and_combined_and_keep_natural_order()
@@ -105,7 +121,7 @@ class HamsAssetTest extends TestCase
         $this->asset($property, $room101, 'MNL-0002', ['serial' => 'SN-ABC']);
         $this->asset($property, $room101, 'MNL-0099', ['status_id' => $this->retired]);
         $this->asset($property, null, 'MNL-0100');
-        $this->member($property, 'Staff');
+        $this->member($property);
 
         $this->assertSame(['MNL-0002', 'MNL-0010', 'MNL-0003', 'MNL-0100'], $this->tags());
         $this->get('/asset-registry')->assertSee('4 assets');
@@ -119,6 +135,76 @@ class HamsAssetTest extends TestCase
         $this->assertSame(['MNL-0003'], $this->tags('?floor='.$second.'&type='.DB::table('models')->where('id', $this->television)->value('category_id')));
         $this->get('/asset-registry?q=zzz')->assertOk()->assertSee('No assets found')->assertSee('Clear filters');
         $this->get('/asset-registry?floor=abc&room=%27%20OR%201=1')->assertOk()->assertSee('4 assets');
+    }
+
+    public function test_property_admin_registers_assets_with_automatic_tags()
+    {
+        $property = $this->property('MNL-01');
+        $room = $this->room($property, $this->floor($property, '3', 3), '301');
+        $admin = $this->member($property);
+        $this->get('/asset-registry')->assertSee('Register asset');
+        $this->get('/asset-registry/register')->assertOk()->assertSee('MNL-01-00001');
+
+        $this->post('/asset-registry', ['asset_tag' => 'TYPED-TAG', 'model_id' => $this->television, 'status_id' => $this->ready,
+            'room_id' => $room, 'name' => ' Lobby TV ', 'serial' => 'SN-1', 'old_label' => 'OLD 9'])
+            ->assertRedirect('/asset-registry?q=MNL-01-00001')->assertSessionHas('success', 'Asset MNL-01-00001 registered.');
+        $this->post('/asset-registry', ['model_id' => $this->minibar, 'status_id' => $this->ready])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('assets', ['asset_tag' => 'MNL-01-00001', 'company_id' => $property, 'location_id' => $room,
+            'name' => 'Lobby TV', 'serial' => 'SN-1', 'hams_old_label' => 'OLD 9', 'created_by' => $admin->id]);
+        $this->assertDatabaseHas('assets', ['asset_tag' => 'MNL-01-00002', 'location_id' => null]);
+        $this->assertDatabaseMissing('assets', ['asset_tag' => 'TYPED-TAG']);
+        $this->assertDatabaseHas('action_logs', ['action_type' => 'create', 'item_type' => \App\Models\Asset::class,
+            'item_id' => DB::table('assets')->where('asset_tag', 'MNL-01-00001')->value('id')]);
+        $this->get('/asset-registry/register')->assertSee('MNL-01-00003');
+    }
+
+    public function test_registration_is_validated_and_limited_to_property_admins()
+    {
+        $property = $this->property('MNL-01');
+        $theirs = $this->property('CEB-01');
+        $floor = $this->floor($property, '3', 3);
+        $theirRoom = $this->room($theirs, $this->floor($theirs, '1', 1), '101');
+        $this->asset($property, null, 'OLD-1');
+        $valid = ['model_id' => $this->television, 'status_id' => $this->ready];
+        $this->member($property);
+
+        $this->post('/asset-registry', ['status_id' => $this->ready])->assertSessionHasErrors(['model_id' => 'Choose an asset model.']);
+        $this->post('/asset-registry', ['status_id' => $this->retired] + $valid)->assertSessionHasErrors('status_id');
+        foreach ([$theirRoom, $floor, 999999] as $room) {
+            $this->post('/asset-registry', ['room_id' => $room] + $valid)
+                ->assertSessionHasErrors(['room_id' => 'Choose a room of this property.']);
+        }
+        $this->assertSame(1, DB::table('assets')->count());
+
+        foreach (['Staff', 'Maintenance Personnel'] as $role) {
+            $this->member($property, $role);
+            $this->get('/asset-registry/register')->assertForbidden();
+            $this->post('/asset-registry', $valid)->assertForbidden();
+        }
+        $this->actingAs(User::factory()->superuser()->create());
+        $this->post('/asset-registry', $valid)->assertForbidden();
+        $this->assertSame(1, DB::table('assets')->count());
+    }
+
+    public function test_room_assets_page_lists_only_assets_inside_rooms()
+    {
+        $property = $this->property('MNL-01');
+        $floor = $this->floor($property, '3', 3);
+        $room301 = $this->room($property, $floor, '301');
+        $room302 = $this->room($property, $floor, '302');
+        $this->asset($property, $room301, 'MNL-0001');
+        $this->asset($property, $room302, 'MNL-0002');
+        $this->asset($property, null, 'MNL-0003');
+        $this->member($property, 'Staff');
+
+        $html = $this->get('/room-assets')->assertOk()->assertSee('Room assets')->assertSee('2 assets')
+            ->assertSee(route('hams.assets.rooms'), false)->getContent();
+        $this->assertStringNotContainsString('MNL-0003', $html);
+        $this->get('/room-assets?room='.$room301)->assertSee('1 asset')->assertSee('MNL-0001')->assertDontSee('MNL-0002');
+        $this->get('/asset-registry')->assertForbidden();
+        $this->actingAs(User::factory()->superuser()->create());
+        $this->get('/room-assets')->assertForbidden();
     }
 
     public function test_other_properties_are_never_shown_or_confirmed()

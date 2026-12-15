@@ -7,11 +7,12 @@
                 'profile' => route('profile'),
                 'properties' => route('hams.properties.index'),
                 'provisioning' => route('hams.properties.index').'#create',
-            ] : (request()->attributes->get('hamsManaged') ? [
+            ] : (request()->attributes->get('hamsManaged') ? array_filter([
                 'profile' => route('profile'),
                 'locations' => route('hams.locations.index'),
-                'assets' => route('hams.assets.index'),
-            ] : array_filter([
+                'assets' => $hamsRole === 'property' ? route('hams.assets.index') : null,
+                'roomAssets' => $hamsRole === 'staff' ? route('hams.assets.rooms') : null,
+            ]) : array_filter([
                 'profile' => route('profile'),
                 'personalAssets' => route('view-assets'),
                 'assets' => auth()->user()->can('index', \App\Models\Asset::class) ? route('hardware.index') : null,
