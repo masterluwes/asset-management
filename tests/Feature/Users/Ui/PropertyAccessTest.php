@@ -313,6 +313,34 @@ class PropertyAccessTest extends TestCase
         $this->assertTrue($otherProperty->fresh()->isActivated());
     }
 
+    public function test_super_admin_manages_every_property_with_property_isolation_on()
+    {
+        $this->settings->enableMultipleFullCompanySupport()->set(['null_company_is_floater' => 0]);
+        $company = Company::factory()->create(['name' => 'Harbor House']);
+        $admin = $this->member('Property Admin', $company, ['email' => 'pa@harborhouse.test']);
+        $superAdmin = $this->superAdmin();
+
+        $this->actingAs($superAdmin)->get(route('hams.access.index'))
+            ->assertOk()
+            ->assertSee('pa@harborhouse.test')
+            ->assertSee('Harbor House');
+
+        $this->actingAs($superAdmin)->get(route('hams.access.revoke.confirm', $admin))->assertOk();
+    }
+
+    public function test_property_admin_still_sees_only_their_property_with_property_isolation_on()
+    {
+        $this->settings->enableMultipleFullCompanySupport()->set(['null_company_is_floater' => 0]);
+        $harbor = Company::factory()->create();
+        $other = Company::factory()->create();
+        $propertyAdmin = $this->member('Property Admin', $harbor);
+        $outsider = $this->member('Staff', $other);
+
+        $this->actingAs($propertyAdmin);
+
+        $this->assertNull(User::find($outsider->id));
+    }
+
     public function test_revoked_account_can_be_restored_with_a_reason_and_keeps_its_history()
     {
         $superAdmin = $this->superAdmin();

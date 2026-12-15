@@ -8,10 +8,12 @@ use App\Http\Requests\AccountAccessRequest;
 use App\Http\Requests\InvitePropertyAdminRequest;
 use App\Models\Actionlog;
 use App\Models\Company;
+use App\Models\CompanyableScope;
 use App\Models\Group;
 use App\Models\User;
 use App\Notifications\WelcomeNotification;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -30,9 +32,9 @@ class PropertyAccessController extends Controller
     public function index(Request $request): View
     {
         // shortcut: filters run on the loaded collection; move them into the query if accounts reach the thousands.
-        $users = User::with(['companies', 'groups'])->orderBy('first_name')->orderBy('last_name')->get();
+        $users = $this->accounts()->orderBy('first_name')->orderBy('last_name')->get();
 
-        $properties = Company::orderBy('name')->get()->map(fn (Company $company) => [
+        $properties = Company::withoutGlobalScope(CompanyableScope::class)->orderBy('name')->get()->map(fn (Company $company) => [
             'company' => $company,
             'admins' => $this->activePropertyAdmins($users, $company->id)->count(),
         ]);
@@ -79,8 +81,10 @@ class PropertyAccessController extends Controller
         return redirect()->route('hams.access.index')->with('success', trans('hams.invite_sent', ['email' => $user->email]));
     }
 
-    public function resend(User $user): RedirectResponse
+    public function resend(string $userId): RedirectResponse
     {
+        $user = $this->account($userId);
+
         if ($user->hamsStatus() !== 'invited') {
             return redirect()->route('hams.access.index')->with('error', trans('hams.invite_not_pending'));
         }
@@ -91,13 +95,14 @@ class PropertyAccessController extends Controller
         return redirect()->route('hams.access.index')->with('success', trans('hams.invite_sent', ['email' => $user->email]));
     }
 
-    public function confirmRevoke(User $user): View|RedirectResponse
+    public function confirmRevoke(string $userId): View|RedirectResponse
     {
+        $user = $this->account($userId);
+
         if ($error = $this->revokeRefusal($user)) {
             return redirect()->route('hams.access.index')->with('error', $error);
         }
 
-        $user->load('companies');
         $colleagues = $this->colleagues($user);
 
         return view('hams.access.revoke', [
@@ -107,8 +112,10 @@ class PropertyAccessController extends Controller
         ]);
     }
 
-    public function revoke(AccountAccessRequest $request, User $user): RedirectResponse
+    public function revoke(AccountAccessRequest $request, string $userId): RedirectResponse
     {
+        $user = $this->account($userId);
+
         if ($error = $this->revokeRefusal($user)) {
             return redirect()->route('hams.access.index')->with('error', $error);
         }
@@ -127,8 +134,10 @@ class PropertyAccessController extends Controller
         return redirect()->route('hams.access.index')->with('success', trans_choice('hams.revoked', $alsoRevoke->count(), ['name' => $user->full_name, 'count' => $alsoRevoke->count()]));
     }
 
-    public function restore(AccountAccessRequest $request, User $user): RedirectResponse
+    public function restore(AccountAccessRequest $request, string $userId): RedirectResponse
     {
+        $user = $this->account($userId);
+
         if (! $user->activated) {
             $user->activated = 1;
             $user->saveQuietly();
@@ -142,8 +151,10 @@ class PropertyAccessController extends Controller
      * Gives an existing account the Property Admin role, the only role a Super Admin may assign.
      * No role is read from the request, so a crafted request cannot ask for any other.
      */
-    public function assignPropertyAdmin(AccountAccessRequest $request, User $user): RedirectResponse
+    public function assignPropertyAdmin(AccountAccessRequest $request, string $userId): RedirectResponse
     {
+        $user = $this->account($userId);
+
         if ($error = $this->roleChangeRefusal($user)) {
             return redirect()->route('hams.access.index')->with('error', $error);
         }
@@ -169,7 +180,7 @@ class PropertyAccessController extends Controller
             $user->id === auth()->id() => trans('hams.cannot_change_own_role'),
             $user->isSuperUser() || $user->hamsRole() === 'system' => trans('hams.cannot_change_super_admin'),
             $user->hamsRole() === 'property' => trans('hams.already_property_admin'),
-            $user->companies()->doesntExist() => trans('hams.needs_property'),
+            $user->companies->isEmpty() => trans('hams.needs_property'),
             default => null,
         };
     }
@@ -203,7 +214,7 @@ class PropertyAccessController extends Controller
      */
     private function hasAnotherActiveSuperAdmin(User $user): bool
     {
-        return User::with('groups')->where('activated', 1)->whereKeyNot($user->id)
+        return $this->accounts()->where('activated', 1)->whereKeyNot($user->id)
             ->whereHas('groups', fn ($groups) => $groups->where('name', self::ROLE_GROUPS['system']))
             ->get()
             ->contains(fn (User $other) => $other->hamsRole() === 'system');
@@ -216,14 +227,14 @@ class PropertyAccessController extends Controller
      */
     private function colleagues(User $user): Collection
     {
-        $propertyIds = $user->companies()->pluck('companies.id');
+        $propertyIds = $user->companies->pluck('id');
 
         if ($user->hamsRole() !== 'property' || $propertyIds->isEmpty()) {
             return collect();
         }
 
-        return User::with('groups')->where('activated', 1)
-            ->whereHas('companies', fn ($companies) => $companies->whereIn('companies.id', $propertyIds))
+        return $this->accounts()->where('activated', 1)
+            ->whereHas('companies', fn ($companies) => $companies->withoutGlobalScope(CompanyableScope::class)->whereIn('companies.id', $propertyIds))
             ->whereKeyNot([$user->id, auth()->id()])->orderBy('first_name')->get()
             ->reject(fn (User $colleague) => $colleague->isSuperUser() || $colleague->hamsRole() === 'system')->values();
     }
@@ -235,6 +246,23 @@ class PropertyAccessController extends Controller
     private function activePropertyAdmins(Collection $users, int $companyId): Collection
     {
         return $users->filter(fn (User $user) => $user->companies->contains('id', $companyId) && $user->activated && $user->hamsRole() === 'property');
+    }
+
+    /**
+     * Accounts of every property with their properties and groups. Property isolation would otherwise show a
+     * Super Admin, who belongs to no property, only the accounts without one.
+     *
+     * @return Builder<User>
+     */
+    private function accounts(): Builder
+    {
+        return User::withoutGlobalScope(CompanyableScope::class)
+            ->with(['companies' => fn ($companies) => $companies->withoutGlobalScope(CompanyableScope::class), 'groups']);
+    }
+
+    private function account(string $id): User
+    {
+        return $this->accounts()->findOrFail($id);
     }
 
     private function sendInvite(User $user): void
