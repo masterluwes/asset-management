@@ -109,7 +109,7 @@
                     <td data-label="{{ trans('hams.property') }}">{{ $account->companies->pluck('name')->join(', ') ?: trans('hams.no_property') }}</td>
                     <td data-label="{{ trans('hams.status') }}"><span class="status-badge {{ $status }}">{{ trans('hams.statuses.'.$status) }}</span></td>
                     <td data-label="{{ trans('hams.last_sign_in') }}">{{ $account->last_login ? Helper::getFormattedDateObject($account->last_login, 'datetime', false) : trans('hams.never') }}</td>
-                    <td data-label="{{ trans('hams.actions') }}" class="row-actions">
+                    <td data-label="{{ trans('hams.actions') }}"><div class="row-actions">
                         @if ($status === 'revoked')
                             <form method="POST" action="{{ route('hams.access.restore', $account) }}" class="inline">
                                 @csrf
@@ -125,7 +125,7 @@
                             @endif
                             <a class="button" href="{{ route('hams.access.revoke.confirm', $account) }}">{{ trans('hams.revoke') }}</a>
                         @endif
-                    </td>
+                    </div></td>
                 </tr>
             @empty
                 <tr><td colspan="7">{{ trans('hams.no_accounts') }}</td></tr>

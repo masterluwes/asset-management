@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Company;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -11,6 +12,7 @@ use Illuminate\Database\Seeder;
  * Run with: php artisan db:seed --class=HamsRoleSeeder
  *
  * HAMS signs in by email, so each account's Snipe-IT username is its email address.
+ * The property-side accounts all work at the demo property "Harbor House" (a Snipe-IT company).
  */
 class HamsRoleSeeder extends Seeder
 {
@@ -25,10 +27,13 @@ class HamsRoleSeeder extends Seeder
             'Maintenance Personnel' => ['maintenance@hams.test', 'Maintenance', 'Personnel'],
         ];
 
+        $property = Company::firstOrCreate(['name' => 'Harbor House']);
+
         foreach ($groupAccounts as $groupName => [$email, $firstName, $lastName]) {
-            $this->createAccount($email, $firstName, $lastName, '{}')
-                ->groups()
-                ->syncWithoutDetaching(Group::firstOrCreate(['name' => $groupName], ['permissions' => '{}']));
+            $user = $this->createAccount($email, $firstName, $lastName, '{}');
+            $user->groups()->syncWithoutDetaching(Group::firstOrCreate(['name' => $groupName], ['permissions' => '{}']));
+            $user->companies()->sync([$property->id]);
+            $user->syncLegacyCompanyIdMirror();
         }
     }
 
@@ -37,7 +42,7 @@ class HamsRoleSeeder extends Seeder
      */
     private function createAccount(string $email, string $firstName, string $lastName, string $permissions): User
     {
-        return User::where('username', $email)->first() ?? User::factory()->create([
+        return User::where('username', $email)->first() ?? User::factory()->withoutCompany()->create([
             'username' => $email,
             'email' => $email,
             'first_name' => $firstName,
