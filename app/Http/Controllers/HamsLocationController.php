@@ -35,7 +35,10 @@ class HamsLocationController extends Controller
     {
         $query = $this->locations($property)->where('hams_type', 'floor')->where('id', $id);
         $floor = ($lock ? $query->lockForUpdate() : $query)->first();
-        abort_unless($floor, 404);
+        if (! $floor) {
+            $this->logOtherPropertyLocation($property, $id);
+            abort(404);
+        }
 
         return $floor;
     }
@@ -44,7 +47,10 @@ class HamsLocationController extends Controller
     {
         $query = $this->locations($property)->where('hams_type', 'room')->where('id', $id);
         $room = ($lock ? $query->lockForUpdate() : $query)->first();
-        abort_unless($room, 404);
+        if (! $room) {
+            $this->logOtherPropertyLocation($property, $id);
+            abort(404);
+        }
 
         return $room;
     }
@@ -213,8 +219,10 @@ class HamsLocationController extends Controller
             return $existing;
         });
 
-        return to_route('hams.locations.index')->with('success', trans('hams/locations.range_created', [
-            'count' => count($numbers) - $skipped->count(),
+        $created = count($numbers) - $skipped->count();
+
+        return to_route('hams.locations.index')->with('success', trans_choice('hams/locations.range_created', $created, [
+            'count' => $created,
             'skipped' => $skipped->isEmpty() ? trans('hams/locations.none') : $skipped->implode(', '),
         ]));
     }

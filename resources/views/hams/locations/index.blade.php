@@ -150,11 +150,11 @@
                             <form method="post" action="{{ route('hams.locations.floors.store') }}" class="property-fields">
                                 @csrf
                                 <label>{{ trans('hams/locations.floor_name') }}
-                                    <input name="name" required maxlength="50" value="{{ old('sort_order') ? old('name') : '' }}">
+                                    <input name="name" required maxlength="50" value="{{ old('sort_order') ? (is_string(old('name')) ? old('name') : '') : '' }}">
                                     <small>{{ trans('hams/locations.floor_name_hint') }}</small>
                                 </label>
                                 <label>{{ trans('hams/locations.display_order') }}
-                                    <input name="sort_order" type="number" min="0" max="999" required value="{{ old('sort_order', ($floors->max('hams_sort_order') ?? -1) + 1) }}">
+                                    <input name="sort_order" type="number" min="0" max="999" required value="{{ (is_string(old('sort_order')) ? old('sort_order') : ($floors->max('hams_sort_order') ?? -1) + 1) }}">
                                     <small>{{ trans('hams/locations.display_order_hint') }}</small>
                                 </label>
                                 <button class="button primary">{{ trans('hams/locations.add_floor') }}</button>
@@ -167,10 +167,10 @@
                                 <form method="post" action="{{ route('hams.locations.rooms.store') }}" class="property-fields">
                                     @csrf
                                     @include('hams.locations.floor-select')
-                                    <label>{{ trans('hams/locations.room_number') }}<input name="number" required maxlength="20" value="{{ old('number') }}" @error('number') aria-invalid="true" @enderror>
+                                    <label>{{ trans('hams/locations.room_number') }}<input name="number" required maxlength="20" value="{{ (is_string(old('number')) ? old('number') : '') }}" @error('number') aria-invalid="true" @enderror>
                                         @error('number')<span class="error">{{ $message }}</span>@enderror
                                     </label>
-                                    <label>{{ trans('hams/locations.room_name') }}<input name="name" maxlength="100" value="{{ old('number') ? old('name') : '' }}"><small>{{ trans('hams/locations.room_name_hint') }}</small></label>
+                                    <label>{{ trans('hams/locations.room_name') }}<input name="name" maxlength="100" value="{{ old('number') ? (is_string(old('name')) ? old('name') : '') : '' }}"><small>{{ trans('hams/locations.room_name_hint') }}</small></label>
                                     @include('hams.locations.type-select')
                                     <button class="button primary">{{ trans('hams/locations.add_room') }}</button>
                                 </form>
@@ -182,8 +182,8 @@
                                     @csrf
                                     @include('hams.locations.floor-select')
                                     <div class="formgrid">
-                                        <label>{{ trans('hams/locations.from') }}<input name="from" type="number" min="0" max="99999" required value="{{ old('from', $preview['from'] ?? '') }}"></label>
-                                        <label>{{ trans('hams/locations.to') }}<input name="to" type="number" min="0" max="99999" required value="{{ old('to', $preview['to'] ?? '') }}"></label>
+                                        <label>{{ trans('hams/locations.from') }}<input name="from" type="number" min="0" max="99999" required value="{{ (is_string(old('from')) ? old('from') : $preview['from'] ?? '') }}"></label>
+                                        <label>{{ trans('hams/locations.to') }}<input name="to" type="number" min="0" max="99999" required value="{{ (is_string(old('to')) ? old('to') : $preview['to'] ?? '') }}"></label>
                                     </div>
                                     @include('hams.locations.type-select')
                                     <button class="button">{{ trans('hams/locations.preview') }}</button>

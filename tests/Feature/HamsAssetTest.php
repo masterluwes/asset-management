@@ -5,9 +5,13 @@ namespace Tests\Feature;
 use App\Models\AssetModel;
 use App\Models\Category;
 use App\Models\Group;
+use App\Models\Location;
 use App\Models\Statuslabel;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Monolog\Handler\TestHandler;
+use Monolog\LogRecord;
 use Tests\TestCase;
 
 class HamsAssetTest extends TestCase
@@ -69,7 +73,7 @@ class HamsAssetTest extends TestCase
     private function tags(string $query = ''): array
     {
         $html = $this->get('/asset-registry'.$query)->assertOk()->getContent();
-        preg_match_all('/data-label="Tag">\s*([^<\s]+)/', $html, $matches);
+        preg_match_all('/data-label="Tag">\s*(?:<a [^>]*>)?([^<\s]+)/', $html, $matches);
 
         return $matches[1];
     }
@@ -135,6 +139,7 @@ class HamsAssetTest extends TestCase
         $this->assertSame(['MNL-0003'], $this->tags('?floor='.$second.'&type='.DB::table('models')->where('id', $this->television)->value('category_id')));
         $this->get('/asset-registry?q=zzz')->assertOk()->assertSee('No assets found')->assertSee('Clear filters');
         $this->get('/asset-registry?floor=abc&room=%27%20OR%201=1')->assertOk()->assertSee('4 assets');
+        $this->get('/asset-registry?q[]=x')->assertOk()->assertSee('4 assets');
     }
 
     public function test_property_admin_registers_assets_with_automatic_tags()
@@ -148,11 +153,11 @@ class HamsAssetTest extends TestCase
         $this->post('/asset-registry', ['asset_tag' => 'TYPED-TAG', 'model_id' => $this->television, 'status_id' => $this->ready,
             'room_id' => $room, 'name' => ' Lobby TV ', 'serial' => 'SN-1', 'old_label' => 'OLD 9'])
             ->assertRedirect('/asset-registry?q=MNL-01-00001')->assertSessionHas('success', 'Asset MNL-01-00001 registered.');
-        $this->post('/asset-registry', ['model_id' => $this->minibar, 'status_id' => $this->ready])->assertSessionHasNoErrors();
+        $this->post('/asset-registry', ['model_id' => $this->minibar, 'status_id' => $this->ready, 'room_id' => $room])->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('assets', ['asset_tag' => 'MNL-01-00001', 'company_id' => $property, 'location_id' => $room,
             'name' => 'Lobby TV', 'serial' => 'SN-1', 'hams_old_label' => 'OLD 9', 'created_by' => $admin->id]);
-        $this->assertDatabaseHas('assets', ['asset_tag' => 'MNL-01-00002', 'location_id' => null]);
+        $this->assertDatabaseHas('assets', ['asset_tag' => 'MNL-01-00002', 'location_id' => $room, 'serial' => null]);
         $this->assertDatabaseMissing('assets', ['asset_tag' => 'TYPED-TAG']);
         $this->assertDatabaseHas('action_logs', ['action_type' => 'create', 'item_type' => \App\Models\Asset::class,
             'item_id' => DB::table('assets')->where('asset_tag', 'MNL-01-00001')->value('id')]);
@@ -164,18 +169,32 @@ class HamsAssetTest extends TestCase
         $property = $this->property('MNL-01');
         $theirs = $this->property('CEB-01');
         $floor = $this->floor($property, '3', 3);
+        $myRoom = $this->room($property, $floor, '301');
         $theirRoom = $this->room($theirs, $this->floor($theirs, '1', 1), '101');
-        $this->asset($property, null, 'OLD-1');
-        $valid = ['model_id' => $this->television, 'status_id' => $this->ready];
+        $this->asset($property, $myRoom, 'OLD-1', ['serial' => 'SN-TV-1']);
+        $this->asset($theirs, $theirRoom, 'CEB-1', ['serial' => 'SN-OTHER']);
+        $valid = ['model_id' => $this->television, 'status_id' => $this->ready, 'room_id' => $myRoom];
         $this->member($property);
 
-        $this->post('/asset-registry', ['status_id' => $this->ready])->assertSessionHasErrors(['model_id' => 'Choose an asset model.']);
+        $this->post('/asset-registry', ['status_id' => $this->ready, 'room_id' => $myRoom])->assertSessionHasErrors(['model_id' => 'Choose an asset model.']);
         $this->post('/asset-registry', ['status_id' => $this->retired] + $valid)->assertSessionHasErrors('status_id');
-        foreach ([$theirRoom, $floor, 999999] as $room) {
+        foreach ([null, $theirRoom, $floor, 999999] as $room) {
             $this->post('/asset-registry', ['room_id' => $room] + $valid)
                 ->assertSessionHasErrors(['room_id' => 'Choose a room of this property.']);
         }
-        $this->assertSame(1, DB::table('assets')->count());
+        $this->get('/asset-registry/register')->assertDontSee('Not placed in a room');
+        // Serials are unique within the property, ignoring case; the message names no property.
+        $this->post('/asset-registry', ['serial' => ' sn-tv-1 '] + $valid)
+            ->assertSessionHasErrors(['serial' => 'This serial number is already registered.']);
+        $this->assertSame(2, DB::table('assets')->count());
+        // Arrays from a tampered request go back to the form with an error, and the form still renders.
+        $this->from('/asset-registry/register')->post('/asset-registry', ['serial' => ['x'], 'name' => ['y'], 'old_label' => ['z']] + $valid)
+            ->assertRedirect('/asset-registry/register')->assertSessionHasErrors(['serial', 'name', 'old_label']);
+        $this->get('/asset-registry/register')->assertOk();
+        $this->post('/asset-registry', ['serial' => 'SN-OTHER'] + $valid)->assertSessionHasNoErrors();
+        $this->post('/asset-registry', $valid)->assertSessionHasNoErrors();
+        $this->post('/asset-registry', $valid)->assertSessionHasNoErrors();
+        $this->assertSame(5, DB::table('assets')->count());
 
         foreach (['Staff', 'Maintenance Personnel'] as $role) {
             $this->member($property, $role);
@@ -184,7 +203,26 @@ class HamsAssetTest extends TestCase
         }
         $this->actingAs(User::factory()->superuser()->create());
         $this->post('/asset-registry', $valid)->assertForbidden();
-        $this->assertSame(1, DB::table('assets')->count());
+        $this->assertSame(5, DB::table('assets')->count());
+    }
+
+    public function test_registering_into_another_propertys_room_is_logged()
+    {
+        config(['logging.channels.security' => ['driver' => 'monolog', 'handler' => TestHandler::class]]);
+        $securityLog = Log::channel('security')->getLogger()->getHandlers()[0];
+        $property = $this->property('MNL-01');
+        $theirs = $this->property('CEB-01');
+        $theirRoom = $this->room($theirs, $this->floor($theirs, '1', 1), '101');
+        $admin = $this->member($property);
+        $valid = ['model_id' => $this->television, 'status_id' => $this->ready];
+
+        $this->post('/asset-registry', ['room_id' => 999999] + $valid)->assertSessionHasErrors('room_id');
+        $this->assertCount(0, $securityLog->getRecords());
+        $this->post('/asset-registry', ['room_id' => $theirRoom] + $valid)->assertSessionHasErrors('room_id');
+        $this->assertTrue($securityLog->hasWarningThatPasses(fn (LogRecord $record) => $record->message === 'Blocked cross-property request'
+            && $record->context['user_id'] === $admin->id && $record->context['method'] === 'POST'
+            && $record->context['model'] === Location::class && $record->context['ids'] === [$theirRoom]));
+        $this->assertCount(1, $securityLog->getRecords());
     }
 
     public function test_room_assets_page_lists_only_assets_inside_rooms()

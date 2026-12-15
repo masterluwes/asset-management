@@ -1127,6 +1127,17 @@ Route::middleware(['auth'])->get('asset-registry/register', [\App\Http\Controlle
     ->name('hams.assets.create');
 Route::middleware(['auth'])->post('asset-registry', [\App\Http\Controllers\HamsAssetController::class, 'store'])
     ->name('hams.assets.store');
+// One asset: details, history, Edit and Move (FR-04), Retire and Reinstate (FR-05). There is no delete route.
+Route::middleware(['auth'])->prefix('asset-registry/{asset}')->whereNumber('asset')->name('hams.assets.')
+    ->controller(\App\Http\Controllers\HamsAssetRecordController::class)->group(function () {
+        Route::get('/', 'show')->name('show');
+        Route::get('edit', 'edit')->name('edit');
+        Route::patch('/', 'update')->name('update');
+        Route::post('move', 'move')->name('move');
+        Route::get('retire', 'retireForm')->name('retire.form');
+        Route::post('retire', 'retire')->name('retire');
+        Route::post('reinstate', 'reinstate')->name('reinstate');
+    });
 Route::middleware(['auth'])->get('room-assets', [\App\Http\Controllers\HamsAssetController::class, 'rooms'])
     ->name('hams.assets.rooms');
 

@@ -4,9 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\Asset;
 use App\Models\Group;
+use App\Models\Location;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Monolog\Handler\TestHandler;
+use Monolog\LogRecord;
 use Tests\TestCase;
 
 class HamsLocationTest extends TestCase
@@ -115,6 +119,8 @@ class HamsLocationTest extends TestCase
             ->assertSessionHas('success', '9 rooms added. Skipped: 105.');
         $this->assertSame(10, DB::table('locations')->where('hams_type', 'room')->whereNull('deleted_at')->count());
         $this->post('/floors-and-rooms/rooms/range', ['to' => 400] + $range)->assertSessionHasErrors('to');
+        $this->post('/floors-and-rooms/rooms/range', ['from' => 111, 'to' => 111, 'confirm' => 1] + $range)
+            ->assertSessionHas('success', '1 room added. Skipped: none.');
     }
 
     public function test_assets_only_in_rooms_and_used_locations_are_kept()
@@ -139,16 +145,28 @@ class HamsLocationTest extends TestCase
         $this->assertDatabaseHas('hams_location_history', ['location_id' => $used, 'action' => 'Room set out of service']);
     }
 
-    public function test_other_properties_are_refused()
+    public function test_other_properties_are_refused_and_logged()
     {
+        config(['logging.channels.security' => ['driver' => 'monolog', 'handler' => TestHandler::class]]);
+        $securityLog = Log::channel('security')->getLogger()->getHandlers()[0];
         $this->member($this->property('MNL-01'));
         $floor = $this->floor('1');
         $room = $this->room($floor, '101');
-        $this->member($this->property('CEB-01'));
+        $intruder = $this->member($this->property('CEB-01'));
         $this->get('/floors-and-rooms')->assertOk()->assertDontSee('101');
+        $this->patch('/floors-and-rooms/floors/999999', ['name' => 'Missing', 'sort_order' => 0])->assertNotFound();
+        $this->assertCount(0, $securityLog->getRecords());
+
         $this->post('/floors-and-rooms/rooms', ['floor_id' => $floor, 'number' => '9', 'type' => 'guest_room'])->assertNotFound();
+        $this->patch('/floors-and-rooms/floors/'.$floor, ['name' => 'Taken', 'sort_order' => 0])->assertNotFound();
         $this->patch('/floors-and-rooms/rooms/'.$room, ['name' => 'Taken', 'status' => 'in_service'])->assertNotFound();
         $this->delete('/floors-and-rooms/floors/'.$floor)->assertNotFound();
+
+        $this->assertCount(4, $securityLog->getRecords());
+        $this->assertTrue($securityLog->hasWarningThatPasses(fn (LogRecord $record) => $record->message === 'Blocked cross-property request'
+            && $record->context['user_id'] === $intruder->id && $record->context['method'] === 'PATCH'
+            && $record->context['url'] === url('/floors-and-rooms/floors/'.$floor)
+            && $record->context['model'] === Location::class && $record->context['ids'] === [$floor]));
     }
 
     /**

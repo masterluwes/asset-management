@@ -59,11 +59,13 @@ function sidebar() {
   );
 }
 function profileMenu() {
+  const accountName = hamsSession ? hamsSession.name : roles[role];
   return (
-    '<details id="account"><summary><span class="avatar" aria-hidden="true">' +
+    // The label starts with the visible name, so voice control can say what it sees (label-content-name-mismatch).
+    '<details id="account"><summary aria-label="' + esc(accountName) + ', Account menu"><span class="avatar" aria-hidden="true">' +
     { property: "PA", staff: "ST", system: "SA", maintenance: "MP" }[role] +
     '</span><span class="account-name">' +
-    esc(hamsSession ? hamsSession.name : roles[role]) +
+    esc(accountName) +
     "</span>" +
     icon("chevron-down") +
     '</summary><div class="popover">' +
@@ -172,7 +174,7 @@ function render(focus = false) {
       '</a> <b aria-hidden="true">/</b> <span aria-current="page">' +
       esc(canSee ? title(current) : "Access denied") +
       '</span></nav></div><div class="top-right">' +
-      '<button class="search-trigger" data-action="search">'+icon("search")+'<span>Find a page</span><kbd>Ctrl K</kbd></button>' +
+      '<button class="search-trigger" data-action="search" aria-keyshortcuts="Control+K">'+icon("search")+'<span>Find a page</span><kbd>Ctrl K</kbd></button>' +
       (allowed("notifications")
         ? link("notifications", "", "bell", "icon-button bell")
         : "") +
@@ -189,9 +191,6 @@ function render(focus = false) {
       '</div><div class="page-actions"></div></div>' +
       (canSee ? stateScreen() : screen("denied")) +
       "</main></div>";
-    app
-      .querySelector(".search-trigger")
-      .setAttribute("aria-label", "Find a page");
     app.querySelector(".bell")?.setAttribute("aria-label", "Notifications");
   }
   app.dataset.page = canSee ? current : "";

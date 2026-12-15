@@ -63,7 +63,8 @@ class HamsPropertyTest extends TestCase
     {
         $id = $this->hotel();
         $asset = Asset::factory()->create(['company_id' => $id]);
-        $asset->delete();
+        // HAMS assets cannot be deleted any more (FR-05); a row deleted before that rule must still keep the code locked.
+        DB::table('assets')->where('id', $asset->id)->update(['deleted_at' => now()]);
         $this->patch('/properties/'.$id, ['name' => 'Manila', 'code' => 'NEW'])->assertSessionHasErrors('code');
     }
 

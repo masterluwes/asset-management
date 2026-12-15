@@ -1,0 +1,360 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Helpers\SecurityLog;
+use App\Http\Traits\ResolvesHamsProperty;
+use App\Models\Asset;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+/**
+ * One asset of the signed-in user's property: its details and history, and the Edit, Move (FR-04),
+ * Retire and Reinstate (FR-05) actions. The tag never changes and assets are never deleted.
+ */
+class HamsAssetRecordController extends Controller
+{
+    use ResolvesHamsProperty;
+
+    public const RETIRE_REASONS = ['broken', 'disposed', 'lost', 'sold', 'other'];
+
+    public function show(int $asset): View
+    {
+        $property = $this->managedProperty();
+        $record = $this->asset($property, $asset);
+
+        return view('hams.assets.show', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'asset' => $this->details($record),
+            'version' => $this->version($record),
+            'canRetire' => auth()->user()->hamsRole() === 'property',
+            'rooms' => $this->rooms($property),
+            'floors' => $this->floors($property),
+            'history' => DB::table('hams_asset_history')->where('asset_id', $record->id)->orderByDesc('id')->get(),
+        ]);
+    }
+
+    public function edit(int $asset): View|RedirectResponse
+    {
+        $property = $this->managedProperty();
+        $record = $this->asset($property, $asset);
+        if ($this->isRetired($record)) {
+            return to_route('hams.assets.show', $record->id)->withErrors(['asset' => trans('hams/assets.retired_locked')]);
+        }
+
+        return view('hams.assets.edit', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'asset' => $this->details($record),
+            'version' => $this->version($record),
+            'models' => HamsAssetController::models()->orderBy('categories.name')->orderBy('models.name')
+                ->get(['models.id', 'models.name', 'categories.name as type']),
+            'statuses' => HamsAssetController::statuses()->orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
+    /**
+     * Saves changed details. The tag and the room are not editable here: the tag never changes and rooms change by Move.
+     */
+    public function update(Request $request, int $asset): RedirectResponse
+    {
+        $property = $this->managedProperty();
+        $request->merge(array_map(fn ($value) => is_string($value) ? trim($value) : $value,
+            $request->only('name', 'serial', 'old_label', 'notes')));
+        $data = $request->validate([
+            'model_id' => HamsAssetController::modelRule(),
+            'status_id' => HamsAssetController::statusRule(),
+            'name' => ['nullable', 'string', 'max:255'],
+            'serial' => ['nullable', 'string', 'max:191'],
+            'old_label' => ['nullable', 'string', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'version' => ['required', 'string'],
+        ], array_map('trans', HamsAssetController::MESSAGES));
+        HamsAssetController::ensureUniqueSerial($property, $data['serial'] ?? null, $asset);
+
+        $changed = DB::transaction(function () use ($property, $asset, $data) {
+            $record = $this->lockedForChange($property, $asset, $data['version']);
+            $before = $this->editable($record);
+            $record->forceFill([
+                'model_id' => $data['model_id'], 'status_id' => $data['status_id'], 'name' => ($data['name'] ?? null) ?: null,
+                'serial' => ($data['serial'] ?? null) ?: null, 'hams_old_label' => ($data['old_label'] ?? null) ?: null,
+                'notes' => ($data['notes'] ?? null) ?: null,
+            ]);
+            $after = $this->editable($record);
+            $changes = [];
+            foreach ($before as $field => $old) {
+                if ($old !== $after[$field]) {
+                    $changes[$field] = ['old' => $old, 'new' => $after[$field]];
+                }
+            }
+            if ($changes) {
+                $this->save($record);
+                self::record($property, $record->id, 'updated', $changes, null, null);
+            }
+
+            return (bool) $changes;
+        });
+
+        return to_route('hams.assets.show', $asset)
+            ->with('success', trans($changed ? 'hams/assets.saved' : 'hams/assets.no_changes'));
+    }
+
+    public function move(Request $request, int $asset): RedirectResponse
+    {
+        $property = $this->managedProperty();
+        $this->logOtherPropertyLocation($property, $request->input('room_id'));
+        $data = $request->validate([
+            'room_id' => HamsAssetController::roomRule($property),
+            'reason' => ['nullable', 'string', 'max:500'],
+            'version' => ['required', 'string'],
+        ], array_map('trans', HamsAssetController::MESSAGES));
+
+        DB::transaction(function () use ($property, $asset, $data) {
+            $record = $this->lockedForChange($property, $asset, $data['version']);
+            if ((int) $record->location_id === (int) $data['room_id']) {
+                throw ValidationException::withMessages(['room_id' => trans('hams/assets.same_room')]);
+            }
+            $from = $this->place($record->location_id);
+            $record->forceFill(['location_id' => $data['room_id'], 'rtd_location_id' => $data['room_id']]);
+            $this->save($record);
+            self::record($property, $record->id, 'moved', ['Room' => ['old' => $from, 'new' => $this->place($data['room_id'])]],
+                trans('hams/assets.moved_summary', ['from' => $from, 'to' => $this->place($data['room_id'])]),
+                ($data['reason'] ?? null) ?: null);
+        });
+
+        return to_route('hams.assets.show', $asset)->with('success', trans('hams/assets.moved'));
+    }
+
+    public function retireForm(int $asset): View|RedirectResponse
+    {
+        $property = $this->propertyId(['property']);
+        $record = $this->asset($property, $asset);
+        if ($this->isRetired($record)) {
+            return to_route('hams.assets.show', $record->id)->withErrors(['asset' => trans('hams/assets.already_retired')]);
+        }
+
+        return view('hams.assets.retire', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'asset' => $this->details($record),
+            'version' => $this->version($record),
+        ]);
+    }
+
+    public function retire(Request $request, int $asset): RedirectResponse
+    {
+        $property = $this->propertyId(['property']);
+        $data = $request->validate([
+            'reason' => ['required', Rule::in(self::RETIRE_REASONS)],
+            'note' => ['nullable', 'required_if:reason,other', 'string', 'max:500'],
+            'retired_on' => ['required', 'date', 'before_or_equal:today'],
+            'confirm' => ['accepted'],
+            'version' => ['required', 'string'],
+        ]);
+        $retired = DB::table('status_labels')->whereNull('deleted_at')->where('archived', 1)
+            ->orderByRaw("CASE WHEN name = 'Retired' THEN 0 ELSE 1 END")->orderBy('id')->first(['id', 'name']);
+        if (! $retired) {
+            throw ValidationException::withMessages(['reason' => trans('hams/assets.no_retired_status')]);
+        }
+
+        DB::transaction(function () use ($property, $asset, $data, $retired) {
+            $record = $this->lockedForChange($property, $asset, $data['version']);
+            if ($this->isRetired($record)) {
+                throw ValidationException::withMessages(['asset' => trans('hams/assets.already_retired')]);
+            }
+            $previousStatus = (int) $record->status_id;
+            $before = DB::table('status_labels')->where('id', $previousStatus)->value('name');
+            $record->forceFill(['status_id' => $retired->id]);
+            $this->save($record);
+            $reason = trans('hams/assets.retire_reasons.'.$data['reason']).(($data['note'] ?? null) ? ': '.$data['note'] : '');
+            // shortcut: no defects module exists yet, so there is no open defect to warn about or close; add both here when it lands.
+            self::record($property, $record->id, 'retired', [
+                'Status' => ['old' => $before, 'new' => $retired->name],
+                'Retired on' => ['old' => null, 'new' => $data['retired_on']],
+                'meta' => ['status_id' => $previousStatus],
+            ], null, $reason);
+        });
+
+        return to_route('hams.assets.show', $asset)->with('success', trans('hams/assets.retired'));
+    }
+
+    public function reinstate(Request $request, int $asset): RedirectResponse
+    {
+        $property = $this->propertyId(['property']);
+        $this->logOtherPropertyLocation($property, $request->input('room_id'));
+        $data = $request->validate([
+            'room_id' => HamsAssetController::roomRule($property),
+            'reason' => ['required', 'string', 'max:500'],
+            'version' => ['required', 'string'],
+        ], array_map('trans', HamsAssetController::MESSAGES));
+
+        DB::transaction(function () use ($property, $asset, $data) {
+            $record = $this->lockedForChange($property, $asset, $data['version']);
+            if (! $this->isRetired($record)) {
+                throw ValidationException::withMessages(['asset' => trans('hams/assets.not_retired')]);
+            }
+            // Back to the status it had before retirement, or the first usable status if that one is gone.
+            $previous = json_decode((string) DB::table('hams_asset_history')->where('asset_id', $record->id)
+                ->where('action', 'retired')->orderByDesc('id')->value('changes'), true)['meta']['status_id'] ?? null;
+            $status = HamsAssetController::statuses()->where('id', $previous)->value('id')
+                ?? HamsAssetController::statuses()->orderByDesc('deployable')->orderBy('id')->value('id');
+            if (! $status) {
+                throw ValidationException::withMessages(['reason' => trans('hams/assets.status_invalid')]);
+            }
+            $from = $this->place($record->location_id);
+            $before = DB::table('status_labels')->where('id', $record->status_id)->value('name');
+            $record->forceFill(['status_id' => $status, 'location_id' => $data['room_id'], 'rtd_location_id' => $data['room_id']]);
+            $this->save($record);
+            self::record($property, $record->id, 'reinstated', [
+                'Status' => ['old' => $before, 'new' => DB::table('status_labels')->where('id', $status)->value('name')],
+                'Room' => ['old' => $from, 'new' => $this->place($data['room_id'])],
+            ], null, $data['reason']);
+        });
+
+        return to_route('hams.assets.show', $asset)->with('success', trans('hams/assets.reinstated'));
+    }
+
+    /**
+     * Appends one entry to the asset's permanent history.
+     *
+     * @param  array<string, array{old: mixed, new: mixed}|array<string, int>>|null  $changes
+     */
+    public static function record(int $property, int $asset, string $action, ?array $changes, ?string $summary, ?string $reason): void
+    {
+        DB::table('hams_asset_history')->insert([
+            'company_id' => $property, 'asset_id' => $asset,
+            'actor_id' => auth()->id(), 'actor_name' => auth()->user()->username,
+            'role' => trans('general.hams_roles.'.auth()->user()->hamsRole()), 'action' => $action,
+            'changes' => $changes === null ? null : json_encode($changes, JSON_THROW_ON_ERROR),
+            'summary' => $summary, 'reason' => $reason, 'created_at' => now(),
+        ]);
+    }
+
+    /**
+     * Property Admins, and Staff with the "Manage assets" permission (Snipe-IT's assets.edit), may edit and move.
+     */
+    private function managedProperty(): int
+    {
+        $property = $this->propertyId(['property', 'staff']);
+        $user = auth()->user();
+        abort_unless($user->hamsRole() === 'property' || $user->hasAccess('assets.edit'), 403);
+
+        return $property;
+    }
+
+    /**
+     * The asset, only if it belongs to the property; another property's asset is logged and answered as not found.
+     */
+    private function asset(int $property, int $id, bool $lock = false): Asset
+    {
+        $query = Asset::query()->where('company_id', $property)->whereKey($id);
+        $asset = ($lock ? $query->lockForUpdate() : $query)->first();
+        if (! $asset) {
+            if (DB::table('assets')->where('id', $id)->where('company_id', '!=', $property)->exists()) {
+                SecurityLog::blockedCrossPropertyRequest(request(), Asset::class, [$id]);
+            }
+            abort(404);
+        }
+
+        return $asset;
+    }
+
+    /**
+     * Locks the asset and refuses the change when someone saved it after the form was opened, or when it is retired.
+     */
+    private function lockedForChange(int $property, int $id, string $version): Asset
+    {
+        $asset = $this->asset($property, $id, true);
+        if ($this->version($asset) !== $version) {
+            $last = DB::table('hams_asset_history')->where('asset_id', $asset->id)->orderByDesc('id')->first(['actor_name', 'created_at']);
+            throw ValidationException::withMessages(['version' => trans('hams/assets.stale', [
+                'name' => $last->actor_name ?? trans('hams/assets.someone'),
+                'time' => $last->created_at ?? (string) $asset->updated_at,
+            ])]);
+        }
+        // Retire and reinstate check the retired state themselves, with their own message.
+        if (! request()->routeIs('hams.assets.retire', 'hams.assets.reinstate') && $this->isRetired($asset)) {
+            throw ValidationException::withMessages(['asset' => trans('hams/assets.retired_locked')]);
+        }
+
+        return $asset;
+    }
+
+    private function save(Asset $asset): void
+    {
+        if (! $asset->save()) {
+            throw ValidationException::withMessages($asset->getErrors()->toArray());
+        }
+    }
+
+    /**
+     * What the form was opened on: the last save time plus the last HAMS history entry,
+     * so two changes within the same second still differ.
+     */
+    private function version(Asset $asset): string
+    {
+        return $asset->updated_at?->format('Y-m-d H:i:s').'#'.DB::table('hams_asset_history')->where('asset_id', $asset->id)->max('id');
+    }
+
+    private function isRetired(Asset $asset): bool
+    {
+        return (bool) DB::table('status_labels')->where('id', $asset->status_id)->value('archived');
+    }
+
+    /**
+     * Readable values of the editable fields, so the history stores names rather than ids.
+     *
+     * @return array<string, string|null>
+     */
+    private function editable(Asset $asset): array
+    {
+        return [
+            'Model' => DB::table('models')->where('id', $asset->model_id)->value('name'),
+            'Status' => DB::table('status_labels')->where('id', $asset->status_id)->value('name'),
+            'Name' => $asset->name ?: null,
+            'Serial' => $asset->serial ?: null,
+            'Old label' => $asset->hams_old_label ?: null,
+            'Notes' => $asset->notes ?: null,
+        ];
+    }
+
+    /** "Floor · Room", the way the asset lists show a location. */
+    private function place(mixed $room): string
+    {
+        $row = DB::table('locations as room')->leftJoin('locations as floor', 'floor.id', '=', 'room.parent_id')
+            ->where('room.id', $room)->first(['room.hams_room_number', 'floor.name as floor']);
+
+        return $row ? $row->floor.' · '.$row->hams_room_number : trans('hams/assets.not_placed');
+    }
+
+    private function details(Asset $asset): object
+    {
+        return DB::table('assets')->where('assets.id', $asset->id)
+            ->leftJoin('locations as room', 'room.id', '=', 'assets.location_id')
+            ->leftJoin('locations as floor', 'floor.id', '=', 'room.parent_id')
+            ->leftJoin('models', 'models.id', '=', 'assets.model_id')
+            ->leftJoin('categories', 'categories.id', '=', 'models.category_id')
+            ->leftJoin('status_labels', 'status_labels.id', '=', 'assets.status_id')
+            ->first([
+                'assets.id', 'assets.asset_tag', 'assets.name', 'assets.serial', 'assets.hams_old_label', 'assets.notes',
+                'assets.model_id', 'assets.status_id', 'assets.location_id', 'models.name as model', 'categories.name as type',
+                'status_labels.name as status', 'status_labels.archived as retired', 'room.hams_room_number as room',
+                'room.name as room_name', 'floor.name as floor',
+            ]);
+    }
+
+    private function floors(int $property)
+    {
+        return DB::table('locations')->where('company_id', $property)->where('hams_type', 'floor')->whereNull('deleted_at')
+            ->orderBy('hams_sort_order')->orderBy('name')->get(['id', 'name']);
+    }
+
+    private function rooms(int $property)
+    {
+        return DB::table('locations')->where('company_id', $property)->where('hams_type', 'room')->whereNull('deleted_at')
+            ->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key')
+            ->get(['id', 'parent_id', 'hams_room_number', 'name', 'hams_out_of_service']);
+    }
+}
