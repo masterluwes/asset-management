@@ -54,15 +54,22 @@ class HamsAssetController extends Controller
         $property = $this->propertyId(['property']);
         $request->merge(array_map(fn ($value) => is_string($value) ? trim($value) : $value,
             $request->only('name', 'serial', 'old_label')));
+        $this->logOtherPropertyLocation($property, $request->input('room_id'));
         $data = $request->validate([
             'model_id' => ['required', 'integer', Rule::exists('models', 'id')->where(fn ($q) => $q->whereNull('deleted_at')
                 ->whereIn('category_id', DB::table('categories')->where('category_type', 'asset')->whereNull('deleted_at')->select('id')))],
             'status_id' => ['required', 'integer', Rule::exists('status_labels', 'id')->where(fn ($q) => $q->whereNull('deleted_at')->where('archived', 0))],
             // A room of another property gets the same answer as a room that does not exist.
-            'room_id' => ['nullable', 'integer', Rule::exists('locations', 'id')->where(fn ($q) => $q->where('company_id', $property)
+            'room_id' => ['required', 'integer', Rule::exists('locations', 'id')->where(fn ($q) => $q->where('company_id', $property)
                 ->where('hams_type', 'room')->whereNull('deleted_at'))],
             'name' => ['nullable', 'string', 'max:255'],
-            'serial' => ['nullable', 'string', 'max:191'],
+            // Unique within the property, ignoring case; the message never names another property.
+            'serial' => ['nullable', 'string', 'max:191', function (string $attribute, mixed $value, \Closure $fail) use ($property) {
+                if (DB::table('assets')->where('company_id', $property)->whereNull('deleted_at')
+                    ->whereRaw('LOWER(serial) = ?', [mb_strtolower($value)])->exists()) {
+                    $fail(trans('hams/assets.serial_taken'));
+                }
+            }],
             'old_label' => ['nullable', 'string', 'max:100'],
         ], [
             'model_id.*' => trans('hams/assets.model_invalid'),
@@ -74,7 +81,7 @@ class HamsAssetController extends Controller
             $asset = new Asset;
             $asset->forceFill([
                 'asset_tag' => $this->nextTag($property, true), 'model_id' => $data['model_id'], 'status_id' => $data['status_id'],
-                'company_id' => $property, 'location_id' => $data['room_id'] ?? null, 'rtd_location_id' => $data['room_id'] ?? null,
+                'company_id' => $property, 'location_id' => $data['room_id'], 'rtd_location_id' => $data['room_id'],
                 'name' => ($data['name'] ?? null) ?: null, 'serial' => ($data['serial'] ?? null) ?: null,
                 'hams_old_label' => ($data['old_label'] ?? null) ?: null,
                 'created_by' => auth()->id(),
@@ -139,7 +146,8 @@ class HamsAssetController extends Controller
             'room' => $request->integer('room') ?: null,
             'type' => $request->integer('type') ?: null,
             'status' => $request->integer('status') ?: null,
-            'q' => trim(preg_replace('/\s+/', ' ', (string) $request->string('q')->limit(100, ''))),
+            // ?q[]=x arrives as an array; anything but a string means no search.
+            'q' => is_string($request->input('q')) ? trim(preg_replace('/\s+/', ' ', mb_substr($request->input('q'), 0, 100))) : '',
         ];
 
         $assets = DB::table('assets')

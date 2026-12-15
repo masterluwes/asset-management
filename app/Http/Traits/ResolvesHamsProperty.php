@@ -2,6 +2,10 @@
 
 namespace App\Http\Traits;
 
+use App\Helpers\SecurityLog;
+use App\Models\Location;
+use Illuminate\Support\Facades\DB;
+
 trait ResolvesHamsProperty
 {
     /**
@@ -17,5 +21,17 @@ trait ResolvesHamsProperty
         abort_unless(count($ids) === 1, 403);
 
         return (int) $ids[0];
+    }
+
+    /**
+     * Writes a security log line when $id is a floor or room of another property (TI2-22 AC11).
+     * The caller still answers "not found", so the response never confirms the record exists.
+     */
+    private function logOtherPropertyLocation(int $property, mixed $id): void
+    {
+        if (is_numeric($id) && DB::table('locations')->where('id', (int) $id)->whereNotNull('hams_type')
+            ->where('company_id', '!=', $property)->exists()) {
+            SecurityLog::blockedCrossPropertyRequest(request(), Location::class, [(int) $id]);
+        }
     }
 }

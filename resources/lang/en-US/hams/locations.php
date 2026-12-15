@@ -60,5 +60,5 @@ return [
     'room_saved' => 'Room saved.',
     'room_removed' => 'Room removed.',
     'room_not_removable' => 'This room has been used, so it cannot be removed. Set it to Out of service instead.',
-    'range_created' => ':count rooms added. Skipped: :skipped.',
+    'range_created' => '{0} No rooms added. Skipped: :skipped.|{1} :count room added. Skipped: :skipped.|[2,*] :count rooms added. Skipped: :skipped.',
 ];

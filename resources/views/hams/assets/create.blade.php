@@ -42,8 +42,8 @@
                         </select>
                     </label>
                     <label>{{ trans('hams/assets.room') }}
-                        <select name="room_id" data-room-picker @error('room_id') aria-invalid="true" @enderror>
-                            <option value="">{{ trans('hams/assets.not_placed') }}</option>
+                        <select name="room_id" data-room-picker required @error('room_id') aria-invalid="true" @enderror>
+                            <option value="">{{ trans('hams/assets.choose_room') }}</option>
                             @foreach ($rooms as $room)
                                 <option value="{{ $room->id }}" data-floor="{{ $room->parent_id }}" @selected((int) old('room_id') === (int) $room->id)>{{ $room->hams_room_number }}{{ $room->name !== $room->hams_room_number ? ' · '.$room->name : '' }}{{ $room->hams_out_of_service ? ' ('.trans('hams/locations.out_of_service').')' : '' }}</option>
                             @endforeach
