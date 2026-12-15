@@ -186,4 +186,58 @@ class HamsSignInTest extends TestCase
             ->get(route('login'))
             ->assertRedirect(route('hams.workspace'));
     }
+
+    public function test_forgot_password_page_uses_hams_design()
+    {
+        User::factory()->create();
+
+        $this->get(route('password.request'))
+            ->assertOk()
+            ->assertSee('hams/workspace.css')
+            ->assertSee('action="'.url('/password/email').'"', false)
+            ->assertSee('name="username"', false)
+            ->assertSee(trans('general.hams_back_to_sign_in'));
+    }
+
+    public function test_forgot_password_page_links_to_custom_reset_url_when_set()
+    {
+        $this->settings->set(['custom_forgot_pass_url' => 'https://reset.example.com']);
+
+        User::factory()->create();
+
+        $this->get(route('password.request'))
+            ->assertOk()
+            ->assertSee('https://reset.example.com')
+            ->assertDontSee('name="username"', false);
+    }
+
+    public function test_reset_password_page_uses_hams_design_and_keeps_token()
+    {
+        User::factory()->create();
+
+        $this->get(url('/password/reset/abc123'))
+            ->assertOk()
+            ->assertSee('hams/workspace.css')
+            ->assertSee('name="token" value="abc123"', false)
+            ->assertSee('name="password_confirmation"', false);
+    }
+
+    public function test_two_factor_pages_use_hams_design()
+    {
+        $this->settings->set(['two_factor_enabled' => '2']);
+        $user = User::factory()->create(['two_factor_secret' => '', 'two_factor_enrolled' => 0]);
+
+        $this->actingAs($user)->get(route('two-factor-enroll'))
+            ->assertOk()
+            ->assertSee('hams/workspace.css')
+            ->assertSee('name="two_factor_secret"', false);
+
+        $user->forceFill(['two_factor_enrolled' => 1])->save();
+
+        $this->actingAs($user->fresh())->get(route('two-factor'))
+            ->assertOk()
+            ->assertSee('hams/workspace.css')
+            ->assertSee('name="two_factor_secret"', false)
+            ->assertSee('action="'.route('logout.post').'"', false);
+    }
 }

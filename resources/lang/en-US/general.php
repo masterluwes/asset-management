@@ -933,5 +933,7 @@ return [
     'hams_sign_in_intro' => 'Access your property workspace.',
     'hams_preview_link' => 'Open development role preview',
     'hams_enable_javascript' => 'Enable JavaScript to open the HAMS workspace.',
+    'hams_forgot_password_intro' => 'Enter the email address you sign in with and we will email you a reset link.',
+    'hams_back_to_sign_in' => 'Back to sign in',
 
 ];

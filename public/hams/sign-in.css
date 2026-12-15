@@ -38,3 +38,12 @@
   font-size: 12px;
   color: #6b7685;
 }
+.auth details {
+  margin: 4px 0 12px;
+  font-size: 13px;
+}
+.auth .qr {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0;
+}

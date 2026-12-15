@@ -1,82 +1,29 @@
-@extends('layouts/basic')
+@extends('layouts.hams-auth')
 
+@section('title', trans('auth/general.reset_password'))
 
-{{-- Page content --}}
-@section('content')
+@section('panel')
+    <h1>{{ trans('auth/general.reset_password') }}</h1>
 
+    @include('partials.hams-notices')
 
-    <form class="form-horizontal" role="form" method="POST" action="{{ url('/password/reset') }}">
-        {!! csrf_field() !!}
+    <form method="POST" action="{{ url('/password/reset') }}">
+        @csrf
+        <input type="hidden" name="token" value="{{ $token }}">
 
-        <div class="container">
-            <div class="row">
+        <label>{{ trans('general.email') }}
+            <input type="text" name="username" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false"
+                   value="{{ old('username', $username) }}" required>
+        </label>
+        <label>{{ trans('admin/users/table.password') }}
+            <input type="password" name="password" autocomplete="new-password" required autofocus>
+        </label>
+        <label>{{ trans('admin/users/table.password_confirm') }}
+            <input type="password" name="password_confirmation" autocomplete="new-password" required>
+        </label>
 
-                <div class="col-md-6 col-md-offset-3">
+        <div class="footer"><button type="submit" class="button primary">{{ trans('auth/general.reset_password') }}</button></div>
+    </form>
 
-                    <div class="box login-box" style="width: 100%">
-                        <div class="box-header with-border">
-                            <h2 class="box-title"> {{ trans('auth/general.reset_password')  }}</h2>
-                        </div>
-
-
-                        <div class="login-box-body">
-                            <div class="row">
-
-                                <!-- Notifications -->
-                                <x-notifications />
-
-
-
-                                    <input type="hidden" name="token" value="{{ $token }}">
-
-                                    <div class="form-group{{ $errors->has('username') ? ' has-error' : '' }}">
-                                        <label class="col-md-4 control-label"><x-icon type="user" /> {{ trans('admin/users/table.username')  }}</label>
-
-                                        <div class="col-md-6">
-                                            <input type="text" class="form-control" name="username" value="{{ old('username', $username) }}">
-                                            <x-form.error name="username" />
-
-                            </div>
-                        </div>
-
-                        <div class="form-group{{ $errors->has('password') ? ' has-error' : '' }}">
-                            <label class="col-md-4 control-label" for="password">
-                                <x-icon type="password" />
-                                {{ trans('admin/users/table.password')  }}
-                            </label>
-
-                            <div class="col-md-6">
-                                <input type="password" class="form-control" name="password" aria-label="password">
-                                <x-form.error name="password" />
-                            </div>
-                        </div>
-
-                        <div class="form-group{{ $errors->has('password_confirmation') ? ' has-error' : '' }}">
-                            <label class="col-md-4 control-label" for="password_confirmation">
-                                <x-icon type="password" />
-                                {{ trans('admin/users/table.password_confirm')  }}</label>
-                            <div class="col-md-6">
-                                <input type="password" class="form-control" name="password_confirmation" aria-label="password_confirmation">
-                                <x-form.error name="password_confirmation" />
-
-                            </div>
-                        </div>
-
-
-                            </div>
-                        </div>
-                        <div class="box-footer">
-                            <button type="submit" class="btn btn-lg btn-primary btn-block">
-                                {{ trans('auth/general.reset_password')  }}
-                            </button>
-                        </div>
-
-                    </div>
-                </div>
-            </div>
-        </div>
-</form>
-
+    <div class="auth-links"><a href="{{ route('login') }}">{{ trans('general.hams_back_to_sign_in') }}</a></div>
 @stop
-
-
