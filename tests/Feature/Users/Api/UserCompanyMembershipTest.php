@@ -19,8 +19,6 @@ class UserCompanyMembershipTest extends TestCase
                 'first_name' => 'Jane',
                 'last_name' => 'Doe',
                 'username' => 'janedoe_pivot_test',
-                'password' => 'secret123456',
-                'password_confirmation' => 'secret123456',
                 'company_ids' => [$companyA->id, $companyB->id],
             ])
             ->assertOk()
@@ -270,8 +268,6 @@ class UserCompanyMembershipTest extends TestCase
                 'first_name' => 'Test',
                 'last_name' => 'User',
                 'username' => 'testuser_invalid_companies',
-                'password' => 'secret123456',
-                'password_confirmation' => 'secret123456',
                 'company_ids' => [99999999],
             ])
             ->assertStatus(200)
@@ -301,8 +297,6 @@ class UserCompanyMembershipTest extends TestCase
                 'first_name' => 'Cross',
                 'last_name' => 'Tenant',
                 'username' => 'cross_tenant_mixed',
-                'password' => 'secret123456',
-                'password_confirmation' => 'secret123456',
                 'company_ids' => [$companyA->id, $companyB->id],
             ])
             ->assertStatus(403);
@@ -354,8 +348,6 @@ class UserCompanyMembershipTest extends TestCase
                 'first_name' => 'Cross',
                 'last_name' => 'Tenant',
                 'username' => 'cross_tenant_scalar',
-                'password' => 'secret123456',
-                'password_confirmation' => 'secret123456',
                 'company_id' => $companyB->id,
             ])
             ->assertOk()
@@ -378,8 +370,6 @@ class UserCompanyMembershipTest extends TestCase
                 'first_name' => 'Same',
                 'last_name' => 'Tenant',
                 'username' => 'same_tenant_ok',
-                'password' => 'secret123456',
-                'password_confirmation' => 'secret123456',
                 'company_id' => $company->id,
             ])
             ->assertOk()

@@ -116,20 +116,30 @@ class PropertyAccessController extends Controller
     {
         $user = $this->account($userId);
 
-        if ($error = $this->revokeRefusal($user)) {
-            return redirect()->route('hams.access.index')->with('error', $error);
-        }
-
         $alsoRevoke = $this->colleagues($user)->whereIn('id', array_map('intval', (array) $request->input('also_revoke', [])));
 
-        DB::transaction(function () use ($user, $alsoRevoke, $request) {
+        // The refusal checks run inside the transaction so the last-Super-Admin check holds its row locks.
+        $error = DB::transaction(function () use ($user, $alsoRevoke, $request) {
+            if ($error = $this->revokeRefusal($user)) {
+                return $error;
+            }
+
             foreach (collect([$user])->merge($alsoRevoke) as $account) {
                 $account->activated = 0;
+                // Restoring the account later must not bring back a remembered sign-in or an old API token.
+                $account->remember_token = null;
                 $account->saveQuietly();
+                $account->tokens()->update(['revoked' => true]);
                 $account->forgetPasswordLinks();
                 $this->log($account, ActionType::AccessRevoked, $request->input('reason'));
             }
+
+            return null;
         });
+
+        if ($error) {
+            return redirect()->route('hams.access.index')->with('error', $error);
+        }
 
         return redirect()->route('hams.access.index')->with('success', trans_choice('hams.revoked', $alsoRevoke->count(), ['name' => $user->full_name, 'count' => $alsoRevoke->count()]));
     }
@@ -214,10 +224,13 @@ class PropertyAccessController extends Controller
      */
     private function hasAnotherActiveSuperAdmin(User $user): bool
     {
-        return $this->accounts()->where('activated', 1)->whereKeyNot($user->id)
+        // Locks every active Super Admin, this one included, so two Super Admins revoking each other wait on the
+        // same rows and the second one sees the first revoke.
+        return $this->accounts()->where('activated', 1)
             ->whereHas('groups', fn ($groups) => $groups->where('name', self::ROLE_GROUPS['system']))
+            ->lockForUpdate()
             ->get()
-            ->contains(fn (User $other) => $other->hamsRole() === 'system');
+            ->contains(fn (User $other) => $other->id !== $user->id && $other->hamsRole() === 'system');
     }
 
     /**

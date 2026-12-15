@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Authentication;
 
+use App\Models\Asset;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -115,9 +116,15 @@ class HamsSignInTest extends TestCase
         $superAdmin = $this->hamsUser('Super Admin');
         $this->post('/login', ['username' => 'person@hams.test', 'password' => 'password']);
 
+        $staff = User::factory()->create();
+        $asset = Asset::factory()->create();
+
         $this->get(route('hardware.index'))->assertForbidden();
+        $this->get(route('hardware.show', $asset))->assertForbidden();
         $this->get(route('users.index'))->assertForbidden();
+        $this->get(route('users.show', $staff))->assertForbidden();
         $this->actingAsForApi($superAdmin)->getJson('/api/v1/hardware')->assertForbidden();
+        $this->getJson(route('api.users.show', $staff))->assertForbidden();
     }
 
     public function test_wrong_password_stays_on_login_with_error()
@@ -315,7 +322,9 @@ class HamsSignInTest extends TestCase
     public function test_email_shared_by_two_accounts_does_not_sign_in()
     {
         $this->userWithOwnUsername();
-        User::factory()->create(['username' => 'other', 'email' => 'wes@example.org', 'password' => Hash::make('Plain-Text-Pass-123!')]);
+        // Accounts made before emails had to be unique can still share one.
+        User::factory()->make(['username' => 'other', 'email' => 'wes@example.org', 'password' => Hash::make('Plain-Text-Pass-123!')])->saveQuietly();
+        $this->assertSame(2, User::where('email', 'wes@example.org')->count());
 
         $this->post('/login', ['username' => 'wes@example.org', 'password' => 'Plain-Text-Pass-123!']);
 

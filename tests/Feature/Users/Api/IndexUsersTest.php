@@ -179,7 +179,9 @@ class IndexUsersTest extends TestCase
     public function test_returns_result_via_filter()
     {
 
-        User::factory()->count(3)->create(['first_name' => 'Awesome', 'last_name' => 'Admin', 'email' => 'awesome@example.org']);
+        // Emails are unique per account (HAMS), so only one of the three namesakes has the filtered email.
+        User::factory()->create(['first_name' => 'Awesome', 'last_name' => 'Admin', 'email' => 'awesome@example.org']);
+        User::factory()->count(2)->create(['first_name' => 'Awesome', 'last_name' => 'Admin']);
         $this->actingAsForApi(User::factory()->viewUsers()->create())
             ->getJson(route('api.users.index', [
                 'filter' => '{"first_name":"Awesome","last_name":"Admin","email":"awesome@example.org"}',
@@ -189,7 +191,7 @@ class IndexUsersTest extends TestCase
                 'total',
                 'rows',
             ])
-            ->assertJson(fn (AssertableJson $json) => $json->has('rows', 3)->etc());
+            ->assertJson(fn (AssertableJson $json) => $json->has('rows', 1)->etc());
 
         $this->actingAsForApi(User::factory()->viewUsers()->create())
             ->getJson(route('api.users.index', [

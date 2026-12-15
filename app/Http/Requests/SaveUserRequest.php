@@ -68,7 +68,20 @@ class SaveUserRequest extends FormRequest
                 break;
         }
 
+        // HAMS: tell API callers a password is not accepted instead of silently ignoring it.
+        if ($this->is('api/*')) {
+            $rules['password'] = 'prohibited';
+        }
+
         return $rules;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['password.prohibited' => trans('admin/users/general.password_set_by_user')];
     }
 
     /**

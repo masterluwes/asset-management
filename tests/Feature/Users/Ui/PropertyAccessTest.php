@@ -12,6 +12,7 @@ use App\Notifications\WelcomeNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -258,6 +259,26 @@ class PropertyAccessTest extends TestCase
 
         $this->post(url('/login'), ['username' => $staff->username, 'password' => self::NEW_PASSWORD]);
         $this->assertGuest('web');
+    }
+
+    public function test_restoring_does_not_bring_back_a_remembered_sign_in_or_old_api_tokens()
+    {
+        $superAdmin = $this->superAdmin();
+        $staff = $this->member('Staff', Company::factory()->create(), ['remember_token' => 'remembered']);
+        $clientId = (string) Str::uuid();
+        DB::table('oauth_clients')->insert(['id' => $clientId, 'name' => 'App', 'redirect' => '', 'personal_access_client' => 1, 'password_client' => 0, 'revoked' => 0]);
+        DB::table('oauth_access_tokens')->insert([
+            'id' => 'old-token', 'user_id' => $staff->id, 'client_id' => $clientId,
+            'revoked' => 0, 'created_at' => now(), 'expires_at' => now()->addYear(),
+        ]);
+        $this->actingAs($superAdmin);
+
+        $this->post(route('hams.access.revoke', $staff), ['reason' => 'Left the hotel']);
+        $this->post(route('hams.access.restore', $staff), ['reason' => 'Rehired']);
+
+        $this->assertTrue($staff->fresh()->isActivated());
+        $this->assertNull($staff->fresh()->remember_token);
+        $this->assertDatabaseHas('oauth_access_tokens', ['id' => 'old-token', 'revoked' => 1]);
     }
 
     public function test_revoking_needs_a_reason()

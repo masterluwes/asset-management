@@ -187,7 +187,7 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
         'last_name' => 'nullable|string|max:191',
         'display_name' => 'nullable|string|max:191',
         'username' => 'required|string|min:1|unique_undeleted|max:191',
-        'email' => 'email|nullable|max:191',
+        'email' => 'email|nullable|max:191|unique_undeleted',
         'password' => 'required|min:8',
         'locale' => 'max:10|nullable',
         'website' => 'url|nullable|max:191',
