@@ -15,6 +15,7 @@ use App\Models\Statuslabel;
 use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 
 class ItemImporter extends Importer
 {
@@ -492,6 +493,7 @@ class ItemImporter extends Importer
                 return $asset_model->id;
             }
 
+            $this->rejectUnlessAllowed('update', AssetModel::class, 'asset_model', $asset_model_name);
             $this->log('Matching Model found, updating it.');
             $item = $this->sanitizeItemForStoring($asset_model, $editingModel);
             $item['name'] = $asset_model_name;
@@ -510,6 +512,7 @@ class ItemImporter extends Importer
         }
 
         $this->log('No Matching Model, Creating a new one');
+        $this->rejectUnlessAllowed('create', AssetModel::class, 'asset_model', $asset_model_name);
         $asset_model = new AssetModel;
         $asset_model->created_by = $this->created_by;
         $item = $this->sanitizeItemForStoring($asset_model, $editingModel);
@@ -567,6 +570,7 @@ class ItemImporter extends Importer
             return $category->id;
         }
 
+        $this->rejectUnlessAllowed('create', Category::class, 'category', $asset_category);
         $category = new Category;
         $category->created_by = $this->created_by;
         $category->name = $asset_category;
@@ -697,6 +701,7 @@ class ItemImporter extends Importer
             return $status->id;
         }
         $this->log('Creating a new status');
+        $this->rejectUnlessAllowed('create', Statuslabel::class, 'status', $asset_statuslabel_name);
         $status = new Statuslabel;
         $status->created_by = $this->created_by;
         $status->name = trim($asset_statuslabel_name);
@@ -740,6 +745,7 @@ class ItemImporter extends Importer
         }
 
         // Otherwise create a manufacturer.
+        $this->rejectUnlessAllowed('create', Manufacturer::class, 'manufacturer', $item_manufacturer);
         $manufacturer = new Manufacturer;
         $manufacturer->name = trim($item_manufacturer);
         $manufacturer->created_by = $this->created_by;
@@ -864,5 +870,22 @@ class ItemImporter extends Importer
         $this->logError($supplier, 'Supplier');
 
         return null;
+    }
+
+    /**
+     * Rejects the row when the importing user may not change a shared list such as categories (TI2-69).
+     *
+     * @throws ImportRowRejected
+     */
+    private function rejectUnlessAllowed(string $ability, string $modelClass, string $field, ?string $name): void
+    {
+        $importingUser = auth()->user() ?? ($this->created_by ? User::find($this->created_by) : null);
+
+        if ($this->settings->full_multiple_companies_support && $importingUser && Gate::forUser($importingUser)->denies($ability, $modelClass)) {
+            throw new ImportRowRejected(
+                $field,
+                'Only the Super Admin can '.$ability.' '.str_replace('_', ' ', $field).' "'.$name.'". Row rejected.',
+            );
+        }
     }
 }

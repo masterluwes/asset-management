@@ -55,7 +55,7 @@ class ImportAssetsFmcsIsolationTest extends ImportDataTestCase
         $ownCompany = Company::factory()->create();
         $user = User::factory()->canImport()->forCompany($ownCompany)->create();
 
-        $builder = ImportFileBuilder::new(['companyName' => $ownCompany->name]);
+        $builder = ImportFileBuilder::new(['companyName' => $ownCompany->name] + ImportFileBuilder::existingSharedListValues());
         $import = Import::factory()->asset()->create([
             'file_path' => $builder->saveToImportsDirectory(),
             'created_by' => $user->id,
@@ -78,7 +78,7 @@ class ImportAssetsFmcsIsolationTest extends ImportDataTestCase
         $existingCo = Company::factory()->create();
         $floater = User::factory()->canImport()->withoutCompany()->create();
 
-        $builder = ImportFileBuilder::new(['companyName' => $existingCo->name]);
+        $builder = ImportFileBuilder::new(['companyName' => $existingCo->name] + ImportFileBuilder::existingSharedListValues());
         $import = Import::factory()->asset()->create([
             'file_path' => $builder->saveToImportsDirectory(),
             'created_by' => $floater->id,

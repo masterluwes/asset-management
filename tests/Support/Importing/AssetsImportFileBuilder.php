@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Support\Importing;
 
+use App\Models\AssetModel;
+use App\Models\Manufacturer;
+use App\Models\Statuslabel;
 use Illuminate\Support\Str;
 
 /**
@@ -89,6 +92,25 @@ class AssetsImportFileBuilder extends FileBuilder
             'status' => $faker->randomElement(['Ready to Deploy', 'Archived', 'Pending']),
             'tag' => Str::random(),
             'warrantyInMonths' => rand(1, 12),
+        ];
+    }
+
+    /**
+     * Row values for a category, model, manufacturer and status label that already exist,
+     * because only the Super Admin may create them while property isolation is on.
+     *
+     * @return array{category: string, model: string, modelNumber: string, manufacturerName: string, status: string}
+     */
+    public static function existingSharedListValues(): array
+    {
+        $model = AssetModel::factory()->create();
+
+        return [
+            'category' => $model->category->name,
+            'model' => $model->name,
+            'modelNumber' => $model->model_number,
+            'manufacturerName' => Manufacturer::factory()->create()->name,
+            'status' => Statuslabel::factory()->rtd()->create()->name,
         ];
     }
 }
