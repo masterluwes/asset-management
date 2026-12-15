@@ -258,6 +258,15 @@ class HamsSignInTest extends TestCase
             ->assertSee('name="password_confirmation"', false);
     }
 
+    public function test_invite_link_fills_in_the_email_so_it_is_not_retyped()
+    {
+        User::factory()->create();
+
+        $this->get(route('password.reset', ['token' => 'abc123', 'email' => 'mia@harborhouse.test']))
+            ->assertOk()
+            ->assertSee('value="mia@harborhouse.test"', false);
+    }
+
     public function test_two_factor_pages_use_hams_design()
     {
         $this->settings->set(['two_factor_enabled' => '2']);

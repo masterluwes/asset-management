@@ -72,7 +72,8 @@ class ResetPasswordController extends Controller
         return view('auth.passwords.reset')->with(
             [
                 'token' => $token,
-                'username' => $request->input('username'),
+                // Invite and reset emails put the address in the link as ?email=, so the person does not have to retype it.
+                'username' => $request->input('username', $request->input('email')),
             ]
         );
     }
