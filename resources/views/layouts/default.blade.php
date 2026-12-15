@@ -44,6 +44,14 @@
 
     @include('partials.theme-mode-tenant-vars')
 
+    @php($hamsRole = auth()->user()?->hamsRole())
+    @if ($hamsRole)
+        @include('hams.session')
+        <script defer src="{{ asset('hams/workflows.js') }}"></script>
+        <script type="module" src="{{ asset('hams/navigation.js') }}"></script>
+        <link rel="stylesheet" href="{{ asset('hams/native.css') }}">
+    @endif
+
     {{-- Custom CSS --}}
     @if (($snipeSettings) && ($snipeSettings->custom_css))
         <style>
@@ -71,7 +79,7 @@
 
 </head>
 
-    <body class="sidebar-mini{{ (session('menu_state')!='open') ? ' sidebar-mini sidebar-collapse' : ''  }}">
+    <body class="{{ $hamsRole ? 'hams-native ' : '' }}sidebar-mini{{ (session('menu_state', $hamsRole ? 'open' : 'closed') != 'open') ? ' sidebar-mini sidebar-collapse' : ''  }}">
 
         <a class="skip-main" href="#main">{{ trans('general.skip_to_main_content') }}</a>
         <div class="wrapper">
@@ -89,7 +97,9 @@
                     </a>
                     <div class="nav navbar-nav navbar-left">
                         <div class="left-navblock">
-                            @if ($snipeSettings->brand == '3')
+                            @if ($hamsRole)
+                                <a class="hams-crumb" href="{{ route('hams.workspace') }}">{{ trans('general.hams_roles.'.$hamsRole) }}</a>
+                            @elseif ($snipeSettings->brand == '3')
                                 <a class="logo navbar-brand no-hover" href="{{ config('app.url') }}">
                                     @if ($snipeSettings->logo!='')
                                         <img class="navbar-brand-img"
@@ -386,21 +396,29 @@
 
             <!-- Left side column. contains the logo and sidebar -->
             <aside class="main-sidebar">
+                @if ($hamsRole)
+                    <a href="{{ route('hams.workspace') }}" class="hams-identity">
+                        <b aria-hidden="true">H</b>
+                        <span>HAMS<small>Hospitality Asset Management</small></span>
+                    </a>
+                    <nav id="hams-navigation" aria-label="{{ trans('general.hams_workspace') }}">
+                        <div data-workflow="navigation"></div>
+                    </nav>
+                    <details class="hams-more">
+                        <summary class="hams-more-toggle"><i class="fas fa-ellipsis-h" aria-hidden="true"></i> {{ trans('general.hams_more') }}</summary>
+                @endif
                 <!-- sidebar: style can be found in sidebar.less -->
                 <section class="sidebar">
                     <!-- sidebar menu: : style can be found in sidebar.less -->
                     <ul class="sidebar-menu" data-widget="tree" {{ \App\Helpers\Helper::determineLanguageDirection() == 'rtl' ? 'style="margin-right:12px' : '' }}>
-                        @env('local')
-                            <li>@include('partials.hams-preview-link')</li>
-                        @endenv
-                        @can('admin')
+                        @if (!$hamsRole && Gate::allows('admin'))
                             <li {!! (\request()->route()->getName()=='home' ? ' class="active" aria-current="page"' : '') !!} class="firstnav">
                                 <a href="{{ route('home') }}">
                                     <x-icon type="dashboard" class="fa-fw" />
                                     <span>{{ trans('general.dashboard') }}</span>
                                 </a>
                             </li>
-                        @endcan
+                        @endif
                         @can('index', \App\Models\Asset::class)
                                 <li class="treeview{{ ((request()->is('statuslabels/*') || request()->is('hardware*')) ? ' active' : '') }}">
                                 <a href="#">
@@ -873,6 +891,9 @@
 
                     </ul>
                 </section>
+                @if ($hamsRole)
+                    </details>
+                @endif
                 <!-- /.sidebar -->
             </aside>
 
@@ -983,6 +1004,7 @@
                 </section>
 
             </div><!-- /.content-wrapper -->
+            @if (!$hamsRole)
             <footer class="main-footer hidden-print" style="display:grid;flex-direction:column;">
 
                 <div class="hidden-xs pull-left">
@@ -1042,6 +1064,7 @@
                     @endif
                 </div>
             </footer>
+            @endif
         </div><!-- ./wrapper -->
 
 

@@ -53,6 +53,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
                 CheckForDebug::class,
                 CheckLocale::class,
                 CheckUserIsActivated::class,
+                \App\Http\Middleware\HamsPropertyAccess::class,
                 CheckForTwoFactor::class,
                 IssueFreshApiTokenIfTwoFactorComplete::class,
                 CheckColorSettings::class,
@@ -71,6 +72,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
                 // oidc guard sees it. A Passport token falls through cleanly.
                 'auth:oidc,api',
                 CheckUserIsActivated::class,
+                \App\Http\Middleware\HamsPropertyAccess::class,
                 EnforceApiTwoFactorEnrollment::class,
                 EnforceApiUserAgent::class,
                 CheckLocale::class,

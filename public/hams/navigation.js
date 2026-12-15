@@ -13,6 +13,7 @@ const pages = {
   dashboard: ["Dashboard", "th-large", "Workspace"],
   tasks: ["My tasks", "tasks", "Workspace"],
   overview: ["System overview", "th-large", "Workspace"],
+  personalAssets: ["My assigned assets", "box", "Account"],
   assets: ["Asset registry", "boxes", "Property operations"],
   locations: ["Floors and rooms", "building", "Property operations"],
   inspections: ["Room inspections", "clipboard-check", "Property operations"],
@@ -136,12 +137,14 @@ let role = "property",
   collapsed = false;
 const filters = new Map();
 function menu() {
-  const items = baseMenus[role];
-  return [
+  const items = hamsSession && role === "system" ? ["overview", "properties", "profile"] : baseMenus[role];
+  // A Set keeps each page once when a granted page also has a real link.
+  return [...new Set([
     ...items.filter((id) => id !== "profile"),
     ...Array.from(grants[role] || []),
+    ...Object.keys(hamsSession?.links || {}).filter(id => role !== "system" && pages[id] && id !== "profile"),
     "profile",
-  ];
+  ])];
 }
 function allowed(id) {
   if (id === "inspectionDefect")
@@ -178,7 +181,8 @@ function esc(value) {
   );
 }
 function url(id, origin = "") {
-  return "#/" + role + "/" + id + (origin ? "/" + origin : "");
+  if (hamsSession?.links?.[id]) return hamsSession.links[id];
+  return (hamsSession?.home || "") + "#/" + role + "/" + id + (origin ? "/" + origin : "");
 }
 function link(id, label = title(id), symbol = "", cls = "") {
   if (!allowed(id) && !authPages[id]) return "";
@@ -301,4 +305,30 @@ function checkboxes(names) {
       .join("") +
     "</fieldset>"
   );
+}
+
+// Also loaded as an isolated ES module on server-rendered inventory and account pages.
+function workspaceNavigation() {
+  return menu().map(id => ({ id, label: title(id), icon: pages[id][1], group: pages[id][2], href: url(id) }));
+}
+
+const nativeNav = document.getElementById("hams-navigation");
+if (nativeNav && hamsSession) {
+  role = hamsSession.role;
+  const navigation = workspaceNavigation();
+  const active = navigation.find(item => {
+    if (!hamsSession.links[item.id]) return false;
+    const path = new URL(item.href).pathname;
+    return location.pathname === path || location.pathname.startsWith(path + "/");
+  });
+  window.hamsWorkflows.mount(nativeNav, {
+    navigation,
+    currentPage: active?.id,
+    activeItem: active?.id,
+    expandSidebar() {
+      if (!document.body.matches(".sidebar-collapse, .collapsed") || innerWidth < 768) return false;
+      document.querySelector(".sidebar-toggle").click();
+      return true;
+    }
+  });
 }

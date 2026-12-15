@@ -47,8 +47,8 @@
                     <input type="password" name="password_fake" value="" style="display:none;" aria-hidden="true">
 
                     {{-- HAMS accounts use their email address as the Snipe-IT username. --}}
-                    <label>{{ trans('general.email') }}
-                        <input type="text" name="username" inputmode="email" autocomplete="{{ $autocomplete }}" autocapitalize="off" spellcheck="false"
+                    <label>{{ trans('general.hams_identifier') }}
+                        <input type="text" name="username" autocomplete="{{ $autocomplete }}" autocapitalize="off" spellcheck="false"
                                value="{{ old('username') }}" required autofocus>
                     </label>
                     <label>{{ trans('admin/users/table.password') }}
@@ -73,7 +73,12 @@
             @endif
         </section>
 
-        @include('partials.hams-preview-link')
+        @env('local')
+            <details class="hams-development">
+                <summary>{{ trans('general.hams_development') }}</summary>
+                @include('partials.hams-preview-link')
+            </details>
+        @endenv
     </div>
 </main>
 @stop

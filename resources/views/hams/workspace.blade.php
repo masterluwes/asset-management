@@ -4,14 +4,7 @@
 @section('title', 'HAMS')
 
 @push('head')
-    <script>
-        window.hamsSession = {{ Illuminate\Support\Js::from([
-            'role' => $role,
-            'name' => auth()->user()->display_name ?: auth()->user()->getFullNameAttribute(),
-            'logout' => route('logout.post'),
-            'csrf' => csrf_token(),
-        ]) }};
-    </script>
+    @include('hams.session', ['hamsRole' => $role])
     <script defer src="{{ url('hams/navigation.js') }}"></script>
     <script defer src="{{ url('hams/inventory-data.js') }}"></script>
     <script defer src="{{ url('hams/sample-inventory.js') }}"></script>
@@ -22,6 +15,7 @@
 
 @section('content')
     <a class="skip" href="#main">{{ trans('general.skip_to_main_content') }}</a>
+    <template id="live-inventory">@include($role === 'system' ? 'hams.properties.overview' : 'hams.home')</template>
     <div id="app"></div>
     <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
     <div role="status" id="toast"></div>

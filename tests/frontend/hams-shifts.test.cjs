@@ -3,7 +3,6 @@ const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 
 const preview = new URL(process.env.HAMS_PREVIEW_URL || "http://localhost:8000/hams/index.html");
-preview.searchParams.set("demo","1");
 const base = preview.href;
 const routes = {
   staff: ["tasks","inspections","inspectReview","history","reportDefect","inspectionDefect","roomAssets","roomDetail","assetDetail","verification","verifyDetail","reports","notifications","profile","sessions"],
@@ -16,6 +15,9 @@ for (const role of Object.keys(routes)) {
     const browser = await chromium.launch({channel:process.env.CHROME_CHANNEL || "chrome"});
     try {
       const page = await browser.newPage({viewport:{width:1280,height:900}});
+      await page.route("**/inventory-data.js", route => route.fulfill({
+        path: require.resolve("./fixtures/inventory.js"), contentType: "application/javascript"
+      }));
       page.setDefaultTimeout(6000);
       const issues=[];
       page.on("pageerror",error=>issues.push(error.message));

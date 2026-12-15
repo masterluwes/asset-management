@@ -23,6 +23,15 @@ function stateScreen() {
         action("Retry", "retry", "redo") +
         "</div>"
     );
+  if (hamsSession && current === baseMenus[role][0]) {
+    const records = document.getElementById("live-inventory").innerHTML;
+    if (current === "tasks") return screen(current) + records;
+    if (role === "system") return records;
+    const actions = [["inspections","Inspect a room","Open the room checklist","clipboard-check","teal"],
+         ["defects","Defect reports","Review equipment issues","flag","amber"],
+         ["assignment","Assign a repair","Review unassigned work","user-plus","violet"]];
+    return '<div class="live-dashboard">' + records + panel("Quick actions", shortcuts(actions)) + '</div>';
+  }
   return screen(current);
 }
 function toast(text) {
@@ -34,7 +43,7 @@ function toast(text) {
 function sidebar() {
   return (
     '<aside class="sidebar" id="navigation" aria-label="Workspace sidebar">' +
-    brand() +
+    (hamsSession ? '<a href="'+esc(hamsSession.home)+'">'+brand()+'</a>' : brand()) +
     '<button type="button" class="drawer-close icon-button" data-action="menu" aria-label="Close navigation">' +
     icon("times") +
     '</button><nav aria-label="Main navigation" data-workflow="navigation">' +
@@ -50,11 +59,13 @@ function sidebar() {
   );
 }
 function profileMenu() {
+  const accountName = hamsSession ? hamsSession.name : roles[role];
   return (
-    '<details id="account"><summary aria-label="Account menu"><span class="avatar">' +
+    // The label starts with the visible name, so voice control can say what it sees (label-content-name-mismatch).
+    '<details id="account"><summary aria-label="' + esc(accountName) + ', Account menu"><span class="avatar" aria-hidden="true">' +
     { property: "PA", staff: "ST", system: "SA", maintenance: "MP" }[role] +
     '</span><span class="account-name">' +
-    esc(hamsSession ? hamsSession.name : roles[role]) +
+    esc(accountName) +
     "</span>" +
     icon("chevron-down") +
     '</summary><div class="popover">' +
@@ -122,6 +133,10 @@ function render(focus = false) {
   if (modal.open) modal.close();
   let [, requestedRole, id, origin] = location.hash.split("/");
   const priorRole = role;
+  if (hamsSession && requestedRole === hamsSession.role && Object.hasOwn(hamsSession.links, id)) {
+    location.replace(hamsSession.links[id]);
+    return;
+  }
   if (hamsSession && (requestedRole !== hamsSession.role || Object.hasOwn(authPages, id))) {
     // Signed in: another role's pages and the preview sign-in screens are off limits.
     requestedRole = hamsSession.role;
@@ -159,7 +174,7 @@ function render(focus = false) {
       '</a> <b aria-hidden="true">/</b> <span aria-current="page">' +
       esc(canSee ? title(current) : "Access denied") +
       '</span></nav></div><div class="top-right">' +
-      '<button class="search-trigger" data-action="search">'+icon("search")+'<span>Find a page</span><kbd>Ctrl K</kbd></button>' +
+      '<button class="search-trigger" data-action="search" aria-keyshortcuts="Control+K">'+icon("search")+'<span>Find a page</span><kbd>Ctrl K</kbd></button>' +
       (allowed("notifications")
         ? link("notifications", "", "bell", "icon-button bell")
         : "") +
@@ -176,9 +191,6 @@ function render(focus = false) {
       '</div><div class="page-actions"></div></div>' +
       (canSee ? stateScreen() : screen("denied")) +
       "</main></div>";
-    app
-      .querySelector(".search-trigger")
-      .setAttribute("aria-label", "Find a page");
     app.querySelector(".bell")?.setAttribute("aria-label", "Notifications");
   }
   app.dataset.page = canSee ? current : "";
@@ -200,7 +212,7 @@ function render(focus = false) {
   }
   window.hamsWorkflows?.mount(app, {
     stages,
-    navigation: menu().map(id => ({id, label:title(id), icon:pages[id][1], group:pages[id][2], href:url(id)})),
+    navigation: workspaceNavigation(),
     currentPage: current,
     activeItem: menu().includes(current) ? current : children[current]?.[1].find(id=>id===from && allowed(id)) || children[current]?.[1].find(allowed),
     expandSidebar: () => {
@@ -271,11 +283,7 @@ function dialog(titleText, body) {
   if (!modal.open) modal.showModal();
 }
 function roleOptions() {
-  const preview = new URL(location.href);
-  if (demoMode) preview.searchParams.delete("demo");
-  else preview.searchParams.set("demo", "1");
   return (
-    '<div class="toolbar"><a class="button" href="'+esc(preview.href)+'">'+(demoMode ? "Open empty preview" : "Open sample property")+'</a></div>' +
     '<div class="role-list">' +
     Object.entries(roles)
       .map(
