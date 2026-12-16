@@ -64,6 +64,11 @@ class HamsInspectionHistoryTest extends TestCase
         $this->assertCount(2, $this->get(route('hams.inspections.history', [$room, 'page' => 2]))->viewData('inspections'));
         $filtered = $this->get(route('hams.inspections.history', [$room, 'from' => '2026-10-05', 'to' => '2026-10-07']))->viewData('inspections');
         $this->assertSame(['2026-10-07 08:00:00', '2026-10-06 08:00:00', '2026-10-05 08:00:00'], $filtered->pluck('submitted_at')->all());
+
+        // A bad range goes back to the page with the error shown.
+        $this->followingRedirects()->from(route('hams.inspections.history', $room))
+            ->get(route('hams.inspections.history', [$room, 'from' => '2026-10-07', 'to' => '2026-10-05']))
+            ->assertOk()->assertSee('class="feedback error" role="alert"', false);
     }
 
     public function test_the_detail_shows_every_result_and_note_as_recorded_with_a_note_when_an_asset_moved_or_retired(): void

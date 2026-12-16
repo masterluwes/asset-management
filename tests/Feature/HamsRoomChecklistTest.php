@@ -87,6 +87,11 @@ class HamsRoomChecklistTest extends TestCase
         $this->assertSame(7, (int) DB::table('companies')->where('id', $this->property)->value('hams_inspection_interval_days'));
         $this->assertTrue($this->get(route('hams.inspections.index', ['floor' => $this->floor]))->viewData('rooms')->first()->due);
         $this->patch(route('hams.inspections.interval'), ['interval' => 0])->assertSessionHasErrors('interval');
+
+        // A list instead of a number is refused, and the page still opens with the saved interval.
+        $this->from(route('hams.inspections.index'))->patch(route('hams.inspections.interval'), ['interval' => [7, 8]])
+            ->assertSessionHasErrors('interval');
+        $this->get(route('hams.inspections.index'))->assertOk()->assertSee('value="7"', false);
     }
 
     public function test_staff_cannot_change_the_inspection_interval(): void
