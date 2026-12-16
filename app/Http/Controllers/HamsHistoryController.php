@@ -127,13 +127,14 @@ class HamsHistoryController extends Controller
         return $query
             ->when($filters['from'] ?? null, fn ($q, $from) => $q->where('created_at', '>=', Carbon::parse($from)->startOfDay()))
             ->when($filters['to'] ?? null, fn ($q, $to) => $q->where('created_at', '<=', Carbon::parse($to)->endOfDay()))
-            ->when($filters['floor'] ?? null, fn ($q, $id) => $q->where('floor_id', $id))
-            ->when($filters['room'] ?? null, fn ($q, $id) => $q->where('room_id', $id))
+            // Numbers, not text: SQLite compares the union's untyped columns strictly.
+            ->when($filters['floor'] ?? null, fn ($q, $id) => $q->where('floor_id', (int) $id))
+            ->when($filters['room'] ?? null, fn ($q, $id) => $q->where('room_id', (int) $id))
             // An asset's history includes the inspections that checked it.
-            ->when($filters['asset'] ?? null, fn ($q, $id) => $q->where(fn ($q) => $q->where('asset_id', $id)
+            ->when($filters['asset'] ?? null, fn ($q, $id) => $q->where(fn ($q) => $q->where('asset_id', (int) $id)
                 ->orWhere(fn ($q) => $q->where('source', 'inspection')->whereIn('entry_id',
                     DB::table('hams_inspection_results')->where('asset_id', $id)->select('inspection_id')))))
-            ->when($filters['person'] ?? null, fn ($q, $id) => $q->where('actor_id', $id))
+            ->when($filters['person'] ?? null, fn ($q, $id) => $q->where('actor_id', (int) $id))
             ->when($filters['action'] ?? null, fn ($q, $action) => $q->where('action', $action));
     }
 

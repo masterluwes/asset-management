@@ -372,7 +372,7 @@ class HamsHistoryTest extends TestCase
         $entry = $this->hamsAccountEntry();
         $this->actingAs($this->propertyAdmin);
 
-        foreach (['note' => 'rewritten', 'action_type' => 'checkout', 'hams_role' => 'Staff', 'created_by' => 1, 'created_at' => '2020-01-01 00:00:00', 'log_meta' => '{}', 'company_id' => 999] as $column => $value) {
+        foreach (['note' => 'rewritten', 'action_type' => 'checkout', 'hams_role' => 'Staff', 'created_by' => $this->propertyAdmin->id + 1000, 'created_at' => '2020-01-01 00:00:00', 'log_meta' => '{}', 'company_id' => 999] as $column => $value) {
             $log = Actionlog::find($entry);
             $log->{$column} = $value;
             try {
