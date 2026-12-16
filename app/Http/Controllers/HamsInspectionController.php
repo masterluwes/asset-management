@@ -1,0 +1,337 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Traits\ResolvesHamsProperty;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+
+/**
+ * Room inspections of the signed-in user's property (TI2-30): pick a floor and a room,
+ * then open the room's checklist. Staff and Property Admin only.
+ */
+class HamsInspectionController extends Controller
+{
+    use ResolvesHamsProperty;
+
+    private const INSPECTORS = ['property', 'staff'];
+
+    private const RECENTLY_OPENED_MINUTES = 30;
+
+    private const HISTORY_PER_PAGE = 20;
+
+    public function index(Request $request): View
+    {
+        $property = $this->propertyId(self::INSPECTORS);
+        $company = DB::table('companies')->where('id', $property)->first(['name', 'property_code', 'hams_inspection_interval_days']);
+        $floors = DB::table('locations')->where('company_id', $property)->where('hams_type', 'floor')->whereNull('deleted_at')
+            ->orderBy('hams_sort_order')->orderBy('name')->get(['id', 'name']);
+        $floor = $floors->firstWhere('id', $request->integer('floor'));
+
+        return view('hams.inspections.index', [
+            'property' => $company,
+            'floors' => $floors,
+            'floor' => $floor,
+            'rooms' => $floor ? $this->rooms($property, $floor->id, $company->hams_inspection_interval_days) : collect(),
+        ]);
+    }
+
+    public function updateInterval(Request $request): RedirectResponse
+    {
+        $property = $this->propertyId(['property']);
+        $validated = $request->validate(['interval' => ['required', 'integer', 'min:1', 'max:365']]);
+        DB::table('companies')->where('id', $property)->update(['hams_inspection_interval_days' => $validated['interval']]);
+
+        return back()->with('success', trans('hams/inspections.interval_saved'));
+    }
+
+    public function open(int $room): RedirectResponse
+    {
+        $property = $this->propertyId(self::INSPECTORS);
+
+        return redirect()->route('hams.inspections.checklist', $this->newChecklist($property, $this->inspectableRoom($property, $room)->id));
+    }
+
+    public function checklist(int $checklist): View|RedirectResponse
+    {
+        $property = $this->propertyId(self::INSPECTORS);
+        $checklist = $this->ownChecklist($property, $checklist);
+        $room = $this->room($checklist->room_id);
+        if (DB::table('hams_inspections')->where('checklist_id', $checklist->id)->exists()) {
+            // Submitted inspections are read-only.
+            return redirect()->route('hams.inspections.index', ['floor' => $room->floor_id]);
+        }
+        // The room may have been set out of service or removed since the checklist was opened.
+        $this->inspectableRoom($property, $checklist->room_id);
+
+        $order = json_decode($checklist->asset_ids, true);
+        $assets = $this->assetQuery($property)->whereIn('assets.id', $order)->get()
+            ->sortBy(fn ($asset) => array_search($asset->id, $order))->values();
+
+        return view('hams.inspections.checklist', [
+            'checklist' => $checklist,
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'room' => $room,
+            'assets' => $assets->groupBy('type'),
+            'conditions' => self::latestConditions($property)->whereIn('r.asset_id', $order)->get()->keyBy('asset_id'),
+            // Others who opened this room shortly before, so two people don't inspect it at once.
+            'recentlyOpened' => DB::table('hams_room_checklists')->where('room_id', $checklist->room_id)
+                ->where('opened_by', '!=', $checklist->opened_by)
+                ->whereBetween('opened_at', [now()->parse($checklist->opened_at)->subMinutes(self::RECENTLY_OPENED_MINUTES), $checklist->opened_at])
+                ->orderByDesc('opened_at')->get(['opened_by_name', 'opened_at'])->unique('opened_by_name'),
+        ]);
+    }
+
+    /**
+     * Saves every asset's result in one step, with the inspector and time taken from the server (TI2-31).
+     */
+    public function submit(Request $request, int $checklist): RedirectResponse
+    {
+        $property = $this->propertyId(self::INSPECTORS);
+        $checklist = $this->ownChecklist($property, $checklist);
+        $room = $this->room($checklist->room_id);
+        // A closure, because with() flashes to the session as soon as it is called.
+        $submitted = fn () => redirect()->route('hams.inspections.index', ['floor' => $room->floor_id])
+            ->with('success', trans('hams/inspections.submitted', ['room' => $room->hams_room_number]))
+            ->with('clearDraft', 'hams-inspection-'.$checklist->room_id);
+
+        if (DB::table('hams_inspections')->where('checklist_id', $checklist->id)->exists()) {
+            return $submitted();
+        }
+        $this->inspectableRoom($property, $checklist->room_id);
+
+        $loaded = json_decode($checklist->asset_ids, true);
+        if ($loaded === []) {
+            return back()->withErrors(['results' => trans('hams/inspections.no_assets_hint')]);
+        }
+
+        $current = $this->roomAssets($property, $checklist->room_id)->pluck('id')->all();
+        $added = array_values(array_diff($current, $loaded));
+        $removed = array_values(array_diff($loaded, $current));
+        if ($added || $removed) {
+            $tags = fn (array $ids) => DB::table('assets')->whereIn('id', $ids)->orderBy('asset_tag')->pluck('asset_tag')->all();
+
+            return redirect()->route('hams.inspections.checklist', $this->newChecklist($property, $checklist->room_id))
+                ->withInput()->with('roomChanged', ['added' => $tags($added), 'removed' => $tags($removed)]);
+        }
+
+        $validated = $request->validate(collect($loaded)->flatMap(fn ($id) => [
+            "results.$id" => ['required', 'in:working,defective,missing'],
+            "notes.$id" => ['nullable', 'string', 'max:1000'],
+        ])->all(), [
+            'results.*.required' => trans('hams/inspections.result_required'),
+            'results.*.in' => trans('hams/inspections.result_required'),
+        ]);
+
+        $user = auth()->user();
+        $assets = $this->assetQuery($property)->whereIn('assets.id', $loaded)->get()->keyBy('id');
+        try {
+            DB::transaction(function () use ($checklist, $property, $user, $loaded, $validated, $assets, $room) {
+                $now = now();
+                $inspection = DB::table('hams_inspections')->insertGetId([
+                    'company_id' => $property,
+                    'room_id' => $checklist->room_id,
+                    'checklist_id' => $checklist->id,
+                    'inspector_id' => $user->id,
+                    'inspector_name' => $user->display_name ?: $user->getFullNameAttribute(),
+                    'inspector_role' => $user->hamsRole(),
+                    'submitted_at' => $now,
+                ]);
+                DB::table('hams_inspection_results')->insert(array_map(fn ($id) => [
+                    'inspection_id' => $inspection,
+                    'company_id' => $property,
+                    'asset_id' => $id,
+                    'result' => $validated['results'][$id],
+                    'note' => $validated['notes'][$id] ?? null,
+                    'asset_tag' => $assets[$id]->asset_tag,
+                    'model_name' => $assets[$id]->model,
+                    'room_number' => $room->hams_room_number,
+                    'floor_name' => $room->floor,
+                    'created_at' => $now,
+                ], $loaded));
+            });
+        } catch (UniqueConstraintViolationException) {
+            // A second submit of the same checklist raced this one; the first copy is kept.
+        }
+
+        return $submitted();
+    }
+
+    /**
+     * A room's past inspections, newest first, with each one's result counts (TI2-32). Read-only.
+     */
+    public function history(Request $request, int $room): View
+    {
+        $property = $this->propertyId(self::INSPECTORS);
+        $found = DB::table('locations')->where('id', $room)->where('company_id', $property)->where('hams_type', 'room')->exists();
+        abort_unless($found, 404);
+        $filters = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date', 'after_or_equal:from']]);
+
+        $inspections = DB::table('hams_inspections as i')->where('i.room_id', $room)->where('i.company_id', $property)
+            ->when($filters['from'] ?? null, fn ($query, $from) => $query->where('i.submitted_at', '>=', now()->parse($from)->startOfDay()))
+            ->when($filters['to'] ?? null, fn ($query, $to) => $query->where('i.submitted_at', '<=', now()->parse($to)->endOfDay()))
+            ->leftJoin('hams_inspection_results as r', 'r.inspection_id', '=', 'i.id')
+            ->groupBy('i.id', 'i.inspector_name', 'i.submitted_at')
+            ->select(['i.id', 'i.inspector_name', 'i.submitted_at'])
+            ->selectRaw("SUM(CASE WHEN r.result = 'working' THEN 1 ELSE 0 END) as working, SUM(CASE WHEN r.result = 'defective' THEN 1 ELSE 0 END) as defective, SUM(CASE WHEN r.result = 'missing' THEN 1 ELSE 0 END) as missing")
+            ->orderByDesc('i.submitted_at')->orderByDesc('i.id')
+            ->paginate(self::HISTORY_PER_PAGE)->withQueryString();
+
+        return view('hams.inspections.history', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'room' => $this->room($room),
+            'roomId' => $room,
+            'inspections' => $inspections,
+            'filters' => $filters,
+        ]);
+    }
+
+    /**
+     * One past inspection as recorded, each result next to the room's previous inspection (TI2-32). Read-only.
+     */
+    public function show(int $inspection): View
+    {
+        $property = $this->propertyId(self::INSPECTORS);
+        $inspection = DB::table('hams_inspections')->where('id', $inspection)->where('company_id', $property)->first();
+        abort_unless($inspection, 404);
+
+        $previous = DB::table('hams_inspections')->where('room_id', $inspection->room_id)->where('id', '<', $inspection->id)->max('id');
+        $previousResults = DB::table('hams_inspection_results')->where('inspection_id', $previous)->pluck('result', 'asset_id');
+        $now = DB::table('assets')->whereIn('assets.id', DB::table('hams_inspection_results')->where('inspection_id', $inspection->id)->select('asset_id'))
+            ->leftJoin('status_labels', 'status_labels.id', '=', 'assets.status_id')
+            ->leftJoin('locations as room', fn ($join) => $join->on('room.id', '=', 'assets.location_id')->where('room.hams_type', 'room'))
+            ->get(['assets.id', 'assets.location_id', 'assets.deleted_at', 'status_labels.archived', 'room.hams_room_number'])->keyBy('id');
+
+        $results = DB::table('hams_inspection_results')->where('inspection_id', $inspection->id)->get()
+            ->each(function ($result) use ($previousResults, $now, $inspection) {
+                $result->previous = $previousResults[$result->asset_id] ?? null;
+                $result->changed = $result->previous !== null && $result->previous !== $result->result;
+                $asset = $now[$result->asset_id] ?? null;
+                // Shown next to the recorded result, which itself never changes.
+                $result->now = match (true) {
+                    ! $asset || $asset->deleted_at || $asset->archived => trans('hams/inspections.now_retired'),
+                    (int) $asset->location_id !== (int) $inspection->room_id => $asset->hams_room_number
+                        ? trans('hams/inspections.now_in_room', ['room' => $asset->hams_room_number]) : trans('hams/inspections.now_not_in_a_room'),
+                    default => null,
+                };
+            })
+            // New Defective or Missing first, then other changes, then the rest; by tag within each.
+            ->sortBy([
+                fn ($a, $b) => $this->changeRank($a) <=> $this->changeRank($b),
+                fn ($a, $b) => [strlen($a->asset_tag), $a->asset_tag] <=> [strlen($b->asset_tag), $b->asset_tag],
+            ])->values();
+
+        return view('hams.inspections.show', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'inspection' => $inspection,
+            'room' => $this->room($inspection->room_id),
+            'results' => $results,
+            'hasPrevious' => $previous !== null,
+        ]);
+    }
+
+    private function changeRank(object $result): int
+    {
+        return match (true) {
+            $result->changed && $result->result !== 'working' => 0,
+            $result->changed => 1,
+            default => 2,
+        };
+    }
+
+    /**
+     * Each asset's latest inspection result and when it was submitted, for the property's assets.
+     */
+    public static function latestConditions(int $property): QueryBuilder
+    {
+        return DB::table('hams_inspection_results as r')->join('hams_inspections as i', 'i.id', '=', 'r.inspection_id')
+            ->whereIn('r.id', DB::table('hams_inspection_results')->selectRaw('MAX(id)')->where('company_id', $property)->groupBy('asset_id'))
+            ->select(['r.asset_id', 'r.result as condition', 'i.submitted_at as condition_at']);
+    }
+
+    private function newChecklist(int $property, int $room): int
+    {
+        $user = auth()->user();
+
+        return DB::table('hams_room_checklists')->insertGetId([
+            'company_id' => $property,
+            'room_id' => $room,
+            'opened_by' => $user->id,
+            'opened_by_name' => $user->display_name ?: $user->getFullNameAttribute(),
+            'asset_ids' => json_encode($this->roomAssets($property, $room)->pluck('id')),
+            'opened_at' => now(),
+        ]);
+    }
+
+    /**
+     * A checklist of the user's property that the user opened; anything else is "not found".
+     */
+    private function ownChecklist(int $property, int $checklist): object
+    {
+        $checklist = DB::table('hams_room_checklists')->where('id', $checklist)->where('company_id', $property)
+            ->where('opened_by', auth()->id())->first();
+        abort_unless($checklist, 404);
+
+        return $checklist;
+    }
+
+    private function room(int $room): object
+    {
+        return DB::table('locations as room')->join('locations as floor', 'floor.id', '=', 'room.parent_id')
+            ->where('room.id', $room)->first(['room.hams_room_number', 'room.name', 'floor.id as floor_id', 'floor.name as floor']);
+    }
+
+    /**
+     * Rooms of a floor that can be inspected, with when each was last inspected and whether it is due.
+     */
+    private function rooms(int $property, int $floor, int $intervalDays): Collection
+    {
+        $rooms = DB::table('locations')->where('company_id', $property)->where('parent_id', $floor)->where('hams_type', 'room')
+            ->whereNull('deleted_at')->where('hams_out_of_service', false)
+            ->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key')
+            ->get(['id', 'hams_room_number', 'name']);
+        $lastInspected = DB::table('hams_inspections')->whereIn('room_id', $rooms->pluck('id'))->groupBy('room_id')
+            ->selectRaw('room_id, max(submitted_at) as last_inspected')->pluck('last_inspected', 'room_id');
+
+        return $rooms->each(function ($room) use ($intervalDays, $lastInspected) {
+            $last = $lastInspected[$room->id] ?? null;
+            $room->last_inspected_at = $last ? now()->parse($last) : null;
+            $room->due = ! $last || $room->last_inspected_at->lte(now()->subDays($intervalDays));
+        });
+    }
+
+    private function inspectableRoom(int $property, int $room): object
+    {
+        $room = DB::table('locations')->where('id', $room)->where('company_id', $property)->where('hams_type', 'room')
+            ->whereNull('deleted_at')->where('hams_out_of_service', false)->first(['id']);
+        abort_unless($room, 404);
+
+        return $room;
+    }
+
+    /**
+     * Active assets of a room in a fixed order: by type, then tag (shorter tags first), then id.
+     */
+    private function roomAssets(int $property, int $room): Collection
+    {
+        return $this->assetQuery($property)->where('assets.location_id', $room)
+            ->orderBy('categories.name')->orderByRaw('LENGTH(assets.asset_tag)')->orderBy('assets.asset_tag')->orderBy('assets.id')
+            ->get();
+    }
+
+    private function assetQuery(int $property): QueryBuilder
+    {
+        return DB::table('assets')->where('assets.company_id', $property)->whereNull('assets.deleted_at')
+            ->leftJoin('models', 'models.id', '=', 'assets.model_id')
+            ->leftJoin('categories', 'categories.id', '=', 'models.category_id')
+            ->leftJoin('status_labels', 'status_labels.id', '=', 'assets.status_id')
+            // Retired assets are not inspected.
+            ->where(fn ($query) => $query->whereNull('status_labels.archived')->orWhere('status_labels.archived', 0))
+            ->select(['assets.id', 'assets.asset_tag', 'assets.hams_old_label', 'models.name as model', 'categories.name as type']);
+    }
+}

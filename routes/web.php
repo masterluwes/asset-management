@@ -1142,6 +1142,18 @@ Route::middleware(['auth'])->prefix('asset-registry/{asset}')->whereNumber('asse
 Route::middleware(['auth'])->get('room-assets', [\App\Http\Controllers\HamsAssetController::class, 'rooms'])
     ->name('hams.assets.rooms');
 
+// Room inspections of the signed-in user's property; the controller enforces role and property.
+Route::middleware(['auth'])->prefix('inspections')->name('hams.inspections.')
+    ->controller(\App\Http\Controllers\HamsInspectionController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::patch('interval', 'updateInterval')->name('interval');
+        Route::post('rooms/{room}', 'open')->whereNumber('room')->name('open');
+        Route::get('checklists/{checklist}', 'checklist')->whereNumber('checklist')->name('checklist');
+        Route::post('checklists/{checklist}', 'submit')->whereNumber('checklist')->name('submit');
+        Route::get('rooms/{room}/history', 'history')->whereNumber('room')->name('history');
+        Route::get('{inspection}', 'show')->whereNumber('inspection')->name('show');
+    });
+
 // HAMS workspace, locked to the signed-in user's role (see User::hamsRole()).
 Route::middleware(['auth'])->get('workspace', function () {
     $role = auth()->user()->hamsRole();

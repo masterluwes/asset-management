@@ -1,0 +1,29 @@
+@extends('hams.inspections.layout')
+@section('inspection')
+    @php($at = now()->parse($inspection->submitted_at))
+    <div class="page-head">
+        <h1>{{ trans('hams/inspections.inspection_title', ['room' => $room->hams_room_number]) }}</h1>
+        <span>{{ $property->name }} &middot; {{ $room->floor }}</span>
+    </div>
+    <a class="button" href="{{ route('hams.inspections.history', $inspection->room_id) }}">{{ trans('hams/inspections.back_to_history') }}</a>
+    <p class="location-intro">{{ trans('hams/inspections.inspected_by', ['name' => $inspection->inspector_name, 'date' => $at->format('M j, Y'), 'time' => $at->format('g:i A')]) }}</p>
+    @unless ($hasPrevious)<p class="location-intro">{{ trans('hams/inspections.first_inspection') }}</p>@endunless
+
+    <section class="panel">
+        <ul class="checklist">
+            @foreach ($results as $result)
+                <li class="checklist-item recorded-result @if ($result->changed) changed @endif">
+                    <strong>{{ $result->asset_tag }}</strong>
+                    <span>{{ $result->model_name }}</span>
+                    <span class="result-badge result-{{ $result->result }}">{{ trans('hams/inspections.results.'.$result->result) }}</span>
+                    @if ($result->changed)<span class="changed-badge">{{ trans('hams/inspections.changed') }}</span>@endif
+                    @if ($hasPrevious)
+                        <small>{{ $result->previous ? trans('hams/inspections.previous', ['result' => trans('hams/inspections.results.'.$result->previous)]) : trans('hams/inspections.previous_none') }}</small>
+                    @endif
+                    @if ($result->note)<small class="recorded-note">{{ $result->note }}</small>@endif
+                    @if ($result->now)<small class="now-note">{{ $result->now }}</small>@endif
+                </li>
+            @endforeach
+        </ul>
+    </section>
+@stop

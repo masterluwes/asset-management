@@ -89,6 +89,7 @@
                                 </td>
                                 <td data-label="{{ trans('hams/assets.status') }}">
                                     <span class="inventory-condition" data-working="{{ $asset->retired ? 'false' : 'true' }}">{{ $asset->status }}</span>
+                                    @include('hams.inspections.condition', ['condition' => $asset->condition ? $asset : null])
                                 </td>
                             </tr>
                         @endforeach

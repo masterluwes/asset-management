@@ -12,6 +12,7 @@
                 'locations' => route('hams.locations.index'),
                 'assets' => $hamsRole === 'property' ? route('hams.assets.index') : null,
                 'roomAssets' => $hamsRole === 'staff' ? route('hams.assets.rooms') : null,
+                'inspections' => in_array($hamsRole, ['property', 'staff'], true) ? route('hams.inspections.index') : null,
             ]) : array_filter([
                 'profile' => route('profile'),
                 'personalAssets' => route('view-assets'),

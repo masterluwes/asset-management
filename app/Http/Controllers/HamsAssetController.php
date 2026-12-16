@@ -193,6 +193,7 @@ class HamsAssetController extends Controller
             ->leftJoin('models', 'models.id', '=', 'assets.model_id')
             ->leftJoin('categories', 'categories.id', '=', 'models.category_id')
             ->leftJoin('status_labels', 'status_labels.id', '=', 'assets.status_id')
+            ->leftJoinSub(HamsInspectionController::latestConditions($property), 'latest', 'latest.asset_id', '=', 'assets.id')
             ->when($roomsOnly, fn ($query) => $query->whereNotNull('room.id'))
             ->when($filters['floor'], fn ($query, $id) => $query->where('floor.id', $id))
             ->when($filters['room'], fn ($query, $id) => $query->where('room.id', $id))
@@ -215,7 +216,7 @@ class HamsAssetController extends Controller
                 'assets.id', 'assets.asset_tag', 'assets.serial', 'assets.hams_old_label', 'assets.name',
                 'models.name as model', 'categories.name as type', 'status_labels.name as status',
                 'status_labels.archived as retired', 'room.hams_room_number as room', 'room.name as room_name',
-                'floor.name as floor',
+                'floor.name as floor', 'latest.condition', 'latest.condition_at',
             ])
             ->paginate(self::PER_PAGE)->withQueryString();
 

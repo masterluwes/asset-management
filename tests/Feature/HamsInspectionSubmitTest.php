@@ -1,0 +1,224 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Tests\Support\BuildsHamsRooms;
+use Tests\TestCase;
+
+class HamsInspectionSubmitTest extends TestCase
+{
+    use BuildsHamsRooms;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpHamsRooms();
+    }
+
+    private function openedChecklist(int $room): int
+    {
+        $this->open($room);
+
+        return (int) DB::table('hams_room_checklists')->latest('id')->value('id');
+    }
+
+    private function submit(int $checklist, array $payload): TestResponse
+    {
+        return $this->post(route('hams.inspections.submit', $checklist), $payload);
+    }
+
+    public function test_staff_submit_saves_every_result_with_the_server_inspector_time_and_asset_snapshot(): void
+    {
+        $this->freezeSecond();
+        $inspector = $this->member($this->property);
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $minibar = $this->asset($room, 'MB-1', ['model_id' => $this->minibar]);
+        $checklist = $this->openedChecklist($room);
+
+        $this->submit($checklist, [
+            'results' => [$tv => 'working', $minibar => 'defective'],
+            'notes' => [$minibar => 'Door does not close'],
+            // Sent by a tampered phone; the server must ignore them.
+            'inspector_id' => 999, 'submitted_at' => '2020-01-01 00:00:00',
+        ])->assertRedirect(route('hams.inspections.index', ['floor' => $this->floor]));
+
+        $inspection = DB::table('hams_inspections')->sole();
+        $this->assertSame($inspector->id, (int) $inspection->inspector_id);
+        $this->assertSame('Ana Cruz', $inspection->inspector_name);
+        $this->assertSame('staff', $inspection->inspector_role);
+        $this->assertSame(now()->toDateTimeString(), $inspection->submitted_at);
+        $this->assertDatabaseHas('hams_inspection_results', ['inspection_id' => $inspection->id, 'asset_id' => $tv,
+            'result' => 'working', 'note' => null, 'asset_tag' => 'TV-1', 'model_name' => 'Samsung 43"', 'room_number' => '301', 'floor_name' => 'Floor 3']);
+        $this->assertDatabaseHas('hams_inspection_results', ['asset_id' => $minibar, 'result' => 'defective',
+            'note' => 'Door does not close', 'model_name' => 'Dometic Mini']);
+    }
+
+    public function test_submit_is_refused_while_any_asset_has_no_result_and_nothing_is_saved(): void
+    {
+        $this->member($this->property);
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $missingResult = $this->asset($room, 'TV-2');
+        $checklist = $this->openedChecklist($room);
+
+        $this->submit($checklist, ['results' => [$tv => 'working']])->assertSessionHasErrors("results.$missingResult")
+            ->assertSessionMissing('success');
+
+        $this->assertDatabaseCount('hams_inspections', 0);
+        $this->assertDatabaseCount('hams_inspection_results', 0);
+    }
+
+    public function test_only_working_defective_or_missing_are_accepted(): void
+    {
+        $this->member($this->property);
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+
+        $this->submit($this->openedChecklist($room), ['results' => [$tv => 'n/a']])->assertSessionHasErrors("results.$tv");
+        $this->assertDatabaseCount('hams_inspections', 0);
+    }
+
+    public function test_a_note_sent_as_a_list_is_refused_and_the_checklist_still_opens(): void
+    {
+        $this->member($this->property);
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $checklist = $this->openedChecklist($room);
+
+        $this->from(route('hams.inspections.checklist', $checklist))
+            ->submit($checklist, ['results' => [$tv => 'working'], 'notes' => [$tv => ['a', 'b']]])
+            ->assertSessionHasErrors("notes.$tv");
+        $this->get(route('hams.inspections.checklist', $checklist))->assertOk();
+        $this->assertDatabaseCount('hams_inspections', 0);
+    }
+
+    public function test_a_repeated_submit_never_saves_a_second_copy(): void
+    {
+        $this->member($this->property);
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $checklist = $this->openedChecklist($room);
+
+        $this->submit($checklist, ['results' => [$tv => 'working']])->assertRedirect();
+        $this->submit($checklist, ['results' => [$tv => 'missing']])->assertRedirect();
+
+        $this->assertDatabaseCount('hams_inspections', 1);
+        $this->assertDatabaseHas('hams_inspection_results', ['asset_id' => $tv, 'result' => 'working']);
+        $this->assertDatabaseCount('hams_inspection_results', 1);
+    }
+
+    public function test_a_room_that_changed_after_opening_stops_the_submit_and_keeps_the_entered_results(): void
+    {
+        $this->member($this->property);
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $movedAway = $this->asset($room, 'TV-2');
+        $checklist = $this->openedChecklist($room);
+        $this->asset($room, 'TV-3');
+        DB::table('assets')->where('id', $movedAway)->update(['location_id' => $this->room('302')]);
+
+        $response = $this->submit($checklist, ['results' => [$tv => 'defective', $movedAway => 'working'], 'notes' => [$tv => 'Cracked']]);
+
+        $fresh = (int) DB::table('hams_room_checklists')->latest('id')->value('id');
+        $this->assertNotSame($checklist, $fresh);
+        $response->assertRedirect(route('hams.inspections.checklist', $fresh))
+            ->assertSessionHas('roomChanged', ['added' => ['TV-3'], 'removed' => ['TV-2']])
+            ->assertSessionHasInput("results.$tv", 'defective')
+            ->assertSessionHasInput("notes.$tv", 'Cracked')
+            ->assertSessionMissing('success');
+        $this->assertDatabaseCount('hams_inspections', 0);
+    }
+
+    public function test_an_empty_room_has_nothing_to_submit(): void
+    {
+        $this->member($this->property);
+
+        $this->submit($this->openedChecklist($this->room('301')), [])->assertSessionHasErrors('results');
+        $this->assertDatabaseCount('hams_inspections', 0);
+    }
+
+    public function test_a_submitted_room_is_no_longer_due_and_shows_when_it_was_inspected(): void
+    {
+        $this->member($this->property);
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $this->submit($this->openedChecklist($room), ['results' => [$tv => 'working']]);
+
+        $picked = $this->get(route('hams.inspections.index', ['floor' => $this->floor]))->viewData('rooms')->first();
+
+        $this->assertFalse($picked->due);
+        $this->assertTrue($picked->last_inspected_at->isToday());
+    }
+
+    public function test_each_asset_shows_its_latest_condition_and_flags_defective_or_missing_for_a_defect_report(): void
+    {
+        $this->member($this->property, 'Property Admin');
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $minibar = $this->asset($room, 'MB-1', ['model_id' => $this->minibar]);
+        $this->submit($this->openedChecklist($room), ['results' => [$tv => 'defective', $minibar => 'working']]);
+        $this->submit($this->openedChecklist($room), ['results' => [$tv => 'working', $minibar => 'missing']]);
+
+        $this->get(route('hams.assets.index'))->assertOk()
+            ->assertSeeInOrder(['MB-1', 'Last inspection: Missing', 'Needs defect report', 'TV-1', 'Last inspection: Working']);
+        $this->followingRedirects()->open($room)
+            ->assertSeeInOrder(['MB-1', 'Last inspection: Missing', 'Needs defect report', 'TV-1', 'Last inspection: Working']);
+    }
+
+    public function test_a_checklist_of_another_user_or_role_cannot_be_submitted(): void
+    {
+        $this->member($this->property, 'Staff', 'Ben');
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $checklist = $this->openedChecklist($room);
+
+        $this->member($this->property, 'Staff', 'Ana');
+        $this->submit($checklist, ['results' => [$tv => 'working']])->assertNotFound();
+
+        $this->member($this->property, 'Maintenance Personnel');
+        $this->submit($checklist, ['results' => [$tv => 'working']])->assertForbidden();
+
+        $this->assertDatabaseCount('hams_inspections', 0);
+    }
+
+    public function test_a_user_of_another_property_cannot_view_or_submit_the_checklist(): void
+    {
+        $this->member($this->property, 'Staff', 'Ben');
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $checklist = $this->openedChecklist($room);
+
+        $this->member($this->property('CEB'));
+
+        $this->get(route('hams.inspections.checklist', $checklist))->assertNotFound();
+        $this->submit($checklist, ['results' => [$tv => 'working']])->assertNotFound();
+        $this->assertDatabaseCount('hams_inspections', 0);
+    }
+
+    public function test_a_room_set_out_of_service_after_opening_cannot_be_inspected(): void
+    {
+        $this->member($this->property);
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $checklist = $this->openedChecklist($room);
+
+        DB::table('locations')->where('id', $room)->update(['hams_out_of_service' => true]);
+        $this->get(route('hams.inspections.checklist', $checklist))->assertNotFound();
+        $this->submit($checklist, ['results' => [$tv => 'working']])->assertNotFound();
+        $this->assertDatabaseCount('hams_inspections', 0);
+    }
+
+    public function test_a_submitted_checklist_is_read_only(): void
+    {
+        $this->member($this->property);
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $checklist = $this->openedChecklist($room);
+        $this->submit($checklist, ['results' => [$tv => 'working']]);
+
+        $this->get(route('hams.inspections.checklist', $checklist))->assertRedirect(route('hams.inspections.index', ['floor' => $this->floor]));
+    }
+}
