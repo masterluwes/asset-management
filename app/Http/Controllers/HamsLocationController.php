@@ -63,7 +63,9 @@ class HamsLocationController extends Controller
     {
         return (bool) $location->hams_used || DB::table('assets')
             ->where(fn ($query) => $query->where('location_id', $location->id)->orWhere('rtd_location_id', $location->id))
-            ->exists();
+            ->exists()
+            // An inspected room stays, even after its assets moved out (TI2-151).
+            || DB::table('hams_inspections')->where('room_id', $location->id)->exists();
     }
 
     public static function roomKey(string $number): string

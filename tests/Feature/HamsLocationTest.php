@@ -145,6 +145,18 @@ class HamsLocationTest extends TestCase
         $this->assertDatabaseHas('hams_location_history', ['location_id' => $used, 'action' => 'Room set out of service']);
     }
 
+    public function test_an_inspected_room_is_kept_after_its_assets_moved_out()
+    {
+        $property = $this->property('MNL-01');
+        $this->member($property);
+        $room = $this->room($this->floor('1'), '101');
+        DB::table('hams_inspections')->insert(['company_id' => $property, 'room_id' => $room, 'checklist_id' => 1,
+            'inspector_id' => 1, 'inspector_name' => 'Ana', 'inspector_role' => 'staff', 'submitted_at' => now()]);
+
+        $this->delete('/floors-and-rooms/rooms/'.$room)->assertSessionHasErrors('room');
+        $this->assertDatabaseHas('locations', ['id' => $room, 'deleted_at' => null]);
+    }
+
     public function test_other_properties_are_refused_and_logged()
     {
         config(['logging.channels.security' => ['driver' => 'monolog', 'handler' => TestHandler::class]]);
