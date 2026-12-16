@@ -23,6 +23,9 @@
                 'settings' => auth()->user()->isSuperUser() ? route('settings.index') : null,
             ])),
             'name' => auth()->user()->display_name ?: auth()->user()->getFullNameAttribute(),
+            // Shown on the sidebar's property card; null for a Super Admin, who works across properties.
+            'property' => optional(auth()->user()->companies()->whereNotNull('property_code')->first(['companies.name', 'companies.property_code']),
+                fn ($hotel) => $hotel->name.' · '.$hotel->property_code),
             'logout' => route('logout.post'),
             'csrf' => csrf_token(),
         ]) }};

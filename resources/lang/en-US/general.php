@@ -945,6 +945,8 @@ return [
         'staff' => 'Staff',
         'maintenance' => 'Maintenance Personnel',
     ],
+    'hams_account_menu' => 'Account menu',
+    'hams_all_properties' => 'All properties',
     'hams_add_asset' => 'Add asset',
     'hams_more' => 'More tools',
     'hams_recent' => 'Recently updated assets',

@@ -1,4 +1,4 @@
-@extends('layouts.hams')
+@extends('hams.shell')
 
 @section('title', trans('hams.revoke_access'))
 
@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="{{ url('hams/access.css') }}">
 @endpush
 
-@section('content')
+@section('shell')
 <main id="main" class="access" tabindex="-1">
     <header class="page-head">
         <div>

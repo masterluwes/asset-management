@@ -131,7 +131,7 @@ class HamsPropertyTest extends TestCase
             $this->asAccount($user)->get('/properties')->assertForbidden();
             $this->post('/properties', [])->assertForbidden();
             $this->patch('/properties/'.$id, [])->assertForbidden();
-            $this->get('/workspace')->assertOk()->assertDontSee('Manila Hotel');
+            $this->get('/workspace')->assertOk()->assertDontSee('Property directory')->assertDontSee('Add property');
         }
         $this->asAccount($admin)->get('/hardware')->assertForbidden();
         $this->get('/properties/'.$id)->assertOk()->assertSee($manager->username)->assertSee($staff->username);
