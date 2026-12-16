@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Read-only history (FR-10): the database refuses any change to what a history entry records (what was done, by whom,
  * their role, when, the property, the note and details), whoever sends the statement. Snipe-IT can still move entries
- * to the kept user when users are merged (item_id, target_id), fill in a missing property and add details, never
+ * to the kept user when users are merged and rename the record type (item_id, item_type, target_id), fill in a missing property and add details, never
  * rewrite or remove them.
  */
 return new class extends Migration
@@ -18,7 +18,7 @@ return new class extends Migration
             return;
         }
         $prefix = DB::getTablePrefix();
-        $changed = implode(' OR ', array_map(fn (string $column) => "NOT (OLD.$column <=> NEW.$column)", ['action_type', 'item_type', 'created_by', 'hams_role', 'note', 'created_at', 'action_date']))
+        $changed = implode(' OR ', array_map(fn (string $column) => "NOT (OLD.$column <=> NEW.$column)", ['action_type', 'created_by', 'hams_role', 'note', 'created_at', 'action_date']))
             // Snipe-IT fills in a missing property, and adds details to an entry (a user's company or group change).
             .' OR (OLD.company_id IS NOT NULL AND NOT (OLD.company_id <=> NEW.company_id))'
             .' OR (OLD.log_meta IS NOT NULL AND NOT (OLD.log_meta <=> NEW.log_meta) AND NOT (CASE WHEN JSON_VALID(OLD.log_meta) AND JSON_VALID(NEW.log_meta)'

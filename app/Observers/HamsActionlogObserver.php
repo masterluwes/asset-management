@@ -17,7 +17,7 @@ class HamsActionlogObserver
     /**
      * What a history entry records; the database refuses changes to the same columns.
      */
-    public const FACTS = ['action_type', 'item_type', 'created_by', 'hams_role', 'company_id', 'note', 'log_meta', 'created_at', 'action_date'];
+    public const FACTS = ['action_type', 'created_by', 'hams_role', 'company_id', 'note', 'log_meta', 'created_at', 'action_date'];
 
     private static bool $hasColumn = false;
 
