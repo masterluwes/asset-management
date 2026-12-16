@@ -1122,6 +1122,18 @@ Route::middleware(['auth'])->prefix('floors-and-rooms')->name('hams.locations.')
         Route::delete('rooms/{room}', 'destroyRoom')->whereNumber('room')->name('rooms.destroy');
     });
 
+// My profile of any HAMS account (TI2-23): details, password, email and devices; the controller enforces the role.
+Route::middleware(['auth'])->prefix('my-profile')->name('hams.account.')
+    ->controller(\App\Http\Controllers\HamsAccountController::class)->group(function () {
+        Route::get('/', 'show')->name('show');
+        Route::patch('/', 'updateProfile')->name('profile');
+        Route::post('password', 'updatePassword')->name('password');
+        Route::post('email', 'requestEmailChange')->middleware('throttle:6,60')->name('email');
+        Route::get('email/confirm', 'confirmEmailChange')->middleware('signed')->name('email.confirm');
+        Route::delete('devices', 'signOutOtherDevices')->name('devices.others');
+        Route::delete('devices/{device}', 'signOutDevice')->where('device', '[A-Za-z0-9]+')->name('devices.destroy');
+    });
+
 // Searchable asset list of the signed-in user's property; the controller enforces role and property.
 Route::middleware(['auth'])->get('asset-registry', [\App\Http\Controllers\HamsAssetController::class, 'index'])
     ->name('hams.assets.index');

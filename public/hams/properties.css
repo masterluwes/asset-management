@@ -76,3 +76,15 @@ td.location-actions {padding:8px}
 }
 @media(max-width:1100px){.directory-grid{grid-template-columns:minmax(0,1fr)}.directory-grid #create:target{grid-row:1}}
 @media(max-width:650px){.top-left {font-size:12px;gap:6px}.top .button{padding:6px}.status-options a{padding:10px}}
+/* My profile (TI2-23) */
+.account-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px;align-items:start}
+.account-grid .register-panel {max-width:none}
+.account-facts {display:grid;gap:8px;margin:0}
+.account-facts div {display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px}
+.account-facts dt {color:var(--muted);font-weight:400}
+.account-facts dd {margin:0;overflow-wrap:anywhere}
+.device-list {list-style:none;margin:0;padding:0;display:grid}
+.device-list li {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.device-list li > div {display:grid;gap:2px;min-width:0}
+.device-list small {color:var(--muted);overflow-wrap:anywhere}
+.device-list .badge {justify-self:start;font-size:12px;padding:1px 8px;border-radius:999px;background:#daf4ed;color:#135448}
