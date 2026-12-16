@@ -6,6 +6,7 @@ use App\Helpers\Helper;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Foundation\Auth\ResetsPasswords;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -69,7 +70,8 @@ class ResetPasswordController extends Controller
         // A used or expired link shows a notice instead of a form that cannot work. An unknown account gets the
         // same page as a bad token, so this tells nobody which accounts exist.
         $user = User::where('username', User::usernameForSignIn($username))->where('activated', '1')->whereNotNull('email')->first();
-        $linkWorks = $user && $token && ($this->broker()->tokenExists($user, $token) || \Password::broker('invites')->tokenExists($user, $token));
+        $linkWorks = $user && $token && collect([$this->broker(), \Password::broker('invites')])
+            ->contains(fn ($broker) => $broker instanceof PasswordBroker && $broker->tokenExists($user, $token));
 
         return view('auth.passwords.reset')->with(['token' => $token, 'username' => $username, 'linkWorks' => $linkWorks]);
     }
