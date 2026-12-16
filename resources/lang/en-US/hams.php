@@ -137,6 +137,7 @@ return [
         'reason' => 'Reason',
         'times_in' => 'Times are shown in :zone.',
         'system' => 'System',
+        'superuser' => 'Superuser (break-glass)',
         'access_revoked' => '(access revoked)',
         'role_not_recorded' => 'Not recorded',
         'unknown_person' => 'Unknown person',

@@ -3,11 +3,13 @@
 namespace App\Providers;
 
 use App\Exceptions\SyncAdapterVendorException;
+use App\Models\Actionlog;
 use App\Models\Asset;
 use App\Models\Maintenance;
 use App\Models\Setting;
 use App\Models\SnipeSCIMConfig;
 use App\Observers\AssetObserver;
+use App\Observers\HamsActionlogObserver;
 use App\Observers\MaintenanceObserver;
 use App\Observers\SettingObserver;
 use App\View\Composers\ImpersonationBannerComposer;
@@ -138,6 +140,7 @@ class AppServiceProvider extends ServiceProvider
         Asset::observe(AssetObserver::class);
         Maintenance::observe(MaintenanceObserver::class);
         Setting::observe(SettingObserver::class);
+        Actionlog::observe(HamsActionlogObserver::class);
 
         // Defense against sync-adapter base URLs pointing at the vendor's
         // web console instead of their API. A wrong URL commonly returns
