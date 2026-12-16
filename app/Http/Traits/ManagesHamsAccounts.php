@@ -54,6 +54,8 @@ trait ManagesHamsAccounts
         $log->target_type = User::class;
         $log->target_id = $user->id;
         $log->created_by = auth()->id();
+        // The account's property, so the HAMS history can scope the entry (HamsActionlogObserver adds the role).
+        $log->company_id = $user->companies()->count() === 1 ? $user->companies()->value('companies.id') : null;
         $log->note = $reason;
         $log->log_meta = $changes ? json_encode($changes) : null;
         $log->logaction($type);

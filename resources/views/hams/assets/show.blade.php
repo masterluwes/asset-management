@@ -29,7 +29,7 @@
             </section>
 
             <section class="panel">
-                <header class="panel-head"><h2>{{ trans('hams/assets.history') }}</h2></header>
+                <header class="panel-head"><h2>{{ trans('hams/assets.history') }}</h2><a href="{{ route('hams.history.index', ['asset' => $asset->id]) }}">{{ trans('hams.history.full_history') }}</a></header>
                 @forelse ($history as $event)
                     <article class="event">
                         <strong>{{ $event->summary && $event->action === 'moved' ? $event->summary : trans('hams/assets.actions.'.$event->action) }}</strong>
