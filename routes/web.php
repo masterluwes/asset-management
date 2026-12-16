@@ -1132,6 +1132,7 @@ Route::middleware(['auth'])->post('asset-registry', [\App\Http\Controllers\HamsA
 Route::middleware(['auth'])->prefix('asset-registry/{asset}')->whereNumber('asset')->name('hams.assets.')
     ->controller(\App\Http\Controllers\HamsAssetRecordController::class)->group(function () {
         Route::get('/', 'show')->name('show');
+        Route::get('condition', 'condition')->name('condition');
         Route::get('edit', 'edit')->name('edit');
         Route::patch('/', 'update')->name('update');
         Route::post('move', 'move')->name('move');
