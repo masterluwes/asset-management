@@ -1099,7 +1099,8 @@ Route::withoutMiddleware(['web'])->get(
     [HealthController::class, 'get']
 )->name('health');
 
-Route::middleware(['auth', 'can:superuser'])->prefix('properties')->name('hams.properties.')
+// Property management is for the Super Admin role (User::hamsRole() === 'system'); HamsPropertyAccess enforces it.
+Route::middleware(['auth'])->prefix('properties')->name('hams.properties.')
     ->controller(\App\Http\Controllers\HamsPropertyController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'save')->name('store');

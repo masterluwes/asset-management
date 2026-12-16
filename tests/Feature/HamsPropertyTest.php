@@ -21,12 +21,21 @@ class HamsPropertyTest extends TestCase
 
     private function hotel(): int
     {
-        $this->asAccount(User::factory()->superuser()->create());
+        $this->asAccount($this->superAdmin());
         $this->post('/properties', ['name' => ' Manila Hotel ', 'code' => ' mnl-01 '])->assertRedirect();
         $this->assertDatabaseHas('companies', ['name' => 'Manila Hotel', 'property_code' => 'MNL-01',
             'property_active' => 1, 'parent_id' => null]);
 
         return DB::table('companies')->where('property_code', 'MNL-01')->value('id');
+    }
+
+    /** A real Super Admin: the "Super Admin" group, no property, not a Snipe-IT superuser. */
+    private function superAdmin(): User
+    {
+        $user = User::factory()->withoutCompany()->create(['permissions' => '{}']);
+        $user->groups()->attach(Group::firstOrCreate(['name' => 'Super Admin'], ['permissions' => '{}']));
+
+        return $user;
     }
 
     private function member(int $hotel, string $role = 'Staff'): User
@@ -99,8 +108,19 @@ class HamsPropertyTest extends TestCase
         $this->getJson('/api/v1/users/me')->assertOk();
     }
 
+    public function test_super_admin_lands_on_the_workspace_and_opens_properties()
+    {
+        $this->superAdmin()->forceFill(['username' => 'boss@hams.test', 'password' => Hash::make('local-test-only')])->saveQuietly();
+        $this->post('/login', ['username' => 'boss@hams.test', 'password' => 'local-test-only'])->assertRedirect('/workspace');
+        $this->get('/properties')->assertOk();
+
+        // The Snipe-IT superuser is the break-glass account: it keeps Snipe-IT's pages, not the HAMS property screens.
+        $this->asAccount(User::factory()->superuser()->create())->get('/properties')->assertForbidden();
+    }
+
     public function test_only_super_admin_can_manage_properties_and_revoke_members()
     {
+        $this->settings->enableMultipleFullCompanySupport();
         $id = $this->hotel();
         $admin = auth()->user();
         $manager = $this->member($id, 'Property Admin');
@@ -114,6 +134,7 @@ class HamsPropertyTest extends TestCase
             $this->get('/workspace')->assertOk()->assertDontSee('Manila Hotel');
         }
         $this->asAccount($admin)->get('/hardware')->assertForbidden();
+        $this->get('/properties/'.$id)->assertOk()->assertSee($manager->username)->assertSee($staff->username);
         $this->post("/properties/$id/members/$manager->id/revoke", ['reason' => 'Leaving'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertFalse($manager->fresh()->isActivated());
         $this->assertFalse($staff->fresh()->isActivated());
