@@ -72,11 +72,10 @@ class CreateInactiveUserWithoutPasswordTest extends TestCase
         $this->assertFalse(Hash::check('anything at all', $created->password));
     }
 
-    public function test_active_user_still_requires_a_password(): void
+    public function test_active_user_is_created_without_a_password_for_the_user_to_set(): void
     {
-        // Regression guard: the injection only fires when activated is
-        // falsy. An active user with an empty password must still fail
-        // validation.
+        // HAMS: admins never type a password. An active user is created with the
+        // noPassword sentinel and sets their own through the welcome email or a reset link.
         $actor = User::factory()->createUsers()->create();
 
         $this->actingAs($actor)
@@ -87,11 +86,11 @@ class CreateInactiveUserWithoutPasswordTest extends TestCase
                 'username' => 'active_needs_password',
                 'email' => 'active@example.test',
                 'activated' => '1',
-                // password deliberately omitted
             ])
-            ->assertSessionHasErrors('password');
+            ->assertSessionHasNoErrors();
 
-        $this->assertDatabaseMissing('users', ['username' => 'active_needs_password']);
+        $created = User::where('username', 'active_needs_password')->first();
+        $this->assertSame($created->noPassword(), $created->password);
     }
 
     public function test_strict_complexity_rules_do_not_block_no_password_deactivated_create(): void
@@ -124,12 +123,10 @@ class CreateInactiveUserWithoutPasswordTest extends TestCase
         $this->assertDatabaseHas('users', ['username' => 'strict_no_password', 'activated' => 0]);
     }
 
-    public function test_inactive_user_with_a_password_still_gets_it_bcrypted(): void
+    public function test_password_typed_by_an_admin_is_ignored(): void
     {
-        // If the operator DOES supply a password even for an inactive
-        // user (say they plan to activate later), we should NOT overwrite
-        // it with the sentinel. The provided password gets hashed
-        // normally.
+        // HAMS: a password an admin sends with the create form is never stored;
+        // only the user sets it, through the welcome email or a reset link.
         $actor = User::factory()->createUsers()->create();
 
         $this->actingAs($actor)
@@ -148,7 +145,7 @@ class CreateInactiveUserWithoutPasswordTest extends TestCase
         $created = User::where('username', 'inactive_with_password')->first();
 
         $this->assertNotNull($created);
-        $this->assertNotSame($created->noPassword(), $created->password);
-        $this->assertTrue(Hash::check('RealPassword_1234!', $created->password));
+        $this->assertSame($created->noPassword(), $created->password);
+        $this->assertFalse(Hash::check('RealPassword_1234!', $created->password));
     }
 }

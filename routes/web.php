@@ -41,6 +41,7 @@ use App\Http\Controllers\SuppliersController;
 use App\Http\Controllers\SyncAdapterController;
 use App\Http\Controllers\UnacceptedAcceptancesController;
 use App\Http\Controllers\UploadedFilesController;
+use App\Http\Controllers\Users\PropertyAccessController;
 use App\Http\Controllers\ViewAssetsController;
 use App\Livewire\Importer;
 use App\Models\MaintenanceType;
@@ -1181,6 +1182,21 @@ Route::middleware(['auth'])->get('workspace', function () {
         'recentAssets' => $inventory->with('model')->reorder('assets.updated_at', 'desc')->orderByDesc('assets.id')->limit(6)->get(),
     ]);
 })->name('hams.workspace');
+
+// HAMS Super Admin user access: invite Property Admins, revoke and restore accounts.
+Route::middleware(['auth', 'can:manage-property-access'])->prefix('workspace/access')->name('hams.access.')->group(function () {
+    Route::get('/', [PropertyAccessController::class, 'index'])->name('index')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')
+            ->push(trans('hams.user_access'), route('hams.access.index')));
+    Route::post('/', [PropertyAccessController::class, 'store'])->name('store');
+    Route::post('{user}/resend', [PropertyAccessController::class, 'resend'])->name('resend');
+    Route::get('{user}/revoke', [PropertyAccessController::class, 'confirmRevoke'])->name('revoke.confirm')
+        ->breadcrumbs(fn (Trail $trail, $user) => $trail->parent('hams.access.index')
+            ->push(trans('hams.revoke_access'), route('hams.access.revoke.confirm', $user)));
+    Route::post('{user}/revoke', [PropertyAccessController::class, 'revoke'])->name('revoke');
+    Route::post('{user}/restore', [PropertyAccessController::class, 'restore'])->name('restore');
+    Route::post('{user}/property-admin', [PropertyAccessController::class, 'assignPropertyAdmin'])->name('property-admin');
+});
 
 Route::middleware(['auth'])->get(
     '/',

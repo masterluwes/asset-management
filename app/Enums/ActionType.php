@@ -34,6 +34,12 @@ enum ActionType: string
     case Impersonated = 'impersonated';
     case StoppedImpersonating = 'stopped impersonating';
 
+    // HAMS account access
+    case Invited = 'invited';
+    case AccessRevoked = 'access revoked';
+    case AccessRestored = 'access restored';
+    case RoleChanged = 'role changed';
+
     // Licenses
     case DeleteSeats = 'delete seats';
     case AddSeats = 'add seats';

@@ -5,12 +5,13 @@
 
 @push('head')
     @include('hams.session', ['hamsRole' => $role])
-    <script defer src="{{ url('hams/navigation.js') }}"></script>
-    <script defer src="{{ url('hams/inventory-data.js') }}"></script>
-    <script defer src="{{ url('hams/sample-inventory.js') }}"></script>
-    <script defer src="{{ url('hams/screens.js') }}"></script>
-    <script defer src="{{ url('hams/workflows.js') }}"></script>
-    <script defer src="{{ url('hams/workspace.js') }}"></script>
+    <script>
+        window.hamsSession.accessUrl = {{ Illuminate\Support\Js::from(auth()->user()->can('manage-property-access') ? route('hams.access.index') : null) }};
+    </script>
+    {{-- The file time in the URL makes browsers fetch a script again after it changes. --}}
+    @foreach (['navigation', 'inventory-data', 'sample-inventory', 'screens', 'workflows', 'workspace'] as $script)
+        <script defer src="{{ url('hams/'.$script.'.js') }}?v={{ filemtime(public_path('hams/'.$script.'.js')) }}"></script>
+    @endforeach
 @endpush
 
 @section('content')

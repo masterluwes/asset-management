@@ -187,7 +187,7 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
         'last_name' => 'nullable|string|max:191',
         'display_name' => 'nullable|string|max:191',
         'username' => 'required|string|min:1|unique_undeleted|max:191',
-        'email' => 'email|nullable|max:191',
+        'email' => 'email|nullable|max:191|unique_undeleted',
         'password' => 'required|min:8',
         'locale' => 'max:10|nullable',
         'website' => 'url|nullable|max:191',
@@ -1034,22 +1034,47 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
     /**
      * HAMS workspace role key (as used in public/hams/navigation.js), taken from the
      * user's permission group, or null for users outside HAMS.
+     *
+     * A Snipe-IT superuser is the break-glass system account, not one of the four roles,
+     * so it gets null and uses the Snipe-IT admin pages.
      */
     public function hamsRole(): ?string
     {
         if ($this->isSuperUser()) {
-            return 'system';
+            return null;
         }
 
         $groups = $this->groups->pluck('name');
 
-        foreach (['Property Admin' => 'property', 'Maintenance Personnel' => 'maintenance', 'Staff' => 'staff'] as $group => $role) {
+        foreach (['Super Admin' => 'system', 'Property Admin' => 'property', 'Maintenance Personnel' => 'maintenance', 'Staff' => 'staff'] as $group => $role) {
             if ($groups->contains($group)) {
                 return $role;
             }
         }
 
         return null;
+    }
+
+    /**
+     * HAMS account status: revoked accounts cannot sign in, invited ones have never signed in.
+     */
+    public function hamsStatus(): string
+    {
+        if (! $this->activated) {
+            return 'revoked';
+        }
+
+        return $this->last_login ? 'active' : 'invited';
+    }
+
+    /**
+     * Cancels every unused invite and forgot-password link sent to this user.
+     */
+    public function forgetPasswordLinks(): void
+    {
+        foreach ([config('auth.passwords.users.table'), config('auth.passwords.invites.table')] as $table) {
+            DB::table($table)->where('email', $this->getEmailForPasswordReset())->delete();
+        }
     }
 
     public function canImpersonate(): bool
@@ -2051,7 +2076,6 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
      * @since  [v2.0]
      *
      * @param  string  $query
-     * @return string
      */
     /**
      * The MySQL/MariaDB default collation utf8mb4_unicode_ci folds accents
@@ -2067,6 +2091,21 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
      * null otherwise. (This was previously just bite-for-bite, but most IdPs are
      * case-insensitive, so we normalize to lowercase before comparing.)
      */
+    /**
+     * HAMS: the sign-in name may be a username or an email. A matching username wins; an email
+     * is turned into its account's username only when exactly one account has that email.
+     */
+    public static function usernameForSignIn(string $input): string
+    {
+        if ($input === '' || self::where('username', $input)->exists()) {
+            return $input;
+        }
+
+        $usernames = self::where('email', $input)->limit(2)->pluck('username');
+
+        return $usernames->count() === 1 ? (string) $usernames->first() : $input;
+    }
+
     public static function verifyExactUsernameMatch(?self $user, string $expected): ?self
     {
         if ($user === null) {

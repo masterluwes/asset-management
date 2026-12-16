@@ -16,6 +16,11 @@ abstract class SharedListPolicy extends SnipePermissionsPolicy
 
     public function before(User $user, $ability, $item)
     {
+        // The HAMS Super Admin role is a permission group, not a superuser, so Gate::before() does not let it through.
+        if ($user->hamsRole() === 'system' && in_array($ability, self::SUPER_ADMIN_ONLY_ABILITIES, true)) {
+            return true;
+        }
+
         if (Company::isFullMultipleCompanySupportEnabled() && in_array($ability, self::SUPER_ADMIN_ONLY_ABILITIES, true)) {
             return false;
         }

@@ -51,7 +51,7 @@ class CreateUserToolTest extends TestCase
         $this->assertIsInt($content['id']);
     }
 
-    public function test_hashes_password_when_provided()
+    public function test_ignores_password_when_provided()
     {
         $this->handle([
             'first_name' => 'Secure',
@@ -61,7 +61,7 @@ class CreateUserToolTest extends TestCase
 
         $user = User::where('username', 'secure.user.mcp')->first();
         $this->assertNotNull($user);
-        $this->assertTrue(Hash::check('secret1234', $user->password));
+        $this->assertSame($user->noPassword(), $user->password);
     }
 
     public function test_creates_user_with_no_password_when_omitted()

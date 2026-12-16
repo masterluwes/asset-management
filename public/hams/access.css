@@ -1,0 +1,21 @@
+/* Super Admin user access screen (resources/views/hams/access). */
+.access .notice { margin-bottom: 16px; }
+.access .pad { padding: 18px 21px; }
+.access .formgrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.access .footer { display: flex; gap: 16px; align-items: center; justify-content: space-between; }
+.access .filters { align-items: end; }
+.access .filter-actions { display: flex; gap: 12px; align-items: center; }
+.access .row-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.access form.inline { display: flex; gap: 8px; margin: 0; }
+.access .status-badge.revoked, .access .status-badge.warn { background: #fdecec; color: #a01b1b; }
+.access .status-badge.invited { background: #fff1d9; color: #95621c; }
+.access .status-badge.active { background: #e4f4ed; color: #24735a; }
+.access fieldset { border: 0; padding: 0; margin: 16px 0 0; display: grid; gap: 8px; }
+.access legend { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.access .hint { font-size: 12px; color: #6b7685; }
+.access textarea { width: 100%; }
+.access .button.danger { background: #a01b1b; border-color: #a01b1b; }
+.access form.pad .footer { padding: 16px 0 0; background: none; border: 0; }
+.access .role-change { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.access .role-change summary { list-style: none; cursor: pointer; }
+.access .role-change summary::-webkit-details-marker { display: none; }
