@@ -3,6 +3,7 @@
 namespace Tests\Feature\Users\Ui;
 
 use App\Enums\ActionType;
+use App\Models\Actionlog;
 use App\Models\Company;
 use App\Models\Group;
 use App\Models\User;
@@ -255,6 +256,22 @@ class PropertyUsersTest extends TestCase
         $this->post(route('hams.users.restore', $staff), ['reason' => 'Rehired']);
         $this->assertTrue($staff->fresh()->isActivated());
         $this->assertDatabaseHas('action_logs', ['item_id' => $staff->id, 'action_type' => ActionType::AccessRestored->value, 'note' => 'Rehired']);
+    }
+
+    public function test_invite_permission_change_revoke_and_restore_show_in_history_with_readable_labels()
+    {
+        Notification::fake();
+        $this->actingAs($this->propertyAdmin)->post(route('hams.users.store'), ['first_name' => 'Mia', 'email' => 'mia@harborhouse.test', 'role' => 'staff']);
+        $mia = User::where('email', 'mia@harborhouse.test')->firstOrFail();
+        $this->post(route('hams.users.permissions', $mia), ['permissions' => ['manage_assets']]);
+        $this->post(route('hams.users.revoke', $mia), ['reason' => 'Left the hotel']);
+        $this->post(route('hams.users.restore', $mia), ['reason' => 'Rehired']);
+
+        $history = Actionlog::where('item_type', User::class)->where('item_id', $mia->id)->orderBy('id')->get();
+        // Snipe-IT logs "create new" itself when the account is made.
+        $this->assertSame(['create new', 'invited', 'permissions changed', 'access revoked', 'access restored'], $history->map(fn ($log) => $log->present()->actionType())->all());
+        $this->assertTrue($history->every(fn ($log) => $log->created_by === $this->propertyAdmin->id));
+        $this->assertSame(['old' => trans('hams.no_extra_permissions'), 'new' => trans('hams.permissions.manage_assets')], (array) json_decode($history[2]->log_meta)->permissions);
     }
 
     public function test_invite_can_be_resent_only_while_pending()

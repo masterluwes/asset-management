@@ -930,6 +930,12 @@ return [
     'token_unrevoked' => 'API token reinstated',
     'token_revoked' => 'API token revoked',
 
+    // HAMS history entries (ActionlogPresenter::actionType() looks these up by action type).
+    'invited' => 'Invited',
+    'access_revoked' => 'Access revoked',
+    'access_restored' => 'Access restored',
+    'permissions_changed' => 'Permissions changed',
+
     'hams_identifier' => 'Username or HAMS email',
     'hams_development' => 'Development tools',
     'hams_workspace' => 'HAMS workspace',
