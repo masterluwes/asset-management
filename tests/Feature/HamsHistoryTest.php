@@ -92,6 +92,38 @@ class HamsHistoryTest extends TestCase
             ->assertDontSee('status_id');
     }
 
+    public function test_codes_flags_dates_and_people_read_in_plain_words()
+    {
+        $this->roomEntry(['action' => 'Room created', 'old_value' => null, 'new_value' => json_encode(['floor' => 'Floor 1', 'number' => '101', 'type' => 'guest_room'])]);
+        $this->roomEntry(['action' => 'Room set out of service', 'old_value' => json_encode(['name' => '101', 'out_of_service' => false]),
+            'new_value' => json_encode(['name' => '101', 'out_of_service' => true])]);
+        $this->roomEntry(['action' => 'Floor created', 'location_id' => $this->floor, 'old_value' => null, 'new_value' => json_encode(['name' => 'Floor 1', 'sort_order' => 3])]);
+        $this->assetEntry(['action' => 'retired', 'changes' => json_encode(['Retired on' => ['old' => null, 'new' => '2026-12-16'], 'meta' => ['status_id' => 4]])]);
+
+        $page = $this->actingAs($this->propertyAdmin)->get(route('hams.history.index'))->assertOk();
+        $page->assertSeeInOrder([trans('hams/locations.room_type'), '—', trans('hams/locations.types.guest_room')])
+            ->assertSeeInOrder([trans('hams/locations.status'), trans('hams/locations.in_service'), trans('hams/locations.out_of_service')])
+            ->assertSeeInOrder([trans('hams/locations.display_order'), '—', '3'])
+            ->assertSeeInOrder(['Retired on', '—', 'Dec 16, 2026'])
+            ->assertDontSee('guest_room')->assertDontSee('Out of service</td><td>')->assertDontSee('2026-12-16');
+
+        // The Super Admin revoking a Property Admin names the person, who stays named after the revoke.
+        $superAdmin = $this->member('Super Admin');
+        $this->propertyAdmin->forceFill(['activated' => 0])->saveQuietly();
+        DB::table('hams_property_history')->insert(['company_id' => $this->property->id, 'actor_id' => $superAdmin->id,
+            'actor_name' => $superAdmin->username, 'role' => 'Super Admin', 'action' => 'Access revoked',
+            'old_value' => json_encode(['user_id' => $this->propertyAdmin->id, 'active' => true]),
+            'new_value' => json_encode(['user_id' => $this->propertyAdmin->id, 'active' => false]), 'reason' => 'Left', 'created_at' => now()]);
+        DB::table('hams_property_history')->insert(['company_id' => $this->property->id, 'actor_id' => $superAdmin->id,
+            'actor_name' => $superAdmin->username, 'role' => 'Super Admin', 'action' => 'Switched off',
+            'old_value' => json_encode(['property_active' => true]), 'new_value' => json_encode(['property_active' => false]), 'created_at' => now()]);
+
+        $this->actingAs($superAdmin)->get(route('hams.history.index'))
+            ->assertSeeInOrder([trans('hams.history.person'), 'Ana Reyes '.trans('hams.history.access_revoked')])
+            ->assertSeeInOrder([trans('hams.history.access'), trans('hams.statuses.active'), trans('hams.statuses.revoked')])
+            ->assertSeeInOrder([trans('hams.status'), trans('hams.history.property_on'), trans('hams.history.property_off')]);
+    }
+
     public function test_account_entries_keep_the_role_the_person_had_at_the_time()
     {
         Notification::fake();

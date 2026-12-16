@@ -256,18 +256,39 @@ class HamsHistoryController extends Controller
         $old = (array) json_decode((string) $entry->old_value, true);
         $new = (array) json_decode((string) $entry->new_value, true);
         foreach (array_unique(array_merge(array_keys($old), array_keys($new))) as $key) {
-            if (($old[$key] ?? null) === ($new[$key] ?? null)) {
-                continue;
-            }
             if ($key === 'user_id') {
+                // The person the entry is about, even when it is the same before and after (a revoke).
                 $rows[] = [trans('hams.history.person'), $this->personName($people, $old[$key] ?? null), $this->personName($people, $new[$key] ?? null)];
 
                 continue;
             }
-            $rows[] = [ucfirst(str_replace('_', ' ', (string) $key)), $this->plain($old[$key] ?? null), $this->plain($new[$key] ?? null)];
+            if (($old[$key] ?? null) === ($new[$key] ?? null)) {
+                continue;
+            }
+            [$field, $words] = $this->field((string) $key);
+            $rows[] = [$field, $words($old[$key] ?? null), $words($new[$key] ?? null)];
         }
 
         return $rows;
+    }
+
+    /**
+     * The label of a stored field and how to say its values, for the codes and flags the HAMS tables keep.
+     *
+     * @return array{0: string, 1: callable(mixed): string}
+     */
+    private function field(string $key): array
+    {
+        $flag = fn (string $yes, string $no) => fn ($value) => $value === null ? '—' : trans($value ? $yes : $no);
+
+        return match ($key) {
+            'type' => [trans('hams/locations.room_type'), fn ($value) => $value ? trans('hams/locations.types.'.$value) : '—'],
+            'out_of_service' => [trans('hams/locations.status'), $flag('hams/locations.out_of_service', 'hams/locations.in_service')],
+            'property_active' => [trans('hams.status'), $flag('hams.history.property_on', 'hams.history.property_off')],
+            'active' => [trans('hams.history.access'), $flag('hams.statuses.active', 'hams.statuses.revoked')],
+            'sort_order' => [trans('hams/locations.display_order'), fn ($value) => $this->plain($value)],
+            default => [ucfirst(str_replace('_', ' ', $key)), fn ($value) => $this->plain($value)],
+        };
     }
 
     private function personName(Collection $people, mixed $id): string
@@ -281,6 +302,7 @@ class HamsHistoryController extends Controller
             $value === null || $value === '' => '—',
             is_bool($value) => trans($value ? 'general.yes' : 'general.no'),
             is_array($value) => implode(', ', array_map(fn ($item) => $this->plain($item), $value)),
+            is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 => Carbon::parse($value)->format('M j, Y'),
             default => (string) $value,
         };
     }
