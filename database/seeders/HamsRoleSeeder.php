@@ -13,7 +13,7 @@ use Illuminate\Database\Seeder;
  *
  * HAMS signs in by email, so each account's Snipe-IT username is its email address.
  * Every role is a permission group with no Snipe-IT permissions. The property-side
- * accounts work at the demo property "Harbor House" (a Snipe-IT company); Super Admin has none.
+ * accounts work at the active demo property "Harbor House" (code HBH, a Snipe-IT company); Super Admin has none.
  *
  * The break-glass system account (the Snipe-IT superuser) is not seeded: create it with
  * php artisan snipeit:create-admin and a strong password.
@@ -29,7 +29,10 @@ class HamsRoleSeeder extends Seeder
             'Maintenance Personnel' => ['maintenance@hams.test', 'Maintenance', 'Personnel'],
         ];
 
+        // A property code makes it a real HAMS property, so the asset, room and inspection pages open instead of the
+        // preview. An existing code is kept: once the property has people or assets the database locks it.
         $property = Company::firstOrCreate(['name' => 'Harbor House']);
+        $property->forceFill(['property_code' => $property->property_code ?? 'HBH', 'property_active' => true])->saveQuietly();
 
         foreach ($accounts as $groupName => [$email, $firstName, $lastName]) {
             $user = User::where('username', $email)->first() ?? User::factory()->withoutCompany()->create([

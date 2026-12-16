@@ -46,7 +46,7 @@ const pages = {
   notifications: ["Notifications", "bell", "Account"],
 };
 // Signed in, this menu item opens the real user access screen (see workspace.js render()).
-if (hamsSession?.accessUrl) pages.admins = ["User access", "user-shield", "System administration"];
+if (hamsSession?.links?.admins) pages.admins = ["User access", "user-shield", "System administration"];
 const baseMenus = {
   property: [
     "dashboard",
@@ -139,12 +139,18 @@ let role = "property",
   collapsed = false;
 const filters = new Map();
 function menu() {
-  const items = hamsSession && role === "system" ? ["overview", "properties", "profile"] : baseMenus[role];
-  // A Set keeps each page once when a granted page also has a real link.
+  // Signed in: the workspace home, then only pages that are built for this role (the server's links).
+  if (hamsSession) {
+    return [...new Set([
+      baseMenus[role][0],
+      ...Object.keys(hamsSession.links || {}).filter(id => pages[id] && id !== "profile"),
+      "profile",
+    ])];
+  }
+  // The preview without sign-in shows every planned page. A Set keeps each page once.
   return [...new Set([
-    ...items.filter((id) => id !== "profile"),
+    ...baseMenus[role].filter((id) => id !== "profile"),
     ...Array.from(grants[role] || []),
-    ...Object.keys(hamsSession?.links || {}).filter(id => role !== "system" && pages[id] && id !== "profile"),
     "profile",
   ])];
 }
