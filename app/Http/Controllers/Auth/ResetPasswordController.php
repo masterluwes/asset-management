@@ -65,7 +65,8 @@ class ResetPasswordController extends Controller
     public function showResetForm(Request $request, $token = null)
     {
         // Invite and reset emails put the address in the link as ?email=, so the person does not have to retype it.
-        $username = (string) $request->input('username', $request->input('email'));
+        // Only plain text is used: a crafted link can send either one as a list.
+        $username = collect([$request->input('username'), $request->input('email')])->first(fn ($value) => is_string($value)) ?? '';
 
         // A used or expired link shows a notice instead of a form that cannot work. An unknown account gets the
         // same page as a bad token, so this tells nobody which accounts exist.

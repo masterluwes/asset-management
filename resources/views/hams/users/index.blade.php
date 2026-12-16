@@ -24,15 +24,17 @@
         <header class="panel-head"><h2>{{ trans('hams.invite_person') }}</h2></header>
         <form method="POST" action="{{ route('hams.users.store') }}">
             @csrf
+            {{-- Refill only plain text after a failed invite: a crafted request can send any field as a list. --}}
+            @php($oldText = fn (string $field) => is_string(old($field)) ? old($field) : '')
             <div class="formgrid">
                 <label>{{ trans('hams.first_name') }}
-                    <input type="text" name="first_name" value="{{ old('first_name') }}" required maxlength="191">
+                    <input type="text" name="first_name" value="{{ $oldText('first_name') }}" required maxlength="191">
                 </label>
                 <label>{{ trans('hams.last_name') }}
-                    <input type="text" name="last_name" value="{{ old('last_name') }}" maxlength="191">
+                    <input type="text" name="last_name" value="{{ $oldText('last_name') }}" maxlength="191">
                 </label>
                 <label>{{ trans('hams.email') }}
-                    <input type="email" name="email" value="{{ old('email') }}" required maxlength="191" autocomplete="off">
+                    <input type="email" name="email" value="{{ $oldText('email') }}" required maxlength="191" autocomplete="off">
                 </label>
                 <label>{{ trans('hams.role') }}
                     <select name="role" required>
@@ -44,7 +46,7 @@
                 <fieldset class="permission-list">
                     <legend>{{ trans('hams.extra_permissions') }}</legend>
                     @foreach (trans('hams.permissions') as $key => $label)
-                        <label><input type="checkbox" name="permissions[]" value="{{ $key }}" @checked(in_array($key, old('permissions', []), true))> {{ $label }}</label>
+                        <label><input type="checkbox" name="permissions[]" value="{{ $key }}" @checked(in_array($key, (array) old('permissions', []), true))> {{ $label }}</label>
                     @endforeach
                 </fieldset>
             </div>

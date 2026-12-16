@@ -261,6 +261,15 @@ class HamsSignInTest extends TestCase
             ->assertSee('name="password_confirmation"', false);
     }
 
+    public function test_set_password_link_with_the_email_sent_as_a_list_does_not_crash()
+    {
+        User::factory()->create(['email' => 'mia@harborhouse.test']);
+
+        $this->get(url('/password/reset/abc123').'?email[]=mia@harborhouse.test&username[]=mia')
+            ->assertOk()
+            ->assertSee(trans('hams.link_used'));
+    }
+
     public function test_used_or_unknown_link_says_so_instead_of_showing_the_form()
     {
         $user = User::factory()->create(['email' => 'mia@harborhouse.test']);

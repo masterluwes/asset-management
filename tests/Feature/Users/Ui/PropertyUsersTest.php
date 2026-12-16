@@ -118,6 +118,30 @@ class PropertyUsersTest extends TestCase
         ];
     }
 
+    /**
+     * @return array<string, array{0: array<string, mixed>}>
+     */
+    public static function malformedInvites(): array
+    {
+        return [
+            'names as a list' => [['first_name' => ['Mia'], 'last_name' => ['Cruz']]],
+            'email as a list' => [['email' => ['mia@harborhouse.test']]],
+            'permissions as plain text' => [['permissions' => 'manage_assets']],
+        ];
+    }
+
+    #[DataProvider('malformedInvites')]
+    public function test_users_page_still_shows_after_a_malformed_invite(array $attempt)
+    {
+        $this->actingAs($this->propertyAdmin)->from(route('hams.users.index'))
+            ->post(route('hams.users.store'), $attempt + ['first_name' => 'Mia', 'email' => 'mia@harborhouse.test', 'role' => 'staff'])
+            ->assertRedirect(route('hams.users.index'))
+            ->assertSessionHasErrors();
+
+        $this->get(route('hams.users.index'))->assertOk()->assertSee(trans('hams.invite_person'));
+        $this->assertDatabaseMissing('users', ['email' => 'mia@harborhouse.test']);
+    }
+
     #[DataProvider('escalatingInvites')]
     public function test_invite_that_tries_to_give_admin_power_is_refused(array $attempt, string $errorKey)
     {
