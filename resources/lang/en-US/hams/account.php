@@ -34,6 +34,7 @@ return [
     'email_same' => 'This is already your email.',
     'email_taken' => 'This email cannot be used. Choose another address.',
     'email_saved' => 'Your email was changed.',
+    'email_too_many' => 'Too many links were sent. Try again in :minutes minute(s).',
 
     'devices' => 'My devices',
     'devices_intro' => 'Where you are signed in now. A signed-out device must sign in again on its next action.',

@@ -1128,7 +1128,7 @@ Route::middleware(['auth'])->prefix('my-profile')->name('hams.account.')
         Route::get('/', 'show')->name('show');
         Route::patch('/', 'updateProfile')->name('profile');
         Route::post('password', 'updatePassword')->name('password');
-        Route::post('email', 'requestEmailChange')->middleware('throttle:6,60')->name('email');
+        Route::post('email', 'requestEmailChange')->name('email');
         Route::get('email/confirm', 'confirmEmailChange')->middleware('signed')->name('email.confirm');
         Route::delete('devices', 'signOutOtherDevices')->name('devices.others');
         Route::delete('devices/{device}', 'signOutDevice')->where('device', '[A-Za-z0-9]+')->name('devices.destroy');

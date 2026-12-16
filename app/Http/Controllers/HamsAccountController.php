@@ -32,6 +32,9 @@ class HamsAccountController extends Controller
     /** How long the link sent to a new email address stays valid. */
     private const EMAIL_LINK_HOURS = 24;
 
+    /** Links to a new email address one account may send per hour. */
+    private const EMAIL_LINKS_PER_HOUR = 6;
+
     public function show(Request $request): View
     {
         $user = $this->account($request);
@@ -84,7 +87,8 @@ class HamsAccountController extends Controller
         abort_if(config('app.lock_passwords') || $user->ldap_import == '1', 403);
         $request->validate([
             'current_password' => ['required', 'string'],
-            'password' => array_merge(explode('|', Setting::passwordComplexityRulesSaving('store')), ['confirmed', 'string']),
+            // bail + string first: the complexity rules expect text and fail with a 500 on an array.
+            'password' => array_merge(['bail', 'string'], explode('|', Setting::passwordComplexityRulesSaving('store')), ['confirmed']),
         ]);
         $this->checkCurrentPassword($request, $user, 'current_password');
         $password = (string) $request->input('password');
@@ -102,7 +106,8 @@ class HamsAccountController extends Controller
         $this->endOtherSessions($request, $user);
         $this->log($user, ActionType::PasswordChanged);
         if ($user->email) {
-            $user->notify(new HamsPasswordChangedNotification);
+            // The password is already saved; a mail outage is reported, not shown to the user as a failure.
+            rescue(fn () => $user->notify(new HamsPasswordChangedNotification));
         }
 
         return to_route('hams.account.show')->with('success', trans('hams/account.password_saved'));
@@ -124,6 +129,12 @@ class HamsAccountController extends Controller
             throw ValidationException::withMessages(['email' => trans('hams/account.email_same')]);
         }
         $this->ensureEmailIsFree($email, $user);
+        // Only links actually sent count, so typos on the form do not block the change.
+        $sendKey = 'hams-email-link:'.$user->id;
+        if (RateLimiter::tooManyAttempts($sendKey, self::EMAIL_LINKS_PER_HOUR)) {
+            throw ValidationException::withMessages(['email' => trans('hams/account.email_too_many',
+                ['minutes' => (int) ceil(RateLimiter::availableIn($sendKey) / 60)])]);
+        }
 
         // The link carries the address encrypted and a fingerprint of the current one, so it stops working after any
         // other email change.
@@ -131,6 +142,7 @@ class HamsAccountController extends Controller
             'user' => $user->id, 'email' => encrypt($email), 'from' => $this->fingerprint($user),
         ]);
         Notification::route('mail', $email)->notify(new HamsVerifyNewEmailNotification($link, self::EMAIL_LINK_HOURS));
+        RateLimiter::hit($sendKey, 3600);
 
         return to_route('hams.account.show')->with('success', trans('hams/account.email_link_sent', ['email' => $email]));
     }
@@ -161,7 +173,7 @@ class HamsAccountController extends Controller
         $user->forceFill($update)->saveQuietly();
         $this->log($user, ActionType::EmailChanged, $changes);
         if ($old) {
-            Notification::route('mail', $old)->notify(new HamsEmailChangedNotification($email));
+            rescue(fn () => Notification::route('mail', $old)->notify(new HamsEmailChangedNotification($email)));
         }
 
         return to_route('hams.account.show')->with('success', trans('hams/account.email_saved'));
@@ -205,7 +217,7 @@ class HamsAccountController extends Controller
         $key = Str::transliterate(Str::lower((string) $user->username).'|'.$request->ip());
         $max = (int) config('auth.login_throttle.max_attempts');
         if (RateLimiter::tooManyAttempts($key, $max)) {
-            throw ValidationException::withMessages([$field => trans('auth.throttle', ['seconds' => RateLimiter::availableIn($key)])]);
+            throw ValidationException::withMessages([$field => trans('auth.throttle', ['minutes' => (int) ceil(RateLimiter::availableIn($key) / 60)])]);
         }
         if (! Hash::check((string) $request->input($field), $user->password)) {
             RateLimiter::hit($key, (int) config('auth.login_throttle.lockout_duration'));

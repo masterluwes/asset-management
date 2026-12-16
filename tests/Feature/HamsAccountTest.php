@@ -7,9 +7,11 @@ use App\Models\User;
 use App\Notifications\HamsEmailChangedNotification;
 use App\Notifications\HamsPasswordChangedNotification;
 use App\Notifications\HamsVerifyNewEmailNotification;
+use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -59,6 +61,8 @@ class HamsAccountTest extends TestCase
         $this->actingAs($admin);
         $this->get('/my-profile')->assertForbidden();
         $this->get('/account/profile')->assertOk();
+        // The emergency superadmin's profile link on the property pages leads to Snipe-IT's own profile page.
+        $this->get('/properties')->assertOk()->assertSee('account'.str_repeat('\\', 3).'/profile', false)->assertDontSee('my-profile');
     }
 
     public function test_snipe_it_profile_password_and_api_pages_lead_to_my_profile()
@@ -131,6 +135,26 @@ class HamsAccountTest extends TestCase
             fn ($notification) => $notification->toMail()->subject === 'Your password was changed');
     }
 
+    public function test_a_password_sent_as_a_list_is_refused_with_the_complexity_rules_on()
+    {
+        $this->settings->set(['pwd_secure_uncommon' => 1, 'pwd_secure_complexity' => 'letters|numbers|case_diff|symbols']);
+        $user = $this->member('Staff');
+
+        $this->post('/my-profile/password', ['current_password' => self::PASSWORD, 'password' => ['Brand-new-pass-77!'], 'password_confirmation' => ['Brand-new-pass-77!']])
+            ->assertRedirect()->assertSessionHasErrors('password');
+        $this->assertTrue(Hash::check(self::PASSWORD, $user->fresh()->password));
+    }
+
+    public function test_the_password_stays_changed_when_the_notice_cannot_be_sent()
+    {
+        Event::listen(MessageSending::class, fn () => throw new \RuntimeException('Mail server down'));
+        $user = $this->member('Staff');
+
+        $this->post('/my-profile/password', ['current_password' => self::PASSWORD, 'password' => 'Brand-new-pass-77!', 'password_confirmation' => 'Brand-new-pass-77!'])
+            ->assertRedirect('/my-profile')->assertSessionHas('success');
+        $this->assertTrue(Hash::check('Brand-new-pass-77!', $user->fresh()->password));
+    }
+
     public function test_a_wrong_current_password_uses_the_sign_in_lockout()
     {
         $user = $this->member('Staff');
@@ -140,7 +164,7 @@ class HamsAccountTest extends TestCase
         }
         // Locked out: even the right password is refused here, by the email form, and on the sign-in form.
         $this->post('/my-profile/password', ['current_password' => self::PASSWORD, 'password' => 'Brand-new-pass-77!', 'password_confirmation' => 'Brand-new-pass-77!'])
-            ->assertSessionHasErrors('current_password');
+            ->assertSessionHasErrors(['current_password' => 'Too many login attempts. Please try again in 1 minute(s).']);
         $this->post('/my-profile/email', ['email' => 'new@hams.test', 'email_password' => self::PASSWORD])->assertSessionHasErrors('email_password');
         $this->assertTrue(Hash::check(self::PASSWORD, $user->fresh()->password));
 
@@ -193,6 +217,21 @@ class HamsAccountTest extends TestCase
 
         // The same link cannot be used again once the email has changed.
         $this->get($path)->assertForbidden();
+    }
+
+    public function test_only_links_actually_sent_count_toward_the_hourly_limit()
+    {
+        Notification::fake();
+        $this->member('Staff');
+        foreach (range(1, 8) as $try) {
+            $this->post('/my-profile/email', ['email' => "typo$try", 'email_password' => self::PASSWORD])->assertSessionHasErrors('email');
+        }
+        foreach (range(1, 6) as $try) {
+            $this->post('/my-profile/email', ['email' => "new$try@hams.test", 'email_password' => self::PASSWORD])->assertSessionHas('success');
+        }
+        $this->post('/my-profile/email', ['email' => 'new7@hams.test', 'email_password' => self::PASSWORD])
+            ->assertSessionHasErrors(['email' => 'Too many links were sent. Try again in 60 minute(s).']);
+        Notification::assertSentOnDemandTimes(HamsVerifyNewEmailNotification::class, 6);
     }
 
     public function test_my_devices_lists_and_signs_out_sessions()
