@@ -50,7 +50,7 @@
                                     @endforeach
                                 </fieldset>
                                 <label class="result-note">{{ trans('hams/inspections.note') }}
-                                    <textarea name="notes[{{ $asset->id }}]" rows="1" maxlength="1000">{{ old('notes.'.$asset->id) }}</textarea>
+                                    <textarea name="notes[{{ $asset->id }}]" rows="1" maxlength="1000">{{ is_string(old('notes.'.$asset->id)) ? old('notes.'.$asset->id) : '' }}</textarea>
                                 </label>
                             </li>
                         @endforeach
