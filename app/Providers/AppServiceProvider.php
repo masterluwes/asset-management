@@ -90,6 +90,13 @@ class AppServiceProvider extends ServiceProvider
                 abort(403, trans('hams/assets.no_delete'));
             }
         });
+        // HAMS assets stay in their room until moved (TI2-26): no checkout to a user, location or another asset.
+        \App\Models\Asset::saving(function (\App\Models\Asset $asset) {
+            if ($asset->assigned_to && $asset->isDirty('assigned_to')
+                && \Illuminate\Support\Facades\DB::table('companies')->where('id', $asset->company_id)->whereNotNull('property_code')->exists()) {
+                abort(403, trans('hams/assets.no_checkout'));
+            }
+        });
 
         // Signed-in users who open a guest-only page (e.g. /login) go back to their HAMS workspace.
         RedirectIfAuthenticated::redirectUsing(

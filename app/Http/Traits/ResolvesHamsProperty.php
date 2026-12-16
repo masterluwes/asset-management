@@ -24,6 +24,18 @@ trait ResolvesHamsProperty
     }
 
     /**
+     * Property of a user who may manage assets: a Property Admin, or Staff with "Manage assets" (assets.edit).
+     */
+    private function managedProperty(): int
+    {
+        $property = $this->propertyId(['property', 'staff']);
+        $user = auth()->user();
+        abort_unless($user->hamsRole() === 'property' || $user->hasAccess('assets.edit'), 403);
+
+        return $property;
+    }
+
+    /**
      * Writes a security log line when $id is a floor or room of another property (TI2-22 AC11).
      * The caller still answers "not found", so the response never confirms the record exists.
      */

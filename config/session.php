@@ -24,7 +24,8 @@ return [
     |
     */
 
-    'driver' => env('SESSION_DRIVER', 'file'),
+    // HAMS My devices (TI2-164) lists and ends sessions from the database driver.
+    'driver' => env('SESSION_DRIVER', 'database'),
 
     /*
     |--------------------------------------------------------------------------
@@ -37,7 +38,8 @@ return [
     |
     */
 
-    'lifetime' => env('SESSION_LIFETIME', 12000),
+    // HAMS (TI2-23): a session ends after at most 30 minutes without activity, whatever the .env asks for.
+    'lifetime' => min((int) env('SESSION_LIFETIME', 30), 30),
 
     'expire_on_close' => env('EXPIRE_ON_CLOSE', false),
 

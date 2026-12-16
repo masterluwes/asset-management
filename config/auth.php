@@ -41,6 +41,8 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+            // HAMS (TI2-23): "Keep me signed in" lasts at most 30 days (in minutes).
+            'remember' => 43200,
         ],
 
         'api' => [

@@ -32,6 +32,18 @@ class HamsPropertyAccess
             return redirect()->route('login')->with('error', trans('auth/message.account_not_found'));
         }
 
+        // HAMS accounts use My profile (TI2-23); Snipe-IT's own profile, password and API key pages would skip its
+        // current-password lockout, notices and history, and show fields HAMS does not use.
+        if ($user->hamsRole()) {
+            if ($request->isMethod('GET') && $request->routeIs('profile', 'account.password.index', 'user.api')) {
+                return redirect()->route('hams.account.show');
+            }
+            abort_if($request->routeIs('profile.update', 'account.password.update'), 403);
+            // No personal API keys for property roles (TI2-165), even if an administrator grants the self.api permission.
+            abort_if(in_array($user->hamsRole(), ['property', 'staff', 'maintenance'], true)
+                && $request->routeIs('passport.personal.tokens.store', 'api.personal-access-token.create'), 403);
+        }
+
         if ($request->routeIs('hams.properties.*')) {
             abort_unless($user->isSuperUser(), 403);
 
@@ -62,7 +74,7 @@ class HamsPropertyAccess
                 }
             }
             $allowed = $request->routeIs('home', 'hams.workspace', 'hams.locations.*', 'hams.assets.*', 'hams.access.*', 'hams.inspections.*', 'hams.users.*', 'hams.history.*', 'logout.*', 'login', 'profile',
-                'account.password.*', 'api.users.me', 'two-factor*')
+                'account.password.*', 'hams.account.*', 'api.users.me', 'two-factor*')
                 || $request->is('two-factor', 'two-factor-enroll');
             abort_unless($allowed, 403);
         }
