@@ -176,7 +176,8 @@ class HamsAssetRecordTest extends TestCase
         $event = DB::table('hams_asset_history')->where('asset_id', $this->asset)->where('action', 'updated')->first();
         $this->assertSame($admin->id, (int) $event->actor_id);
         $this->assertSame('Property Admin', $event->role);
-        $this->assertSame([
+        // MySQL JSON columns reorder keys (MariaDB and SQLite keep them), so compare the content, not the order.
+        $this->assertEquals([
             'Model' => ['old' => 'Hotel TV', 'new' => 'Minibar 40L'], 'Status' => ['old' => 'In storage', 'new' => 'In use'],
             'Serial' => ['old' => 'SN-1', 'new' => 'sn-1'], 'Old label' => ['old' => null, 'new' => 'OLD 7'],
             'Notes' => ['old' => null, 'new' => 'Door hinge replaced'],
