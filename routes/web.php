@@ -1211,11 +1211,6 @@ Route::middleware(['auth', 'can:manage-property-users'])->prefix('workspace/user
     Route::post('{user}/restore', [PropertyUsersController::class, 'restore'])->name('restore');
 });
 
-// Who did what (FR-10): read only, so there is deliberately no POST, PUT or DELETE route.
-Route::middleware(['auth'])->get('workspace/history', [\App\Http\Controllers\HamsHistoryController::class, 'index'])
-    ->name('hams.history.index')
-    ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('hams.history.title'), route('hams.history.index')));
-
 Route::middleware(['auth'])->get(
     '/',
     [DashboardController::class, 'index']
