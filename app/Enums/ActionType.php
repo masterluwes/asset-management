@@ -41,6 +41,12 @@ enum ActionType: string
     case RoleChanged = 'role changed';
     case PermissionsChanged = 'permissions changed';
 
+    // HAMS account self-service (TI2-23)
+    case ProfileUpdated = 'profile updated';
+    case PasswordChanged = 'password changed';
+    case EmailChanged = 'email changed';
+    case DeviceSignedOut = 'device signed out';
+
     // HAMS permanent records: an edit or delete of inspections or history that was refused
     case ChangeRefused = 'change refused';
 

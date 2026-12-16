@@ -4,17 +4,17 @@
             'home' => route('hams.workspace'),
             'managed' => (bool) request()->attributes->get('hamsManaged'),
             'links' => $hamsRole === 'system' ? [
-                'profile' => route('profile'),
+                'profile' => auth()->user()->hamsRole() ? route('hams.account.show') : route('profile'),
                 'properties' => route('hams.properties.index'),
                 'provisioning' => route('hams.properties.index').'#create',
             ] : (request()->attributes->get('hamsManaged') ? array_filter([
-                'profile' => route('profile'),
+                'profile' => auth()->user()->hamsRole() ? route('hams.account.show') : route('profile'),
                 'locations' => route('hams.locations.index'),
                 'assets' => $hamsRole === 'property' ? route('hams.assets.index') : null,
                 'roomAssets' => $hamsRole === 'staff' ? route('hams.assets.rooms') : null,
                 'inspections' => in_array($hamsRole, ['property', 'staff'], true) ? route('hams.inspections.index') : null,
             ]) : array_filter([
-                'profile' => route('profile'),
+                'profile' => auth()->user()->hamsRole() ? route('hams.account.show') : route('profile'),
                 'personalAssets' => route('view-assets'),
                 'assets' => auth()->user()->can('index', \App\Models\Asset::class) ? route('hardware.index') : null,
                 'locations' => auth()->user()->can('view', \App\Models\Location::class) ? route('locations.index') : null,

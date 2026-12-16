@@ -24,7 +24,7 @@
         </header>
         <main id="main" class="property-main">
             @if (session('success'))<p class="feedback" role="status">{{ session('success') }}</p>@endif
-            <div class="page-head"><h1>@yield('title')</h1><span>{{ $property->name }} &middot; {{ $property->property_code }}</span></div>
+            <div class="page-head"><h1>@yield('title')</h1>@if ($property ?? null)<span>{{ $property->name }} &middot; {{ $property->property_code }}</span>@endif</div>
             @yield('page')
         </main>
     </div>
