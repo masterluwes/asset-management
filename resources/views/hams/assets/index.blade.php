@@ -3,7 +3,7 @@
 @section('page')
             <div class="intro-row">
                 <p class="location-intro">{{ trans($page === 'rooms' ? 'hams/assets.rooms_intro' : 'hams/assets.intro', ['property' => $property->name]) }}</p>
-                @if ($page === 'registry')<a class="button primary" href="{{ route('hams.assets.create') }}"><i class="fas fa-plus" aria-hidden="true"></i> {{ trans('hams/assets.register') }}</a>@endif
+                @if ($canManage)<a class="button primary" href="{{ route('hams.assets.create') }}"><i class="fas fa-plus" aria-hidden="true"></i> {{ trans('hams/assets.register') }}</a>@endif
             </div>
 
             <section class="panel">

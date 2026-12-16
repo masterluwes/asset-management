@@ -42,9 +42,9 @@ class HamsAssetTest extends TestCase
         return DB::table('companies')->insertGetId(['name' => 'Hotel '.$code, 'property_code' => $code, 'created_at' => now()]);
     }
 
-    private function member(int $property, string $role = 'Property Admin'): User
+    private function member(int $property, string $role = 'Property Admin', string $permissions = '{}'): User
     {
-        $user = User::factory()->withoutCompany()->create(['permissions' => '{}']);
+        $user = User::factory()->withoutCompany()->create(['permissions' => $permissions]);
         $user->groups()->attach(Group::where('name', $role)->first() ?? Group::factory()->create(['name' => $role, 'permissions' => '{}']));
         $user->companies()->attach($property);
         $this->flushSession();
@@ -150,21 +150,25 @@ class HamsAssetTest extends TestCase
         $this->get('/asset-registry')->assertSee('Register asset');
         $this->get('/asset-registry/register')->assertOk()->assertSee('MNL-01-00001');
 
-        $this->post('/asset-registry', ['asset_tag' => 'TYPED-TAG', 'model_id' => $this->television, 'status_id' => $this->ready,
-            'room_id' => $room, 'name' => ' Lobby TV ', 'serial' => 'SN-1', 'old_label' => 'OLD 9'])
+        // A typed tag and a chosen status are ignored: the system assigns the tag and every new asset starts "In use".
+        $this->post('/asset-registry', ['asset_tag' => 'TYPED-TAG', 'model_id' => $this->television, 'status_id' => $this->retired,
+            'room_ids' => [$room], 'name' => ' Lobby TV ', 'serial' => 'SN-1', 'old_label' => 'OLD 9', 'notes' => ' Wall mounted '])
             ->assertRedirect('/asset-registry?q=MNL-01-00001')->assertSessionHas('success', 'Asset MNL-01-00001 registered.');
-        $this->post('/asset-registry', ['model_id' => $this->minibar, 'status_id' => $this->ready, 'room_id' => $room])->assertSessionHasNoErrors();
+        $this->post('/asset-registry', ['model_id' => $this->minibar, 'room_ids' => [$room]])->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('assets', ['asset_tag' => 'MNL-01-00001', 'company_id' => $property, 'location_id' => $room,
-            'name' => 'Lobby TV', 'serial' => 'SN-1', 'hams_old_label' => 'OLD 9', 'created_by' => $admin->id]);
-        $this->assertDatabaseHas('assets', ['asset_tag' => 'MNL-01-00002', 'location_id' => $room, 'serial' => null]);
+            'status_id' => $this->ready, 'name' => 'Lobby TV', 'serial' => 'SN-1', 'hams_old_label' => 'OLD 9',
+            'notes' => 'Wall mounted', 'created_by' => $admin->id]);
+        $this->assertDatabaseHas('assets', ['asset_tag' => 'MNL-01-00002', 'location_id' => $room, 'serial' => null, 'status_id' => $this->ready]);
+        $this->assertDatabaseHas('hams_asset_history', ['action' => 'registered', 'actor_id' => $admin->id,
+            'asset_id' => DB::table('assets')->where('asset_tag', 'MNL-01-00002')->value('id')]);
         $this->assertDatabaseMissing('assets', ['asset_tag' => 'TYPED-TAG']);
         $this->assertDatabaseHas('action_logs', ['action_type' => 'create', 'item_type' => \App\Models\Asset::class,
             'item_id' => DB::table('assets')->where('asset_tag', 'MNL-01-00001')->value('id')]);
         $this->get('/asset-registry/register')->assertSee('MNL-01-00003');
     }
 
-    public function test_registration_is_validated_and_limited_to_property_admins()
+    public function test_registration_is_validated_and_limited_to_asset_managers()
     {
         $property = $this->property('MNL-01');
         $theirs = $this->property('CEB-01');
@@ -173,14 +177,14 @@ class HamsAssetTest extends TestCase
         $theirRoom = $this->room($theirs, $this->floor($theirs, '1', 1), '101');
         $this->asset($property, $myRoom, 'OLD-1', ['serial' => 'SN-TV-1']);
         $this->asset($theirs, $theirRoom, 'CEB-1', ['serial' => 'SN-OTHER']);
-        $valid = ['model_id' => $this->television, 'status_id' => $this->ready, 'room_id' => $myRoom];
+        $valid = ['model_id' => $this->television, 'room_ids' => [$myRoom]];
         $this->member($property);
 
-        $this->post('/asset-registry', ['status_id' => $this->ready, 'room_id' => $myRoom])->assertSessionHasErrors(['model_id' => 'Choose an asset model.']);
-        $this->post('/asset-registry', ['status_id' => $this->retired] + $valid)->assertSessionHasErrors('status_id');
-        foreach ([null, $theirRoom, $floor, 999999] as $room) {
-            $this->post('/asset-registry', ['room_id' => $room] + $valid)
-                ->assertSessionHasErrors(['room_id' => 'Choose a room of this property.']);
+        $this->post('/asset-registry', ['room_ids' => [$myRoom]])->assertSessionHasErrors(['model_id' => 'Choose an asset model.']);
+        // One bad room refuses the whole registration, alone or next to a valid room.
+        foreach ([null, [], [$theirRoom], [$floor], [999999], [$myRoom, $theirRoom], 'abc', [['x']]] as $rooms) {
+            $this->post('/asset-registry', ['room_ids' => $rooms] + $valid)
+                ->assertSessionHasErrors(['room_ids' => 'Choose a room of this property.']);
         }
         $this->get('/asset-registry/register')->assertDontSee('Not placed in a room');
         // Serials are unique within the property, ignoring case; the message names no property.
@@ -204,6 +208,92 @@ class HamsAssetTest extends TestCase
         $this->actingAs(User::factory()->superuser()->create());
         $this->post('/asset-registry', $valid)->assertForbidden();
         $this->assertSame(5, DB::table('assets')->count());
+
+        // Staff with "Manage assets" may register, and land on Room assets since they have no registry.
+        $staff = $this->member($property, 'Staff', '{"assets.edit":"1"}');
+        $this->get('/asset-registry/register')->assertOk()->assertSee('MNL-01-00004');
+        $this->post('/asset-registry', $valid)->assertRedirect('/room-assets?q=MNL-01-00004');
+        $this->get('/room-assets')->assertSee('Register asset');
+        $this->assertDatabaseHas('hams_asset_history', ['action' => 'registered', 'actor_id' => $staff->id, 'role' => 'Staff']);
+    }
+
+    public function test_one_model_registers_to_several_rooms_after_a_preview()
+    {
+        $property = $this->property('MNL-01');
+        $floor = $this->floor($property, '3', 3);
+        [$room301, $room302, $room303] = [$this->room($property, $floor, '301'), $this->room($property, $floor, '302'), $this->room($property, $floor, '303')];
+        $this->member($property);
+        $rooms = ['model_id' => $this->minibar, 'room_ids' => [$room303, $room301, $room302, $room301]];
+
+        // The first submit saves nothing and shows each room with the tag it will get.
+        $this->from('/asset-registry/register')->post('/asset-registry', $rooms)->assertRedirect('/asset-registry/register')
+            ->assertSessionHas('preview.rooms', "$room301,$room302,$room303");
+        $this->assertSame(0, DB::table('assets')->count());
+        $this->get('/asset-registry/register')->assertSeeInOrder(['Check before saving', '3 · 301', 'MNL-01-00001',
+            '3 · 303', 'MNL-01-00003', 'Register 3 assets']);
+
+        // Confirming a different set of rooms than the preview shows a new preview instead of saving.
+        $this->post('/asset-registry', $rooms + ['confirmed' => "$room301,$room302"])->assertSessionHas('preview');
+        $this->assertSame(0, DB::table('assets')->count());
+        $this->post('/asset-registry', ['serial' => 'SN-1'] + $rooms)
+            ->assertSessionHasErrors(['serial' => 'A serial number or old label can only be given when registering to one room.']);
+
+        $this->post('/asset-registry', $rooms + ['confirmed' => "$room301,$room302,$room303"])
+            ->assertRedirect('/asset-registry')->assertSessionHas('success', '3 assets registered, MNL-01-00001 to MNL-01-00003.');
+        $this->assertSame([$room301, $room302, $room303], DB::table('assets')->orderBy('asset_tag')->pluck('location_id')->map(fn ($id) => (int) $id)->all());
+        $this->assertSame(3, DB::table('hams_asset_history')->where('action', 'registered')->count());
+    }
+
+    public function test_hams_assets_cannot_be_checked_out()
+    {
+        $property = $this->property('MNL-01');
+        $room = $this->room($property, $this->floor($property, '1', 1), '101');
+        $this->asset($property, $room, 'MNL-01-00001');
+        $asset = \App\Models\Asset::where('asset_tag', 'MNL-01-00001')->first();
+
+        try {
+            $asset->checkOut(User::factory()->create(), User::factory()->superuser()->create());
+            $this->fail('A HAMS asset was checked out.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+        }
+        $this->assertNull(DB::table('assets')->where('id', $asset->id)->value('assigned_to'));
+
+        // Assets outside HAMS properties keep Snipe-IT's checkout.
+        $other = \App\Models\Asset::factory()->create();
+        $this->assertTrue($other->checkOut(User::factory()->create(), User::factory()->superuser()->create()));
+    }
+
+    public function test_request_a_model_emails_the_super_admins()
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $property = $this->property('MNL-01');
+        $this->member($property);
+        $this->post('/asset-registry/request-model', ['model' => 'LG 55in Hotel TV'])
+            ->assertSessionHasErrors(['model' => 'No Super Admin can receive requests yet. Contact your system administrator.']);
+
+        $superAdmin = User::factory()->create(['email' => 'super@example.test']);
+        $superAdmin->groups()->attach(Group::factory()->create(['name' => 'Super Admin', 'permissions' => '{}']));
+        $this->get('/asset-registry/request-model')->assertOk()->assertSee('Request a model');
+        $this->post('/asset-registry/request-model', ['maker' => 'LG'])->assertSessionHasErrors('model');
+        $this->post('/asset-registry/request-model', ['model' => 'LG 55in Hotel TV', 'maker' => 'LG', 'details' => 'Suites'])
+            ->assertRedirect('/asset-registry/register')->assertSessionHas('success', 'Your request was sent to the Super Admin.');
+        \Illuminate\Support\Facades\Notification::assertSentTo($superAdmin, \App\Notifications\HamsModelRequestNotification::class,
+            fn ($notification) => $notification->request['model'] === 'LG 55in Hotel TV' && $notification->property === 'Hotel MNL-01');
+
+        $this->member($property, 'Maintenance Personnel');
+        $this->post('/asset-registry/request-model', ['model' => 'X'])->assertForbidden();
+    }
+
+    public function test_model_seeder_adds_common_hotel_models_once()
+    {
+        $this->seed(\Database\Seeders\HamsModelSeeder::class);
+        $models = DB::table('models')->count();
+        $this->seed(\Database\Seeders\HamsModelSeeder::class);
+
+        $this->assertSame($models, DB::table('models')->count());
+        $this->assertDatabaseHas('models', ['name' => 'Samsung 43in Hotel TV',
+            'manufacturer_id' => DB::table('manufacturers')->where('name', 'Samsung')->value('id')]);
     }
 
     public function test_registering_into_another_propertys_room_is_logged()
@@ -214,11 +304,11 @@ class HamsAssetTest extends TestCase
         $theirs = $this->property('CEB-01');
         $theirRoom = $this->room($theirs, $this->floor($theirs, '1', 1), '101');
         $admin = $this->member($property);
-        $valid = ['model_id' => $this->television, 'status_id' => $this->ready];
+        $valid = ['model_id' => $this->television];
 
-        $this->post('/asset-registry', ['room_id' => 999999] + $valid)->assertSessionHasErrors('room_id');
+        $this->post('/asset-registry', ['room_ids' => [999999]] + $valid)->assertSessionHasErrors('room_ids');
         $this->assertCount(0, $securityLog->getRecords());
-        $this->post('/asset-registry', ['room_id' => $theirRoom] + $valid)->assertSessionHasErrors('room_id');
+        $this->post('/asset-registry', ['room_ids' => [$theirRoom]] + $valid)->assertSessionHasErrors('room_ids');
         $this->assertTrue($securityLog->hasWarningThatPasses(fn (LogRecord $record) => $record->message === 'Blocked cross-property request'
             && $record->context['user_id'] === $admin->id && $record->context['method'] === 'POST'
             && $record->context['model'] === Location::class && $record->context['ids'] === [$theirRoom]));
