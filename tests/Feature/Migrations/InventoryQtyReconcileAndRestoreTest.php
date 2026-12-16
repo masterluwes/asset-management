@@ -84,16 +84,9 @@ class InventoryQtyReconcileAndRestoreTest extends TestCase
         // ledger shape explicitly. Without this the factory's created
         // observer would write a matching create+quantity log, which
         // would defeat the point of a "pre-trait legacy row" fixture.
-        Accessory::withoutEvents(fn () => null);
-
-        $accessory = Accessory::factory()->create(['qty' => $qty]);
-
-        // Delete any log entries the observer chain wrote so we have a
-        // clean slate to add our own legacy fixture entries.
-        DB::table('action_logs')
-            ->where('item_type', Accessory::class)
-            ->where('item_id', $accessory->id)
-            ->delete();
+        // HAMS: history rows cannot be deleted (TI2-34), so create the row without
+        // writing any log instead of deleting the logs afterwards.
+        $accessory = Accessory::withoutEvents(fn () => Accessory::factory()->create(['qty' => $qty]));
 
         // Snapshot the current qty into legacy_qty the same way the
         // 143500 snapshot migration did. Direct UPDATE bypasses casts.
