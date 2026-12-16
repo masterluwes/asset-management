@@ -101,6 +101,7 @@ return [
     'condition_summary' => 'Summary',
     'age' => 'Age',
     'age_since' => ':age (registered :date)',
+    'under_a_day' => 'Less than a day',
     'inspections_count' => 'Inspections',
     'failures_last_year' => 'Last 12 months',
     'failures' => ':defective defective · :missing missing',

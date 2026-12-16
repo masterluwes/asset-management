@@ -16,7 +16,7 @@
         </header>
         <dl class="facts asset-facts">
             <div><dt>{{ trans('hams/assets.asset') }}</dt><dd>{{ $asset->name ?: $asset->model }}</dd></div>
-            <div><dt>{{ trans('hams/assets.age') }}</dt><dd>{{ $summary->registered ? trans('hams/assets.age_since', ['age' => $summary->registered->diffForHumans(now(), \Carbon\CarbonInterface::DIFF_ABSOLUTE, false, 2), 'date' => $summary->registered->format('M j, Y')]) : '—' }}</dd></div>
+            <div><dt>{{ trans('hams/assets.age') }}</dt><dd>{{ $summary->registered ? trans('hams/assets.age_since', ['age' => ($summary->registered->diffInDays(now()) < 1 ? trans('hams/assets.under_a_day') : $summary->registered->diffForHumans(now(), ['syntax' => \Carbon\CarbonInterface::DIFF_ABSOLUTE, 'parts' => 2, 'minimumUnit' => 'day'])), 'date' => $summary->registered->format('M j, Y')]) : '—' }}</dd></div>
             <div><dt>{{ trans('hams/assets.inspections_count') }}</dt><dd>{{ $summary->inspections }}</dd></div>
             <div><dt>{{ trans('hams/assets.failures_last_year') }}</dt><dd>{{ trans('hams/assets.failures', ['defective' => $summary->defective, 'missing' => $summary->missing]) }}</dd></div>
             <div><dt>{{ trans('hams/assets.latest_condition') }}</dt><dd>
