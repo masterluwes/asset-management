@@ -111,6 +111,7 @@ return [
     // Who did what (FR-10).
     'history' => [
         'title' => 'History',
+        'full_history' => 'Full history',
         'intro_property' => 'Who created, changed or resolved each record in :property, in the role they had at the time.',
         'intro_system' => 'Technical entries: property setup, accounts and permissions. Hotel records stay with each property.',
         'intro_maintenance' => 'Defect and repair entries of :property will show here.',

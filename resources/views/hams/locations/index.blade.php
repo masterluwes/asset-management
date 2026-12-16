@@ -75,6 +75,7 @@
                                             <td data-label="{{ trans('hams/locations.room_number') }}">
                                                 <strong>{{ $room->hams_room_number }}</strong>
                                                 @if ($room->name !== $room->hams_room_number)<small class="room-name">{{ $room->name }}</small>@endif
+                                                <small><a href="{{ route('hams.history.index', ['room' => $room->id]) }}">{{ trans('hams.history.full_history') }}</a></small>
                                             </td>
                                             <td data-label="{{ trans('hams/locations.room_type') }}">{{ trans('hams/locations.types.'.$room->hams_room_type) }}</td>
                                             <td data-label="{{ trans('hams/locations.status') }}">

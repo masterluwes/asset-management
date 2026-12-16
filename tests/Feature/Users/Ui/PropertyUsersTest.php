@@ -61,6 +61,15 @@ class PropertyUsersTest extends TestCase
         $this->actingAs(User::factory()->superuser()->create())->get(route('hams.users.index'))->assertForbidden();
     }
 
+    public function test_users_page_opens_for_a_property_with_a_property_code()
+    {
+        $this->property->forceFill(['property_code' => 'HHB-01'])->save();
+        $this->member('Staff', $this->property, ['email' => 'mia@harborhouse.test']);
+
+        $this->actingAs($this->propertyAdmin)->get(route('hams.users.index'))->assertOk()->assertSee('mia@harborhouse.test');
+        $this->actingAs($this->member('Staff', $this->property))->get(route('hams.users.index'))->assertForbidden();
+    }
+
     public function test_property_admin_invites_staff_into_their_own_property_with_chosen_permissions()
     {
         Notification::fake();

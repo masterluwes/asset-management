@@ -203,6 +203,65 @@ class HamsHistoryTest extends TestCase
             ->assertSee('<option value="registered" selected', false);
     }
 
+    public function test_inspections_show_with_the_inspectors_role_and_each_result_and_follow_the_asset_and_room()
+    {
+        $inspector = $this->member('Staff', $this->property, ['first_name' => 'Ben', 'last_name' => 'Santos']);
+        $asset = Asset::factory()->create(['company_id' => $this->property->id, 'location_id' => $this->room, 'asset_tag' => 'HH-0002']);
+        $elsewhere = Asset::factory()->create(['company_id' => $this->property->id, 'asset_tag' => 'HH-0003']);
+        $checklist = DB::table('hams_room_checklists')->insertGetId(['company_id' => $this->property->id, 'room_id' => $this->room,
+            'opened_by' => $inspector->id, 'opened_by_name' => 'Ben Santos', 'asset_ids' => json_encode([$asset->id]), 'opened_at' => now()->subHour()]);
+        $inspection = DB::table('hams_inspections')->insertGetId(['company_id' => $this->property->id, 'room_id' => $this->room,
+            'checklist_id' => $checklist, 'inspector_id' => $inspector->id, 'inspector_name' => 'Ben Santos', 'inspector_role' => 'staff', 'submitted_at' => now()]);
+        DB::table('hams_inspection_results')->insert(['inspection_id' => $inspection, 'company_id' => $this->property->id, 'asset_id' => $asset->id,
+            'result' => 'defective', 'note' => 'Door does not close', 'asset_tag' => 'HH-0002', 'model_name' => 'Minibar 40L',
+            'room_number' => '101', 'floor_name' => 'Floor 1', 'created_at' => now()]);
+        $page = fn (array $filters = []) => $this->actingAs($this->propertyAdmin)->get(route('hams.history.index', $filters));
+
+        $page()->assertSeeInOrder(['Inspection submitted', 'Room 101', 'Checklist opened'])
+            ->assertSeeInOrder(['Ben Santos', 'Staff', 'Inspection submitted'])
+            ->assertSeeInOrder(['HH-0002 · Minibar 40L', trans('hams/inspections.results.defective').' — Door does not close']);
+        $page(['asset' => $asset->id])->assertSee('Inspection submitted');
+        $page(['asset' => $elsewhere->id])->assertSee(trans('hams.history.nothing'));
+        $page(['room' => $this->room])->assertSee('Inspection submitted')->assertSee('Checklist opened');
+
+        $this->actingAs($this->member('Maintenance Personnel', $this->property))->get(route('hams.history.index'))->assertDontSee('Inspection submitted');
+        $this->actingAs($this->member('Super Admin'))->get(route('hams.history.index'))->assertDontSee('Inspection submitted');
+    }
+
+    public function test_history_pages_by_fifty_newest_first_and_keeps_the_filters_on_the_page_links()
+    {
+        foreach (range(1, 55) as $minute) {
+            $this->roomEntry(['action' => 'Change '.$minute, 'created_at' => now()->subMinutes($minute)]);
+        }
+        $cell = 'data-label="'.trans('hams.history.action').'">';
+        $cells = fn ($response) => substr_count($response->getContent(), $cell);
+
+        $first = $this->actingAs($this->propertyAdmin)->get(route('hams.history.index', ['room' => $this->room]));
+        $this->assertSame(50, $cells($first));
+        $first->assertSeeInOrder([$cell.'Change 1<', $cell.'Change 2<'], false)->assertDontSee($cell.'Change 51<', false)
+            ->assertSee('room='.$this->room.'&amp;page=2', false);
+
+        $second = $this->get(route('hams.history.index', ['room' => $this->room, 'page' => 2]));
+        $this->assertSame(5, $cells($second));
+        $second->assertSee($cell.'Change 55<', false);
+    }
+
+    public function test_asset_and_room_pages_link_to_their_full_history()
+    {
+        DB::table('companies')->where('id', $this->property->id)->update(['property_code' => 'HHB-01']);
+        DB::table('locations')->where('id', $this->room)->update(['hams_room_key' => '101', 'hams_room_type' => 'guest_room']);
+        $asset = Asset::factory()->create(['company_id' => $this->property->id, 'location_id' => $this->room]);
+        $this->actingAs($this->propertyAdmin);
+
+        $this->get(route('hams.assets.show', $asset))->assertOk()
+            ->assertSee('href="'.route('hams.history.index', ['asset' => $asset->id]).'"', false);
+        $this->get(route('hams.locations.index'))->assertOk()
+            ->assertSee('href="'.route('hams.history.index', ['room' => $this->room]).'"', false);
+
+        // The links must open, so the History page has to be allowed for properties with a code.
+        $this->get(route('hams.history.index', ['asset' => $asset->id]))->assertOk();
+    }
+
     /**
      * @return array<string, array{0: string}>
      */
