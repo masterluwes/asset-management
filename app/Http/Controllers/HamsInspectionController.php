@@ -226,10 +226,16 @@ class HamsInspectionController extends Controller
                 fn ($a, $b) => [strlen($a->asset_tag), $a->asset_tag] <=> [strlen($b->asset_tag), $b->asset_tag],
             ])->values();
 
+        // The floor as it was named when inspected; room numbers never change.
+        $room = $this->room($inspection->room_id);
+        if ($recorded = $results->first()) {
+            $room->floor = $recorded->floor_name ?? $room->floor;
+        }
+
         return view('hams.inspections.show', [
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
             'inspection' => $inspection,
-            'room' => $this->room($inspection->room_id),
+            'room' => $room,
             'results' => $results,
             'hasPrevious' => $previous !== null,
         ]);

@@ -79,4 +79,11 @@
     submitting = true;
     form.querySelector(".submit-bar button").disabled = true;
   });
+  // Coming back with the Back button restores the page from cache with Submit still disabled.
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted) {
+      submitting = false;
+      form.querySelector(".submit-bar button").disabled = false;
+    }
+  });
 })();
