@@ -88,6 +88,17 @@ class HamsInspectionHistoryTest extends TestCase
             ->assertSee('Now in Room 305')->assertSee('Now retired');
     }
 
+    public function test_the_detail_shows_the_floor_as_recorded_after_a_rename(): void
+    {
+        $this->member($this->property);
+        $room = $this->room('301');
+        $inspection = $this->inspect($room, [$this->asset($room, 'TV-1') => 'working']);
+        DB::table('locations')->where('id', $this->floor)->update(['name' => 'Floor 3 East']);
+
+        $this->get(route('hams.inspections.show', $inspection))->assertOk()
+            ->assertSee('Room 301 inspection')->assertSee('Floor 3')->assertDontSee('Floor 3 East');
+    }
+
     public function test_each_result_shows_the_previous_result_and_new_defective_or_missing_come_first(): void
     {
         $this->member($this->property);
