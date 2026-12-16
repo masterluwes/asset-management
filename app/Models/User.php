@@ -1645,6 +1645,14 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
         return $this->belongsTo(Department::class, 'department_id');
     }
 
+    public function hasActivePropertyAccess(): bool
+    {
+        return ! \Illuminate\Support\Facades\DB::table('company_user')
+            ->join('companies', 'companies.id', '=', 'company_user.company_id')
+            ->where('company_user.user_id', $this->getKey())
+            ->where('companies.property_active', false)->exists();
+    }
+
     /**
      * Checks activated status
      *

@@ -3,6 +3,7 @@
 namespace App\Exceptions;
 
 use App\Helpers\Helper;
+use App\Helpers\SecurityLog;
 use App\Models\Company;
 use ArieTimmerman\Laravel\SCIMServer\Exceptions\SCIMException;
 use Carbon\Exceptions\InvalidFormatException;
@@ -317,15 +318,7 @@ class Handler extends ExceptionHandler
         $hiddenRecords = (new $modelClass)->newQueryWithoutScopes()->whereKey($ids)->get();
 
         if ($hiddenRecords->contains(fn ($record) => ! Company::isCurrentUserHasAccess($record))) {
-            Log::channel('security')->warning('Blocked cross-property request', [
-                'user_id' => $user->id,
-                'username' => $user->username,
-                'method' => $request->method(),
-                'url' => $request->url(),
-                'ip' => $request->ip(),
-                'model' => $modelClass,
-                'ids' => $ids,
-            ]);
+            SecurityLog::blockedCrossPropertyRequest($request, $modelClass, $ids);
         }
     }
 }

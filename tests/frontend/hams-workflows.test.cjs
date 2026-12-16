@@ -6,6 +6,9 @@ test("HAMS workflows retain navigation context and respect preview permissions",
   const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || "chrome" });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.route("**/inventory-data.js", route => route.fulfill({
+      path: require.resolve("./fixtures/inventory.js"), contentType: "application/javascript"
+    }));
     const errors = [];
     const writes = [];
     page.on("pageerror", error => errors.push(error.message));
@@ -13,7 +16,6 @@ test("HAMS workflows retain navigation context and respect preview permissions",
       if (request.method() !== "GET") writes.push(request.method());
     });
     const preview = new URL(process.env.HAMS_PREVIEW_URL || "http://localhost:8000/hams/index.html");
-    preview.searchParams.set("demo","1");
     const base = preview.href;
     await page.goto(base);
     await page.getByRole("link", { name: "Room 101", exact: true }).click();

@@ -77,6 +77,19 @@ class PropertyAccessTest extends TestCase
         return Hash::check(self::NEW_PASSWORD, User::where('email', $email)->first()->password);
     }
 
+    public function test_super_admin_still_reaches_user_access_once_hams_properties_exist()
+    {
+        $property = Company::factory()->create(['property_code' => 'HHB-01']);
+        $superAdmin = $this->superAdmin();
+
+        Notification::fake();
+        $this->actingAs($superAdmin)->get(route('hams.access.index'))->assertOk();
+        $this->post(route('hams.access.store'), ['first_name' => 'Ana', 'email' => 'ana@harborhouse.test', 'company_id' => $property->id])
+            ->assertRedirect(route('hams.access.index'))
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('users', ['email' => 'ana@harborhouse.test']);
+    }
+
     public function test_page_renders()
     {
         $company = Company::factory()->create(['name' => 'Harbor House']);

@@ -1099,12 +1099,89 @@ Route::withoutMiddleware(['web'])->get(
     [HealthController::class, 'get']
 )->name('health');
 
+Route::middleware(['auth', 'can:superuser'])->prefix('properties')->name('hams.properties.')
+    ->controller(\App\Http\Controllers\HamsPropertyController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'save')->name('store');
+        Route::get('{property}', 'show')->whereNumber('property')->name('show');
+        Route::patch('{property}', 'save')->whereNumber('property')->name('update');
+        Route::post('{property}/invite', 'invite')->whereNumber('property')->name('invite');
+        Route::post('{property}/members/{member}/revoke', 'revoke')->whereNumber(['property', 'member'])->name('revoke');
+    });
+
+// Floors and rooms of the signed-in user's property; the controller enforces role and property.
+Route::middleware(['auth'])->prefix('floors-and-rooms')->name('hams.locations.')
+    ->controller(\App\Http\Controllers\HamsLocationController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('floors', 'storeFloor')->name('floors.store');
+        Route::patch('floors/{floor}', 'updateFloor')->whereNumber('floor')->name('floors.update');
+        Route::delete('floors/{floor}', 'destroyFloor')->whereNumber('floor')->name('floors.destroy');
+        Route::post('rooms', 'storeRoom')->name('rooms.store');
+        Route::post('rooms/range', 'storeRange')->name('rooms.range');
+        Route::patch('rooms/{room}', 'updateRoom')->whereNumber('room')->name('rooms.update');
+        Route::delete('rooms/{room}', 'destroyRoom')->whereNumber('room')->name('rooms.destroy');
+    });
+
+// Searchable asset list of the signed-in user's property; the controller enforces role and property.
+Route::middleware(['auth'])->get('asset-registry', [\App\Http\Controllers\HamsAssetController::class, 'index'])
+    ->name('hams.assets.index');
+Route::middleware(['auth'])->get('asset-registry/register', [\App\Http\Controllers\HamsAssetController::class, 'create'])
+    ->name('hams.assets.create');
+Route::middleware(['auth'])->post('asset-registry', [\App\Http\Controllers\HamsAssetController::class, 'store'])
+    ->name('hams.assets.store');
+// One asset: details, history, Edit and Move (FR-04), Retire and Reinstate (FR-05). There is no delete route.
+Route::middleware(['auth'])->prefix('asset-registry/{asset}')->whereNumber('asset')->name('hams.assets.')
+    ->controller(\App\Http\Controllers\HamsAssetRecordController::class)->group(function () {
+        Route::get('/', 'show')->name('show');
+        Route::get('edit', 'edit')->name('edit');
+        Route::patch('/', 'update')->name('update');
+        Route::post('move', 'move')->name('move');
+        Route::get('retire', 'retireForm')->name('retire.form');
+        Route::post('retire', 'retire')->name('retire');
+        Route::post('reinstate', 'reinstate')->name('reinstate');
+    });
+Route::middleware(['auth'])->get('room-assets', [\App\Http\Controllers\HamsAssetController::class, 'rooms'])
+    ->name('hams.assets.rooms');
+
 // HAMS workspace, locked to the signed-in user's role (see User::hamsRole()).
 Route::middleware(['auth'])->get('workspace', function () {
     $role = auth()->user()->hamsRole();
     abort_unless($role, 403);
 
-    return view('hams.workspace', ['role' => $role]);
+    $user = auth()->user();
+    if ($role === 'system') {
+        $properties = \Illuminate\Support\Facades\DB::table('companies')->whereNotNull('property_code');
+
+        return view('hams.workspace', [
+            'role' => $role,
+            'total' => (clone $properties)->count(),
+            'active' => (clone $properties)->where('property_active', true)->count(),
+            'latest' => $properties->orderByDesc('updated_at')->limit(6)->get(),
+        ]);
+    }
+    if (request()->attributes->get('hamsManaged')) {
+        $propertyIds = $user->companies()->whereNotNull('property_code')->where('property_active', true)->pluck('companies.id');
+        $assigned = $user->assets()->whereIn('assets.company_id', $propertyIds);
+
+        return view('hams.workspace', [
+            'role' => $role,
+            'recentAssets' => $assigned->reorder('assets.updated_at', 'desc')->limit(6)->get(),
+            'assetCount' => (clone $assigned)->count(),
+            'locationCount' => null, 'maintenanceCount' => null, 'userCount' => null,
+        ]);
+    }
+    $inventory = $user->can('index', \App\Models\Asset::class)
+        ? \App\Models\Asset::query()->assetsForShow()
+        : $user->assets();
+
+    return view('hams.workspace', [
+        'role' => $role,
+        'assetCount' => (clone $inventory)->count(),
+        'locationCount' => $user->can('view', \App\Models\Location::class) ? \App\Models\Location::count() : null,
+        'maintenanceCount' => $user->can('index', \App\Models\Maintenance::class) ? \App\Models\Maintenance::count() : null,
+        'userCount' => $user->can('index', \App\Models\User::class) ? \App\Models\User::count() : null,
+        'recentAssets' => $inventory->with('model')->reorder('assets.updated_at', 'desc')->orderByDesc('assets.id')->limit(6)->get(),
+    ]);
 })->name('hams.workspace');
 
 // HAMS Super Admin user access: invite Property Admins, revoke and restore accounts.
