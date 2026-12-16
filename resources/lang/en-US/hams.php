@@ -78,4 +78,33 @@ return [
     'last_super_admin' => 'This is the last active Super Admin, so it cannot be revoked. Invite another Super Admin first.',
     'already_revoked' => 'This account is already revoked.',
     'email_taken' => 'This email address is already used by another account. Each email can have only one account across all properties.',
+
+    // Property Admin users and permissions screen.
+    'users_and_permissions' => 'Users and permissions',
+    'users_intro' => 'Invite the Staff and Maintenance Personnel of :property, choose the extra permissions each person needs, and revoke or restore their access.',
+    'invite_person' => 'Invite a person',
+    'invite_person_help' => 'Use an email the person controls, such as their hotel work email. Each account is for one person only. The link to choose a password works once and expires after 48 hours.',
+    'people' => 'People',
+    'permissions_title' => 'Permissions',
+    'extra_permissions' => 'Extra permissions',
+    'base_rights' => [
+        'staff' => 'Inspect rooms',
+        'maintenance' => 'See and update their work list',
+    ],
+    'permissions' => [
+        'manage_assets' => 'Manage assets',
+        'verify_repairs' => 'Verify repairs',
+        'export_records' => 'Export records',
+    ],
+    'no_extra_permissions' => 'No extra permissions',
+    'save_permissions' => 'Save permissions',
+    'permissions_saved' => 'Permissions saved for :name. They apply on their next action.',
+    'permission_not_allowed' => 'Only Manage assets, Verify repairs and Export records can be given here.',
+    'revoke_reason' => 'Reason for revoking access',
+    'no_people' => 'No Staff or Maintenance Personnel yet.',
+
+    // Set-password page, used both for invites and for forgotten passwords.
+    'choose_password' => 'Choose your password',
+    'link_used' => 'This link has already been used or has expired. If you have set your password, sign in. If not, ask for a new link.',
+    'save_password' => 'Save password',
 ];

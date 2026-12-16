@@ -399,6 +399,11 @@ class PropertyAccessTest extends TestCase
         ]);
     }
 
+    public function test_unknown_account_is_a_plain_not_found()
+    {
+        $this->actingAs($this->superAdmin())->get(route('hams.access.revoke.confirm', 999999))->assertNotFound();
+    }
+
     public function test_impersonation_is_turned_off()
     {
         $this->actingAs($this->superAdmin())

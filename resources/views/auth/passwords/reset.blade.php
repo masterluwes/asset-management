@@ -1,12 +1,15 @@
 @extends('layouts.hams-auth')
 
-@section('title', trans('auth/general.reset_password'))
+@section('title', trans('hams.choose_password'))
 
 @section('panel')
-    <h1>{{ trans('auth/general.reset_password') }}</h1>
+    <h1>{{ trans('hams.choose_password') }}</h1>
 
     @include('partials.hams-notices')
 
+    @if (! $linkWorks)
+        <p class="notice error" role="alert">{{ trans('hams.link_used') }}</p>
+    @else
     <form method="POST" action="{{ url('/password/reset') }}">
         @csrf
         <input type="hidden" name="token" value="{{ $token }}">
@@ -22,8 +25,9 @@
             <input type="password" name="password_confirmation" autocomplete="new-password" required>
         </label>
 
-        <div class="footer"><button type="submit" class="button primary">{{ trans('auth/general.reset_password') }}</button></div>
+        <div class="footer"><button type="submit" class="button primary">{{ trans('hams.save_password') }}</button></div>
     </form>
+    @endif
 
     <div class="auth-links"><a href="{{ route('login') }}">{{ trans('general.hams_back_to_sign_in') }}</a></div>
 @stop
