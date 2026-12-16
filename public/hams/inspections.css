@@ -20,8 +20,8 @@
 .checklist-item small {flex-basis:100%}
 .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .result-choice {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex-basis:100%;margin:8px 0 0;padding:0;border:0;min-width:0}
-.result {display:block;margin:0;cursor:pointer}
-.result input {position:absolute;opacity:0}
+.result {position:relative;display:block;margin:0;cursor:pointer}
+.result input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
 .result span {display:flex;align-items:center;justify-content:center;min-height:48px;padding:6px;border:1px solid #c9d3dc;border-radius:10px;background:#fff;font-size:15px;font-weight:600;text-align:center}
 .result input:focus-visible + span {outline:3px solid #296282;outline-offset:2px}
 .result-working input:checked + span {background:#e3f4ea;border-color:#1e7a46;color:#1e5c37}
