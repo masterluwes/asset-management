@@ -54,7 +54,9 @@ class PasswordResetFormEnumerationTest extends TestCase
         $unknown = $this->get('/password/reset/arbitrary-token?email=never-registered@example.test');
 
         $unknown->assertStatus(200)->assertSee(trans('hams.link_used'))->assertDontSee('name="password"', false);
-        $this->assertSame($known->getContent(), $unknown->getContent());
+        // Only the <main> part: Livewire adds its assets to just one response per test run, depending on test order.
+        $main = fn ($response) => preg_replace('/^.*(<main.*<\/main>).*$/s', '$1', $response->getContent());
+        $this->assertSame($main($known), $main($unknown));
     }
 
     public function test_form_does_not_redirect_for_unknown_email(): void
