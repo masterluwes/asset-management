@@ -5,9 +5,13 @@ namespace Tests\Feature;
 use App\Models\Asset;
 use App\Models\Company;
 use App\Models\Group;
+use App\Models\Location;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Monolog\Handler\TestHandler;
+use Monolog\LogRecord;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -170,6 +174,42 @@ class HamsHistoryTest extends TestCase
             ->assertDontSee('Other property renamed')
             ->assertDontSee('No property entry')
             ->assertDontSee('Property created');
+    }
+
+    public function test_filters_naming_another_property_show_nothing_and_are_logged()
+    {
+        config(['logging.channels.security' => ['driver' => 'monolog', 'handler' => TestHandler::class]]);
+        $securityLog = Log::channel('security')->getLogger()->getHandlers()[0];
+        $other = Company::factory()->create();
+        $theirFloor = $this->place(['name' => 'Floor 9', 'hams_type' => 'floor'], $other);
+        $theirRoom = $this->place(['name' => 'Room 900', 'hams_type' => 'room', 'hams_room_number' => '900', 'parent_id' => $theirFloor], $other);
+        $theirAsset = Asset::factory()->create(['company_id' => $other->id, 'location_id' => $theirRoom]);
+        $theirStaff = $this->member('Staff', $other);
+        $this->roomEntry(['company_id' => $other->id, 'location_id' => $theirRoom, 'actor_id' => $theirStaff->id, 'action' => 'Their change']);
+        $this->roomEntry();
+
+        // Our own filters are not logged.
+        $this->actingAs($this->propertyAdmin)->get(route('hams.history.index', ['room' => $this->room, 'floor' => $this->floor]))->assertSee('Room renamed');
+        $this->assertCount(0, $securityLog->getRecords());
+
+        foreach ([['room' => $theirRoom], ['floor' => $theirFloor], ['asset' => $theirAsset->id], ['person' => $theirStaff->id]] as $filter) {
+            $this->get(route('hams.history.index', $filter))->assertOk()
+                ->assertSee(trans('hams.history.nothing'))->assertDontSee('Their change')->assertDontSee('Room 900');
+        }
+        foreach ([[Location::class, $theirRoom], [Location::class, $theirFloor], [Asset::class, $theirAsset->id], [User::class, $theirStaff->id]] as [$model, $id]) {
+            $this->assertTrue($securityLog->hasWarningThatPasses(fn (LogRecord $record) => $record->context['user_id'] === $this->propertyAdmin->id
+                && $record->context['model'] === $model && $record->context['ids'] === [$id]), $model.' '.$id.' was not logged');
+        }
+    }
+
+    public function test_super_admin_never_reaches_hotel_records_even_through_filters()
+    {
+        $this->assetEntry(['action' => 'retired']);
+        $asset = DB::table('assets')->where('asset_tag', 'HH-0001')->value('id');
+
+        $this->actingAs($this->member('Super Admin'))
+            ->get(route('hams.history.index', ['asset' => $asset, 'room' => $this->room, 'action' => 'retired']))
+            ->assertOk()->assertSee(trans('hams.history.nothing'))->assertDontSee('HH-0001');
     }
 
     public function test_super_admin_sees_technical_entries_only_including_ones_without_a_property()

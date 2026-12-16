@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ActionType;
+use App\Helpers\SecurityLog;
+use App\Models\Asset;
+use App\Models\Location;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder;
@@ -35,6 +38,9 @@ class HamsHistoryController extends Controller
             'person' => 'nullable|integer', 'action' => 'nullable|string|max:60',
         ]);
 
+        if ($property !== null) {
+            $this->logOtherPropertyFilters($request, $property, $filters);
+        }
         $visible = $this->visible($role, $property);
         $entries = $visible ? $this->filtered(clone $visible, $filters)->orderByDesc('created_at')->orderByDesc('entry_id')
             ->paginate(50)->withQueryString() : null;
@@ -59,6 +65,32 @@ class HamsHistoryController extends Controller
         abort_unless($ids->count() === 1, 403);
 
         return (int) $ids->first();
+    }
+
+    /**
+     * A filter naming another property's floor, room, asset or person is written to the security log (NFR-02). The page
+     * still just shows nothing, so the answer never confirms the record exists.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    private function logOtherPropertyFilters(Request $request, int $property, array $filters): void
+    {
+        $elsewhere = fn (string $table, mixed $id) => $id !== null
+            && DB::table($table)->where('id', (int) $id)->whereNotNull('company_id')->where('company_id', '!=', $property)->exists();
+
+        foreach (['floor', 'room'] as $place) {
+            if ($elsewhere('locations', $filters[$place] ?? null)) {
+                SecurityLog::blockedCrossPropertyRequest($request, Location::class, [(int) $filters[$place]]);
+            }
+        }
+        if ($elsewhere('assets', $filters['asset'] ?? null)) {
+            SecurityLog::blockedCrossPropertyRequest($request, Asset::class, [(int) $filters['asset']]);
+        }
+        $person = $filters['person'] ?? null;
+        if ($person !== null && DB::table('company_user')->where('user_id', (int) $person)->where('company_id', '!=', $property)->exists()
+            && ! DB::table('company_user')->where('user_id', (int) $person)->where('company_id', $property)->exists()) {
+            SecurityLog::blockedCrossPropertyRequest($request, User::class, [(int) $person]);
+        }
     }
 
     /**
