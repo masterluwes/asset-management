@@ -44,6 +44,42 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(UrlGenerator $url)
     {
+        // Scheduled inventory scans run without an authenticated company scope.
+        $propertyJobs = [
+            'snipeit:inventory-alerts', 'snipeit:expiring-alerts', 'snipeit:expected-checkin',
+            'snipeit:upcoming-audits', 'snipeit:pull-inventory', 'snipeit:push-inventory',
+        ];
+        // 'hams.property_job' holds the name of the outermost running job; nested commands leave it alone.
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Console\Events\CommandFinished::class, function ($event) {
+            if (app()->bound('hams.property_job') && app('hams.property_job') === $event->command) {
+                app()->forgetInstance('hams.property_job');
+            }
+        });
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Console\Events\CommandStarting::class, function ($event) use ($propertyJobs) {
+            if (! in_array($event->command, $propertyJobs, true) || app()->bound('hams.property_job')) {
+                return;
+            }
+            app()->instance('hams.property_job', $event->command);
+            foreach ([\App\Models\Asset::class, \App\Models\Accessory::class, \App\Models\License::class,
+                \App\Models\Component::class, \App\Models\Consumable::class, \App\Models\SyncAdapterInstance::class] as $model) {
+                $model::addGlobalScope('active_property', function ($query) {
+                    if (! app()->bound('hams.property_job')) {
+                        return;
+                    }
+                    $column = $query->qualifyColumn('company_id');
+                    $query->where(fn ($q) => $q->whereNull($column)->orWhereNotIn($column,
+                        \Illuminate\Support\Facades\DB::table('companies')->select('id')->where('property_active', false)));
+                });
+            }
+        });
+
+        // HAMS assets are retired, never deleted (FR-05): refused for every role, page, bulk action and API call.
+        \App\Models\Asset::deleting(function (\App\Models\Asset $asset) {
+            if (\Illuminate\Support\Facades\DB::table('companies')->where('id', $asset->company_id)->whereNotNull('property_code')->exists()) {
+                abort(403, trans('hams/assets.no_delete'));
+            }
+        });
+
         // Signed-in users who open a guest-only page (e.g. /login) go back to their HAMS workspace.
         RedirectIfAuthenticated::redirectUsing(
             fn ($request) => $request->user()?->hamsRole() ? route('hams.workspace') : route('home')

@@ -309,7 +309,7 @@
       groups.get(item.group).push(item);
     }
     const destination = (item) =>
-      "<a" + href(item.href) + ' title="' + esc(item.label) + '" aria-label="' + esc(item.label) + '"' +
+      "<a" + href(item.href) + ' title="' + esc(item.label) + '"' +
       (currentPage === item.id ? ' aria-current="page"' : "") + (activeItem === item.id ? ' class="active"' : "") + ">" +
       icon(item.icon) + "<span>" + esc(item.label) + "</span></a>";
     el.innerHTML = Array.from(groups, ([group, members]) => {
@@ -317,7 +317,7 @@
       const panelId = "nav-" + group.toLowerCase().replaceAll(" ", "-");
       const expanded = open === group;
       return (
-        '<div class="nav-group nav-section"><button type="button" class="section-toggle" title="' + esc(group) + '" aria-label="' + esc(group) +
+        '<div class="nav-group nav-section"><button type="button" class="section-toggle" title="' + esc(group) + '" data-group="' + esc(group) +
         '" aria-controls="' + panelId + '" aria-expanded="' + expanded + '" data-current="' + (activeSection === group) + '">' +
         icon(sectionIcons[group]) + "<span>" + esc(group) + '</span><i aria-hidden="true" class="fas fa-chevron-right disclosure-arrow"></i></button>' +
         '<div id="' + panelId + '" class="section-links"' + (expanded ? "" : ' hidden=""') + ">" + members.map(destination).join("") + "</div></div>"
@@ -326,11 +326,11 @@
     el.addEventListener("click", (event) => {
       const toggle = event.target.closest(".section-toggle");
       if (!toggle) return;
-      const group = toggle.getAttribute("aria-label");
+      const group = toggle.dataset.group;
       const wasCompact = expandSidebar();
       open = wasCompact || open !== group ? group : null;
       el.querySelectorAll(".section-toggle").forEach((button) => {
-        const expanded = button.getAttribute("aria-label") === open;
+        const expanded = button.dataset.group === open;
         button.setAttribute("aria-expanded", String(expanded));
         document.getElementById(button.getAttribute("aria-controls")).hidden = !expanded;
       });

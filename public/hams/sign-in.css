@@ -47,3 +47,22 @@
   justify-content: center;
   margin: 12px 0;
 }
+
+.auth { padding: 24px 16px; background: #edf5f4; }
+.auth .brand { margin-bottom: 12px; }
+.auth .brand .monogram { background: #123b43; color: #a9f4e0; }
+.auth .panel { box-shadow: 0 10px 32px #123b430d; border-top: 4px solid #086b68; }
+.auth form .footer .primary { width: 100%; min-height: 44px; }
+.auth .hams-development { color: var(--muted); }
+.auth .hams-development summary { width: fit-content; cursor: pointer; }
+.auth .hams-development a { display: inline-block; padding: 10px 0; }
+
+.auth .brand {padding:24px 26px;background:#123b43;color:white;border-radius:10px 10px 0 0;margin:0}
+.auth .brand .monogram {background:#9de5d2;color:#104848}
+.auth .brand small {color:#cae5e2}
+.auth .panel {border-radius:0 0 10px 10px;border-top:0;padding:28px}
+.auth .panel h1 {font-size:25px;margin-bottom:6px}
+.auth form input:not([type="checkbox"]) {min-height:44px}
+.auth form .footer {padding-bottom:0}
+.auth .auth-links {justify-content:center}
+.auth .hams-development {margin-inline:auto;width:fit-content}

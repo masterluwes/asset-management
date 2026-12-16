@@ -1364,7 +1364,8 @@ dialog {border-radius:8px; max-height:85dvh;}
 }
 @media(max-width:850px) {
  .search-trigger {width:44px; height:44px; justify-content:center; background:transparent; border:0;}
- .search-trigger span,.search-trigger kbd {display:none;}
+ /* Visually hidden, not display:none, so the icon-only button keeps "Find a page" as its name. */
+ .search-trigger span,.search-trigger kbd {position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}
  .nav-group a,.button,.role-list button,.empty a,.search-results a {min-height:44px;}
  .top {height:54px;}
 }
@@ -1500,3 +1501,17 @@ dialog {border-radius:8px; max-height:85dvh;}
 .condition-scale .d2 {background:#af4056}
 :focus-visible {outline-color:#177b79}
 .sidebar :focus-visible {outline-color:#9aedd6}
+
+.sidebar > a:has(.brand) { color: white; text-decoration: none; }
+.live-totals { grid-template-columns: repeat(auto-fit,minmax(min(180px,100%),1fr)); }
+.live-totals .metric:has(.blue) { --tone:#23577c; --wash:#e4f2ff; }
+.live-inventory .empty { min-height:145px; gap:16px; justify-items:center; text-align:center; }
+.live-inventory .empty .button.primary { color:white; }
+@media(max-width:650px) { .live-totals { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+.live-inventory .empty { align-items:center; justify-content:center; }
+@media(min-width:1000px) {
+    .live-dashboard {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);column-gap:18px}
+    .live-dashboard .live-totals {grid-column:1/-1}
+    .live-inventory .empty {min-height:210px}
+}
