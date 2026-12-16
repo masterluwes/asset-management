@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Helpers\PermanentRecords;
 use App\Models\Actionlog;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
@@ -13,6 +14,11 @@ use Illuminate\Support\Facades\Schema;
  */
 class HamsActionlogObserver
 {
+    /**
+     * What a history entry records; the database refuses changes to the same columns.
+     */
+    public const FACTS = ['action_type', 'item_type', 'created_by', 'hams_role', 'company_id', 'note', 'log_meta', 'created_at', 'action_date'];
+
     private static bool $hasColumn = false;
 
     public function creating(Actionlog $log): void
@@ -24,6 +30,18 @@ class HamsActionlogObserver
         }
         $actor = $log->created_by ? User::withTrashed()->find($log->created_by) : null;
         $log->hams_role = $actor ? self::roleOf($actor) : trans('hams.history.system');
+    }
+
+    /**
+     * History is read-only (FR-10): what an entry records never changes; moving it on a user merge still works.
+     */
+    public function updating(Actionlog $log): void
+    {
+        // Snipe-IT fills in a missing property, and adds details to the entry its own save has just written.
+        $allowed = array_merge($log->getOriginal('company_id') === null ? ['company_id'] : [], $log->wasRecentlyCreated ? ['log_meta'] : []);
+        if ($log->isDirty(array_diff(self::FACTS, $allowed))) {
+            PermanentRecords::refuse('change history entry #'.$log->id);
+        }
     }
 
     /**

@@ -2,17 +2,20 @@
 
 namespace Tests\Feature;
 
+use App\Models\Actionlog;
 use App\Models\Asset;
 use App\Models\Company;
 use App\Models\Group;
 use App\Models\Location;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Monolog\Handler\TestHandler;
 use Monolog\LogRecord;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class HamsHistoryTest extends TestCase
@@ -350,6 +353,73 @@ class HamsHistoryTest extends TestCase
         $this->actingAs($this->propertyAdmin)->{$method}(route('hams.history.index'), ['id' => $entry, 'action' => 'changed'])
             ->assertStatus(405);
         $this->assertSame('moved', DB::table('hams_asset_history')->where('id', $entry)->value('action'));
+    }
+
+    public function test_the_history_page_offers_no_way_to_change_or_remove_an_entry()
+    {
+        $this->assetEntry();
+
+        $html = $this->actingAs($this->propertyAdmin)->get(route('hams.history.index'))->assertOk()->getContent();
+
+        $this->assertSame(1, substr_count(strtolower($html), '<form'));
+        $this->assertStringContainsString('<form method="GET" action="'.route('hams.history.index').'">', $html);
+        $this->assertStringNotContainsString('name="_method"', $html);
+        $this->assertStringNotContainsString('contenteditable', $html);
+    }
+
+    public function test_what_an_entry_records_cannot_be_changed_and_the_attempt_is_recorded_but_a_user_merge_still_moves_it()
+    {
+        $entry = $this->hamsAccountEntry();
+        $this->actingAs($this->propertyAdmin);
+
+        foreach (['note' => 'rewritten', 'action_type' => 'checkout', 'hams_role' => 'Staff', 'created_by' => 1, 'created_at' => '2020-01-01 00:00:00', 'log_meta' => '{}', 'company_id' => 999] as $column => $value) {
+            $log = Actionlog::find($entry);
+            $log->{$column} = $value;
+            try {
+                $log->save();
+                $this->fail("$column was changed");
+            } catch (HttpException $e) {
+                $this->assertSame(403, $e->getStatusCode());
+            }
+        }
+
+        $this->assertDatabaseHas('action_logs', ['id' => $entry, 'note' => 'Invited by email', 'action_type' => 'invited', 'hams_role' => 'Property Admin']);
+        $this->assertSame(7, Actionlog::where('action_type', 'change refused')->where('note', "change history entry #$entry")->count());
+
+        $log = Actionlog::find($entry);
+        $log->target_id = 12345;
+        $log->save();
+        $this->assertDatabaseHas('action_logs', ['id' => $entry, 'target_id' => 12345]);
+    }
+
+    public function test_the_database_refuses_changing_what_an_entry_records_but_lets_a_user_merge_move_it()
+    {
+        if (! in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('The database triggers are MySQL only.');
+        }
+        $entry = $this->hamsAccountEntry();
+
+        foreach (['note' => 'rewritten', 'action_type' => 'checkout', 'hams_role' => 'Staff', 'created_by' => null, 'company_id' => null, 'log_meta' => '{}'] as $column => $value) {
+            try {
+                DB::table('action_logs')->where('id', $entry)->update([$column => $value]);
+                $this->fail("$column was changed");
+            } catch (QueryException $e) {
+                $this->assertStringContainsString('History cannot be changed', $e->getMessage());
+            }
+        }
+
+        DB::table('action_logs')->where('id', $entry)->update(['item_id' => 777, 'target_id' => 888,
+            'log_meta' => json_encode(['email' => ['old' => null, 'new' => 'a@example.com'], 'companies' => ['old' => [], 'new' => [1]]])]);
+        $this->assertDatabaseHas('action_logs', ['id' => $entry, 'item_id' => 777, 'target_id' => 888, 'note' => 'Invited by email']);
+    }
+
+    private function hamsAccountEntry(): int
+    {
+        return DB::table('action_logs')->insertGetId([
+            'action_type' => 'invited', 'item_type' => User::class, 'item_id' => $this->propertyAdmin->id, 'created_by' => $this->propertyAdmin->id,
+            'hams_role' => 'Property Admin', 'company_id' => $this->property->id, 'note' => 'Invited by email',
+            'log_meta' => json_encode(['email' => ['old' => null, 'new' => 'a@example.com']]), 'created_at' => now(),
+        ]);
     }
 
     public function test_only_hams_accounts_with_one_property_can_open_the_history()
