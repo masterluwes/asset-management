@@ -4,16 +4,20 @@ namespace App\Http\Controllers;
 
 use App\Http\Traits\ResolvesHamsProperty;
 use App\Models\Asset;
+use App\Models\Statuslabel;
+use App\Models\User;
+use App\Notifications\HamsModelRequestNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
- * Asset registry of the signed-in user's property: Property Admins search and register assets,
- * every HAMS role can view the assets placed in rooms.
+ * Asset registry of the signed-in user's property: Property Admins search it, Property Admins and Staff with
+ * "Manage assets" register assets, and every HAMS role can view the assets placed in rooms.
  */
 class HamsAssetController extends Controller
 {
@@ -31,66 +35,161 @@ class HamsAssetController extends Controller
 
     public function create(): View
     {
-        $property = $this->propertyId(['property']);
+        $property = $this->managedProperty();
         $rooms = DB::table('locations')->where('company_id', $property)->whereNotNull('hams_type')->whereNull('deleted_at');
 
         return view('hams.assets.create', [
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
-            'nextTag' => $this->nextTag($property),
-            'models' => self::models()->orderBy('categories.name')->orderBy('models.name')
-                ->get(['models.id', 'models.name', 'categories.name as type']),
+            'nextTag' => $this->nextTags($property)[0],
+            'models' => self::models()->leftJoin('manufacturers', 'manufacturers.id', '=', 'models.manufacturer_id')
+                ->orderBy('categories.name')->orderBy('models.name')
+                ->get(['models.id', 'models.name', 'categories.name as type', 'manufacturers.name as maker']),
             'floors' => (clone $rooms)->where('hams_type', 'floor')->orderBy('hams_sort_order')->orderBy('name')->get(['id', 'name']),
             'rooms' => $rooms->where('hams_type', 'room')->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key')
                 ->get(['id', 'parent_id', 'hams_room_number', 'name', 'hams_out_of_service']),
-            'statuses' => self::statuses()->orderBy('name')->get(['id', 'name']),
+            'listRoute' => $this->listRoute(),
         ]);
     }
 
     /**
-     * Registers an asset in the signed-in Property Admin's property; the system assigns the tag.
+     * Registers one asset per chosen room (FR-03); the system assigns each tag and the status "In use".
+     * More than one room goes back to the form with a preview first, and is saved only once that preview is confirmed.
      */
     public function store(Request $request): RedirectResponse
     {
-        $property = $this->propertyId(['property']);
+        $property = $this->managedProperty();
         $request->merge(array_map(fn ($value) => is_string($value) ? trim($value) : $value,
-            $request->only('name', 'serial', 'old_label')));
-        $this->logOtherPropertyLocation($property, $request->input('room_id'));
+            $request->only('name', 'serial', 'old_label', 'notes')));
         $data = $request->validate([
             'model_id' => self::modelRule(),
-            'status_id' => self::statusRule(),
-            'room_id' => self::roomRule($property),
+            'room_ids' => ['required', 'array', 'max:'.self::MAX_ROOMS],
             'name' => ['nullable', 'string', 'max:255'],
             'serial' => ['nullable', 'string', 'max:191'],
             'old_label' => ['nullable', 'string', 'max:100'],
-        ], array_map('trans', self::MESSAGES));
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ], array_map('trans', self::MESSAGES + ['room_ids.*' => 'hams/assets.room_invalid']));
+        $rooms = $this->chosenRooms($property, $data['room_ids']);
+        if (count($rooms) > 1 && (($data['serial'] ?? '') !== '' || ($data['old_label'] ?? '') !== '')) {
+            throw ValidationException::withMessages(['serial' => trans('hams/assets.serial_one_room')]);
+        }
         self::ensureUniqueSerial($property, $data['serial'] ?? null);
 
-        $asset = DB::transaction(function () use ($property, $data) {
-            $asset = new Asset;
-            $asset->forceFill([
-                'asset_tag' => $this->nextTag($property, true), 'model_id' => $data['model_id'], 'status_id' => $data['status_id'],
-                'company_id' => $property, 'location_id' => $data['room_id'], 'rtd_location_id' => $data['room_id'],
-                'name' => ($data['name'] ?? null) ?: null, 'serial' => ($data['serial'] ?? null) ?: null,
-                'hams_old_label' => ($data['old_label'] ?? null) ?: null,
-                'created_by' => auth()->id(),
-            ]);
-            if (! $asset->save()) {
-                throw ValidationException::withMessages($asset->getErrors()->toArray());
-            }
-            HamsAssetRecordController::record($property, $asset->id, 'registered', null, $asset->asset_tag, null);
+        $roomIds = $rooms->keys()->sort()->implode(',');
+        if (count($rooms) > 1 && $request->input('confirmed') !== $roomIds) {
+            $tags = $this->nextTags($property, count($rooms));
 
-            return $asset;
+            return back()->withInput()->with('preview', [
+                'rooms' => $roomIds,
+                'rows' => $rooms->values()->map(fn ($room, $i) => ['room' => $room, 'tag' => $tags[$i]])->all(),
+            ]);
+        }
+
+        $tags = DB::transaction(function () use ($property, $data, $rooms) {
+            $tags = $this->nextTags($property, count($rooms), true);
+            $status = self::inUseStatus();
+            foreach ($rooms->keys()->values() as $i => $room) {
+                $asset = new Asset;
+                $asset->forceFill([
+                    'asset_tag' => $tags[$i], 'model_id' => $data['model_id'], 'status_id' => $status,
+                    'company_id' => $property, 'location_id' => $room, 'rtd_location_id' => $room,
+                    'name' => ($data['name'] ?? null) ?: null, 'serial' => ($data['serial'] ?? null) ?: null,
+                    'hams_old_label' => ($data['old_label'] ?? null) ?: null, 'notes' => ($data['notes'] ?? null) ?: null,
+                    'created_by' => auth()->id(),
+                ]);
+                if (! $asset->save()) {
+                    throw ValidationException::withMessages($asset->getErrors()->toArray());
+                }
+                HamsAssetRecordController::record($property, $asset->id, 'registered', null, $asset->asset_tag, null);
+            }
+
+            return $tags;
         });
 
-        return to_route('hams.assets.index', ['q' => $asset->asset_tag])
-            ->with('success', trans('hams/assets.registered', ['tag' => $asset->asset_tag]));
+        return to_route($this->listRoute(), count($tags) === 1 ? ['q' => $tags[0]] : [])->with('success', count($tags) === 1
+            ? trans('hams/assets.registered', ['tag' => $tags[0]])
+            : trans('hams/assets.registered_many', ['count' => count($tags), 'first' => $tags[0], 'last' => end($tags)]));
+    }
+
+    /** Most rooms one registration may cover, so one request cannot create an unbounded number of assets. */
+    private const MAX_ROOMS = 200;
+
+    /**
+     * The chosen rooms, keyed by id, with "Floor · Room" labels. Any id that is not a room of this property
+     * (a floor, an unknown id, another property's room, which is logged) refuses the whole registration.
+     *
+     * @param  array<mixed>  $ids
+     * @return \Illuminate\Support\Collection<int, string>
+     */
+    private function chosenRooms(int $property, array $ids): \Illuminate\Support\Collection
+    {
+        $ids = collect($ids)->map(fn ($id) => is_numeric($id) ? (int) $id : 0)->unique();
+        $ids->each(fn ($id) => $this->logOtherPropertyLocation($property, $id));
+        $rooms = DB::table('locations as room')->leftJoin('locations as floor', 'floor.id', '=', 'room.parent_id')
+            ->where('room.company_id', $property)->where('room.hams_type', 'room')->whereNull('room.deleted_at')
+            ->whereIn('room.id', $ids->filter()->all())
+            ->orderByRaw('LENGTH(room.hams_room_key)')->orderBy('room.hams_room_key')
+            ->get(['room.id', 'room.hams_room_number', 'floor.name as floor'])
+            ->mapWithKeys(fn ($room) => [$room->id => trim($room->floor.' · '.$room->hams_room_number, ' ·')]);
+        if ($rooms->isEmpty() || $rooms->count() !== $ids->count()) {
+            throw ValidationException::withMessages(['room_ids' => trans('hams/assets.room_invalid')]);
+        }
+
+        return $rooms;
+    }
+
+    /** The status every new asset starts with; created once if the Super Admin has not added it. */
+    private static function inUseStatus(): int
+    {
+        return Statuslabel::where('archived', 0)->where('name', 'In use')->value('id')
+            ?? Statuslabel::forceCreate(['name' => 'In use', 'deployable' => 1, 'pending' => 0, 'archived' => 0,
+                'created_by' => auth()->id()])->id;
+    }
+
+    /** Property Admins return to the registry; Staff, who have no registry, to Room assets. */
+    private function listRoute(): string
+    {
+        return auth()->user()->hamsRole() === 'property' ? 'hams.assets.index' : 'hams.assets.rooms';
+    }
+
+    public function requestModelForm(): View
+    {
+        $property = $this->managedProperty();
+
+        return view('hams.assets.request-model', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+        ]);
     }
 
     /**
-     * Next tag of the property: its code and a five-digit sequence, e.g. MNL-BAY-00042.
-     * With $lock, the property row is locked so two registrations never get the same number.
+     * "Request a model": the shared model list is kept by the Super Admin, so a missing model is asked for by email.
      */
-    private function nextTag(int $property, bool $lock = false): string
+    public function requestModel(Request $request): RedirectResponse
+    {
+        $property = $this->managedProperty();
+        $data = $request->validate([
+            'model' => ['required', 'string', 'max:150'],
+            'maker' => ['nullable', 'string', 'max:100'],
+            'details' => ['nullable', 'string', 'max:1000'],
+        ]);
+        // Super Admins belong to no property, so the company scope of the signed-in user would hide them.
+        $admins = User::withoutGlobalScope(\App\Models\CompanyableScope::class)->where('activated', 1)->whereNotNull('email')->where('email', '!=', '')
+            ->whereHas('groups', fn ($group) => $group->where('name', 'Super Admin'))->get();
+        if ($admins->isEmpty()) {
+            return back()->withInput()->withErrors(['model' => trans('hams/assets.request_no_admin')]);
+        }
+        Notification::send($admins, new HamsModelRequestNotification(
+            DB::table('companies')->where('id', $property)->value('name'), auth()->user()->display_name, $data));
+
+        return to_route('hams.assets.create')->with('success', trans('hams/assets.request_sent'));
+    }
+
+    /**
+     * The next $count tags of the property: its code and a five-digit sequence, e.g. MNL-BAY-00042.
+     * With $lock, the property row is locked so two registrations never get the same number.
+     *
+     * @return array<int, string>
+     */
+    private function nextTags(int $property, int $count = 1, bool $lock = false): array
     {
         $query = DB::table('companies')->where('id', $property);
         $code = ($lock ? $query->lockForUpdate() : $query)->value('property_code');
@@ -102,7 +201,7 @@ class HamsAssetController extends Controller
             ->map(fn ($number) => (int) $number)
             ->max() ?? 0;
 
-        return $prefix.str_pad((string) ($last + 1), 5, '0', STR_PAD_LEFT);
+        return array_map(fn ($number) => $prefix.str_pad((string) $number, 5, '0', STR_PAD_LEFT), range($last + 1, $last + $count));
     }
 
     /** Validation messages shared by registration and editing; none of them names another property. */

@@ -189,13 +189,15 @@ class HamsAssetRecordTest extends TestCase
     {
         $this->member();
         $stale = $this->version();
-        $this->member()->update(['username' => 'other.admin']);
+        // HAMS usernames are email addresses; the message names the person instead.
+        $this->member()->update(['username' => 'other@hams.test', 'first_name' => 'Olive', 'last_name' => 'Reyes', 'display_name' => null]);
         $this->patch("/asset-registry/$this->asset", $this->edit(['notes' => 'First']))->assertSessionHasNoErrors();
 
         $this->member();
         $this->patch("/asset-registry/$this->asset", $this->edit(['notes' => 'Second', 'version' => $stale]))
             ->assertSessionHasErrors('version');
-        $this->assertStringContainsString('other.admin', session('errors')->first('version'));
+        $this->assertStringContainsString('Olive Reyes', session('errors')->first('version'));
+        $this->assertStringNotContainsString('other@hams.test', session('errors')->first('version'));
         $this->post("/asset-registry/$this->asset/move", ['room_id' => $this->room302, 'version' => $stale])->assertSessionHasErrors('version');
         $this->assertDatabaseHas('assets', ['id' => $this->asset, 'notes' => 'First', 'location_id' => $this->room301]);
     }

@@ -225,23 +225,11 @@ class HamsAssetRecordController extends Controller
     {
         DB::table('hams_asset_history')->insert([
             'company_id' => $property, 'asset_id' => $asset,
-            'actor_id' => auth()->id(), 'actor_name' => auth()->user()->username,
+            'actor_id' => auth()->id(), 'actor_name' => auth()->user()->display_name,
             'role' => trans('general.hams_roles.'.auth()->user()->hamsRole()), 'action' => $action,
             'changes' => $changes === null ? null : json_encode($changes, JSON_THROW_ON_ERROR),
             'summary' => $summary, 'reason' => $reason, 'created_at' => now(),
         ]);
-    }
-
-    /**
-     * Property Admins, and Staff with the "Manage assets" permission (Snipe-IT's assets.edit), may edit and move.
-     */
-    private function managedProperty(): int
-    {
-        $property = $this->propertyId(['property', 'staff']);
-        $user = auth()->user();
-        abort_unless($user->hamsRole() === 'property' || $user->hasAccess('assets.edit'), 403);
-
-        return $property;
     }
 
     /**
