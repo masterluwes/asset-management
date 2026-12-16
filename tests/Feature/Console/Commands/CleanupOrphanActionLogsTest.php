@@ -10,6 +10,12 @@ use Tests\TestCase;
 
 class CleanupOrphanActionLogsTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->markTestSkipped('Disabled in HAMS: this command removes records or history (TI2-150).');
+    }
+
     public function test_dry_run_reports_orphans_without_deleting(): void
     {
         // Non-orphan: parent asset exists.

@@ -25,6 +25,12 @@ use Tests\TestCase;
  */
 class BulkDeleteRelatedRecordsCleanupTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->markTestSkipped('Disabled in HAMS: this command removes records or history (TI2-150).');
+    }
+
     private function runBulkDelete(User $admin, Company $company, array $types, string $deleteType): PendingCommand
     {
         $searchLabel = 'Who are you? Search by username, first or last name.';

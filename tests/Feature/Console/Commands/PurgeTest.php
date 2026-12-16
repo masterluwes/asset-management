@@ -25,6 +25,12 @@ use Tests\TestCase;
  */
 class PurgeTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->markTestSkipped('Disabled in HAMS: this command removes records or history (TI2-150).');
+    }
+
     public function test_soft_deleted_asset_and_its_children_are_purged(): void
     {
         $trashed = Asset::factory()->create();

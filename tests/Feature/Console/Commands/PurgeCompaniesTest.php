@@ -7,6 +7,12 @@ use Tests\TestCase;
 
 class PurgeCompaniesTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->markTestSkipped('Disabled in HAMS: this command removes records or history (TI2-150).');
+    }
+
     public function test_soft_deleted_company_is_force_deleted_by_purge()
     {
         $company = Company::factory()->create();
