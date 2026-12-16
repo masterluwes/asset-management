@@ -149,7 +149,7 @@ class HamsPermanentRecordsTest extends TestCase
 
     private function refusals(): \Illuminate\Database\Query\Builder
     {
-        return DB::table('action_logs')->where('action_type', 'change refused');
+        return DB::table('action_logs')->where('action_type', 'change refused')->where('item_type', \App\Models\User::class);
     }
 
     private function requireTriggers(): void

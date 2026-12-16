@@ -4,6 +4,7 @@ namespace App\Helpers;
 
 use App\Enums\ActionType;
 use App\Models\Actionlog;
+use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Throwable;
@@ -39,6 +40,9 @@ class PermanentRecords
     {
         $log = new Actionlog;
         $log->created_by = auth()->id();
+        // Filed under the user who tried, so it also shows in that user's history; 0 for a console run.
+        $log->item_type = User::class;
+        $log->item_id = auth()->id() ?? 0;
         // A console run has no signed-in user, so name the operating system account instead.
         $log->note = auth()->check() || ! app()->runningInConsole()
             ? $attempt
