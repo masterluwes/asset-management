@@ -81,6 +81,20 @@ class HamsInspectionSubmitTest extends TestCase
         $this->assertDatabaseCount('hams_inspections', 0);
     }
 
+    public function test_a_note_sent_as_a_list_is_refused_and_the_checklist_still_opens(): void
+    {
+        $this->member($this->property);
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $checklist = $this->openedChecklist($room);
+
+        $this->from(route('hams.inspections.checklist', $checklist))
+            ->submit($checklist, ['results' => [$tv => 'working'], 'notes' => [$tv => ['a', 'b']]])
+            ->assertSessionHasErrors("notes.$tv");
+        $this->get(route('hams.inspections.checklist', $checklist))->assertOk();
+        $this->assertDatabaseCount('hams_inspections', 0);
+    }
+
     public function test_a_repeated_submit_never_saves_a_second_copy(): void
     {
         $this->member($this->property);

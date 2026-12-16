@@ -51,7 +51,7 @@
             <form method="POST" action="{{ route('hams.inspections.interval') }}" class="interval-form">
                 @csrf @method('PATCH')
                 <label>{{ trans('hams/inspections.interval') }}
-                    <input type="number" name="interval" min="1" max="365" required inputmode="numeric" value="{{ old('interval', $property->hams_inspection_interval_days) }}">
+                    <input type="number" name="interval" min="1" max="365" required inputmode="numeric" value="{{ is_string(old('interval')) ? old('interval') : $property->hams_inspection_interval_days }}">
                     {{ trans('hams/inspections.interval_days') }}
                 </label>
                 <button class="button">{{ trans('hams/inspections.interval_save') }}</button>
