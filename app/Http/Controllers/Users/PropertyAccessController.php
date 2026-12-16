@@ -6,12 +6,11 @@ use App\Enums\ActionType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AccountAccessRequest;
 use App\Http\Requests\InvitePropertyAdminRequest;
-use App\Models\Actionlog;
+use App\Http\Traits\ManagesHamsAccounts;
 use App\Models\Company;
 use App\Models\CompanyableScope;
 use App\Models\Group;
 use App\Models\User;
-use App\Notifications\WelcomeNotification;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -26,6 +25,8 @@ use Illuminate\Support\Str;
  */
 class PropertyAccessController extends Controller
 {
+    use ManagesHamsAccounts;
+
     /** Group behind each role the invite form can assign. */
     private const ROLE_GROUPS = ['property' => 'Property Admin', 'system' => 'Super Admin'];
 
@@ -125,13 +126,7 @@ class PropertyAccessController extends Controller
             }
 
             foreach (collect([$user])->merge($alsoRevoke) as $account) {
-                $account->activated = 0;
-                // Restoring the account later must not bring back a remembered sign-in or an old API token.
-                $account->remember_token = null;
-                $account->saveQuietly();
-                $account->tokens()->update(['revoked' => true]);
-                $account->forgetPasswordLinks();
-                $this->log($account, ActionType::AccessRevoked, $request->input('reason'));
+                $this->revokeAccount($account, $request->input('reason'));
             }
 
             return null;
@@ -147,12 +142,7 @@ class PropertyAccessController extends Controller
     public function restore(AccountAccessRequest $request, string $userId): RedirectResponse
     {
         $user = $this->account($userId);
-
-        if (! $user->activated) {
-            $user->activated = 1;
-            $user->saveQuietly();
-            $this->log($user, ActionType::AccessRestored, $request->input('reason'));
-        }
+        $this->restoreAccount($user, $request->input('reason'));
 
         return redirect()->route('hams.access.index')->with('success', trans('hams.restored', ['name' => $user->full_name]));
     }
@@ -275,28 +265,7 @@ class PropertyAccessController extends Controller
 
     private function account(string $id): User
     {
-        return $this->accounts()->findOrFail($id);
-    }
-
-    private function sendInvite(User $user): void
-    {
-        $user->notify(new WelcomeNotification($user));
-        $this->log($user, ActionType::Invited);
-    }
-
-    /**
-     * @param  array<string, array{old: mixed, new: mixed}>  $changes
-     */
-    private function log(User $user, ActionType $type, ?string $reason = null, array $changes = []): void
-    {
-        $log = new Actionlog;
-        $log->item_type = User::class;
-        $log->item_id = $user->id;
-        $log->target_type = User::class;
-        $log->target_id = $user->id;
-        $log->created_by = auth()->id();
-        $log->note = $reason;
-        $log->log_meta = $changes ? json_encode($changes) : null;
-        $log->logaction($type);
+        // abort(404), not findOrFail(): the exception handler would redirect to Snipe-IT's user list instead.
+        return $this->accounts()->find($id) ?? abort(404);
     }
 }

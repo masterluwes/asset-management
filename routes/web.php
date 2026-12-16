@@ -42,6 +42,7 @@ use App\Http\Controllers\SyncAdapterController;
 use App\Http\Controllers\UnacceptedAcceptancesController;
 use App\Http\Controllers\UploadedFilesController;
 use App\Http\Controllers\Users\PropertyAccessController;
+use App\Http\Controllers\Users\PropertyUsersController;
 use App\Http\Controllers\ViewAssetsController;
 use App\Livewire\Importer;
 use App\Models\MaintenanceType;
@@ -1208,6 +1209,18 @@ Route::middleware(['auth', 'can:manage-property-access'])->prefix('workspace/acc
     Route::post('{user}/revoke', [PropertyAccessController::class, 'revoke'])->name('revoke');
     Route::post('{user}/restore', [PropertyAccessController::class, 'restore'])->name('restore');
     Route::post('{user}/property-admin', [PropertyAccessController::class, 'assignPropertyAdmin'])->name('property-admin');
+});
+
+// HAMS Property Admin users and permissions: invite, set permissions of, revoke and restore their own property's Staff and Maintenance.
+Route::middleware(['auth', 'can:manage-property-users'])->prefix('workspace/users')->name('hams.users.')->group(function () {
+    Route::get('/', [PropertyUsersController::class, 'index'])->name('index')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')
+            ->push(trans('hams.users_and_permissions'), route('hams.users.index')));
+    Route::post('/', [PropertyUsersController::class, 'store'])->name('store');
+    Route::post('{user}/permissions', [PropertyUsersController::class, 'updatePermissions'])->name('permissions');
+    Route::post('{user}/resend', [PropertyUsersController::class, 'resend'])->name('resend');
+    Route::post('{user}/revoke', [PropertyUsersController::class, 'revoke'])->name('revoke');
+    Route::post('{user}/restore', [PropertyUsersController::class, 'restore'])->name('restore');
 });
 
 Route::middleware(['auth'])->get(

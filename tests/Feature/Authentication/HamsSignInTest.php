@@ -247,15 +247,41 @@ class HamsSignInTest extends TestCase
             ->assertDontSee('name="username"', false);
     }
 
-    public function test_reset_password_page_uses_hams_design_and_keeps_token()
+    public function test_invite_link_shows_the_set_password_form_with_the_email_filled_in()
     {
-        User::factory()->create();
+        $user = User::factory()->create(['email' => 'mia@harborhouse.test']);
+        $token = Password::broker('invites')->createToken($user);
 
-        $this->get(url('/password/reset/abc123'))
+        $this->get(route('password.reset', ['token' => $token, 'email' => 'mia@harborhouse.test']))
             ->assertOk()
             ->assertSee('hams/workspace.css')
-            ->assertSee('name="token" value="abc123"', false)
+            ->assertSee('name="token" value="'.$token.'"', false)
+            ->assertSee(trans('hams.choose_password'))
+            ->assertSee('value="mia@harborhouse.test"', false)
             ->assertSee('name="password_confirmation"', false);
+    }
+
+    public function test_set_password_link_with_the_email_sent_as_a_list_does_not_crash()
+    {
+        User::factory()->create(['email' => 'mia@harborhouse.test']);
+
+        $this->get(url('/password/reset/abc123').'?email[]=mia@harborhouse.test&username[]=mia')
+            ->assertOk()
+            ->assertSee(trans('hams.link_used'));
+    }
+
+    public function test_used_or_unknown_link_says_so_instead_of_showing_the_form()
+    {
+        $user = User::factory()->create(['email' => 'mia@harborhouse.test']);
+        $token = Password::broker('invites')->createToken($user);
+        Password::broker('invites')->deleteToken($user);
+
+        foreach (['mia@harborhouse.test', 'nobody@harborhouse.test'] as $email) {
+            $this->get(route('password.reset', ['token' => $token, 'email' => $email]))
+                ->assertOk()
+                ->assertSee(trans('hams.link_used'))
+                ->assertDontSee('name="password"', false);
+        }
     }
 
     public function test_two_factor_pages_use_hams_design()
