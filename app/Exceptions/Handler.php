@@ -3,6 +3,7 @@
 namespace App\Exceptions;
 
 use App\Helpers\Helper;
+use App\Helpers\PermanentRecords;
 use App\Helpers\SecurityLog;
 use App\Models\Company;
 use ArieTimmerman\Laravel\SCIMServer\Exceptions\SCIMException;
@@ -26,6 +27,7 @@ use League\OAuth2\Server\Exception\OAuthServerException;
 use Livewire\Exceptions\ComponentNotFoundException;
 use Livewire\Exceptions\PublicPropertyNotFoundException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -61,6 +63,10 @@ class Handler extends ExceptionHandler
      */
     public function report(Throwable $exception)
     {
+        if ($refusal = PermanentRecords::databaseRefusal($exception)) {
+            PermanentRecords::record('database refused: '.$refusal);
+        }
+
         if ($this->shouldReport($exception)) {
             return parent::report($exception);
         }
@@ -103,6 +109,10 @@ class Handler extends ExceptionHandler
     {
         if ($e instanceof ModelNotFoundException) {
             $this->logBlockedCrossPropertyRequest($request, $e);
+        }
+
+        if ($e instanceof MethodNotAllowedHttpException && PermanentRecords::isChangeRequest($request)) {
+            PermanentRecords::record($request->method().' /'.$request->path());
         }
 
         // Livewire tried to set a property that doesn't exist (e.g. stale browser state sending a bare "0" as a property name)

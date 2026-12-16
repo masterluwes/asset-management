@@ -40,6 +40,9 @@ enum ActionType: string
     case AccessRestored = 'access restored';
     case RoleChanged = 'role changed';
 
+    // HAMS permanent records: an edit or delete of inspections or history that was refused
+    case ChangeRefused = 'change refused';
+
     // Licenses
     case DeleteSeats = 'delete seats';
     case AddSeats = 'add seats';

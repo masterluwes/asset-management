@@ -73,6 +73,15 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
+        // HAMS permanent records (TI2-34): commands that remove records or history refuse to run, from the console
+        // or the Settings purge page, and no history entry can be deleted or hidden.
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Console\Events\CommandStarting::class, function ($event) {
+            if (in_array($event->command, \App\Helpers\PermanentRecords::DISABLED_COMMANDS, true)) {
+                \App\Helpers\PermanentRecords::refuse('run '.$event->command);
+            }
+        });
+        \App\Models\Actionlog::deleting(fn (\App\Models\Actionlog $log) => \App\Helpers\PermanentRecords::refuse('delete history entry #'.$log->id));
+
         // HAMS assets are retired, never deleted (FR-05): refused for every role, page, bulk action and API call.
         \App\Models\Asset::deleting(function (\App\Models\Asset $asset) {
             if (\Illuminate\Support\Facades\DB::table('companies')->where('id', $asset->company_id)->whereNotNull('property_code')->exists()) {

@@ -69,6 +69,8 @@ class ConsumableSoftDeletePreservesPivotTest extends TestCase
 
     public function test_purge_removes_pivot_rows_for_soft_deleted_consumables(): void
     {
+        $this->markTestSkipped('Disabled in HAMS: this command removes records or history (TI2-150).');
+
         // Purge runs raw DB::table()->delete(), bypassing Eloquent
         // observers and the forceDeleted hook. The pivot cleanup
         // must come from Purge's childTables map instead.

@@ -15,6 +15,12 @@ use Tests\TestCase;
 
 class CheckinAndDeleteItemsTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->markTestSkipped('Disabled in HAMS: this command removes records or history (TI2-150).');
+    }
+
     // ---------------------------------------------------------------------------
     // Assets
     // ---------------------------------------------------------------------------

@@ -115,6 +115,8 @@ class PurgePendingRequestsTest extends TestCase
 
     public function test_snipeit_purge_cascades_pending_requests_for_every_requestable_type(): void
     {
+        $this->markTestSkipped('Disabled in HAMS: this command removes records or history (TI2-150).');
+
         // Purge walks raw query-builder DELETEs (no model events), so
         // this pins the explicit Purge::$childTables entry for every
         // Requestable model. One trashed row per type, one pending

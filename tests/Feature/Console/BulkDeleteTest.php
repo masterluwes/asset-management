@@ -23,6 +23,12 @@ use Tests\TestCase;
 
 class BulkDeleteTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->markTestSkipped('Disabled in HAMS: this command removes records or history (TI2-150).');
+    }
+
     // ---------------------------------------------------------------------------
     // Prompt sequence helpers
     // ---------------------------------------------------------------------------
@@ -461,7 +467,6 @@ class BulkDeleteTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $admin->id, 'deleted_at' => null]);
     }
 
-    
     public function test_user_avatar_delete_cannot_escape_avatars_prefix(): void
     {
         Storage::fake('public');
