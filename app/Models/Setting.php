@@ -147,7 +147,8 @@ class Setting extends Model
     public static function setupCompleted(): bool
     {
         try {
-            $usercount = User::withTrashed()->count();
+            // Without global scopes: a Super Admin has no property, so the property filter would count no users.
+            $usercount = User::withoutGlobalScopes()->count();
             $settingsCount = self::count();
 
             return $usercount > 0 && $settingsCount > 0;

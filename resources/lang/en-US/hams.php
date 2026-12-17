@@ -65,6 +65,7 @@ return [
     'whole_hotel' => 'Closing a whole hotel? Switch off the property instead of revoking each account.',
 
     'invite_sent' => 'Invite sent to :email.',
+    'invite_failed' => 'The invite email could not be sent, so no account was created. Please try again.',
     'invite_not_pending' => 'This account has already signed in or is revoked, so it has no pending invite.',
     'revoked' => '{0} Access revoked for :name.|{1} Access revoked for :name and 1 other account.|[2,*] Access revoked for :name and :count other accounts.',
     'restored' => 'Access restored for :name.',

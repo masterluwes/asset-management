@@ -48,8 +48,8 @@
         {{ $snipeSettings->site_name ?? config('app.name') }}
     @endif
 
+    @endcomponent
 @endif
-@endcomponent
 @endslot
 
 {{-- Body --}}

@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
  * HAMS Super Admin user access screen (also open to the break-glass system account): every property's accounts (never the property's
@@ -67,17 +68,32 @@ class PropertyAccessController extends Controller
         // Nobody knows this password: the invitee chooses their own through the invite link.
         $user->password = bcrypt(Str::random(64));
 
-        if (! $user->save()) {
-            return redirect()->back()->withInput()->withErrors($user->getErrors());
+        try {
+            // One transaction: if the invite email fails, no half-made account is left behind.
+            $saved = DB::transaction(function () use ($user, $role, $request): bool {
+                if (! $user->save()) {
+                    return false;
+                }
+
+                // Super Admins work across all properties, so only a Property Admin gets one.
+                if ($role === 'property') {
+                    $user->companies()->sync([$request->integer('company_id')]);
+                    $user->syncLegacyCompanyIdMirror();
+                }
+                $user->groups()->attach(Group::firstOrCreate(['name' => self::ROLE_GROUPS[$role]], ['permissions' => '{}'])->id);
+                $this->sendInvite($user);
+
+                return true;
+            });
+        } catch (TransportExceptionInterface $e) {
+            report($e);
+
+            return redirect()->back()->withInput()->with('error', trans('hams.invite_failed'));
         }
 
-        // Super Admins work across all properties, so only a Property Admin gets one.
-        if ($role === 'property') {
-            $user->companies()->sync([$request->integer('company_id')]);
-            $user->syncLegacyCompanyIdMirror();
+        if (! $saved) {
+            return redirect()->back()->withInput()->withErrors($user->getErrors());
         }
-        $user->groups()->attach(Group::firstOrCreate(['name' => self::ROLE_GROUPS[$role]], ['permissions' => '{}'])->id);
-        $this->sendInvite($user);
 
         return redirect()->route('hams.access.index')->with('success', trans('hams.invite_sent', ['email' => $user->email]));
     }

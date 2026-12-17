@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 /**
  * Invite form on the Super Admin user access screen. Only these fields are read,
@@ -23,6 +24,14 @@ class InvitePropertyAdminRequest extends Request
     public function authorize(): bool
     {
         return Gate::allows('manage-property-access');
+    }
+
+    protected function prepareForValidation(): void
+    {
+        // SQLite compares text case by case, so STAFF@ and staff@ would both pass the unique check.
+        if (is_string($this->input('email'))) {
+            $this->merge(['email' => Str::lower(trim($this->input('email')))]);
+        }
     }
 
     /**

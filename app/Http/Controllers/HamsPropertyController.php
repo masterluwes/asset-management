@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class HamsPropertyController extends Controller
 {
@@ -166,34 +167,44 @@ class HamsPropertyController extends Controller
 
     public function invite(Request $request, int $property)
     {
+        // SQLite compares text case by case, so STAFF@ and staff@ would both pass the unique check.
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => Str::lower(trim($request->input('email')))]);
+        }
         $input = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email', 'unique:users,username'],
         ]);
-        $user = DB::transaction(function () use ($input, $property) {
-            $hotel = $this->property($property, true);
-            abort_unless($hotel->property_active, 409);
-            $group = Group::firstOrCreate(['name' => 'Property Admin'], ['permissions' => '{}']);
-            $user = new User;
-            $user->first_name = $input['first_name'];
-            $user->last_name = $input['last_name'];
-            $user->email = $user->username = $input['email'];
-            $user->created_by = auth()->id();
-            $user->password = Hash::make(Str::random(48));
-            $user->activated = 1;
-            $user->permissions = '{}';
-            if (! $user->save()) {
-                throw ValidationException::withMessages(['email' => 'Could not create this account. Check the account details.']);
-            }
-            $user->groups()->attach($group->id);
-            $user->companies()->attach($property);
-            abort_if($user->fresh()->isSuperUser(), 409, 'The Property Admin group has incompatible permissions.');
-            $this->record($property, 'Property Admin invited', null, ['user_id' => $user->id]);
+        // The email is sent inside the transaction: if it fails, no half-made account is left behind.
+        try {
+            $result = DB::transaction(function () use ($input, $property) {
+                $hotel = $this->property($property, true);
+                abort_unless($hotel->property_active, 409);
+                $group = Group::firstOrCreate(['name' => 'Property Admin'], ['permissions' => '{}']);
+                $user = new User;
+                $user->first_name = $input['first_name'];
+                $user->last_name = $input['last_name'];
+                $user->email = $user->username = $input['email'];
+                $user->created_by = auth()->id();
+                $user->password = Hash::make(Str::random(48));
+                $user->activated = 1;
+                $user->permissions = '{}';
+                if (! $user->save()) {
+                    throw ValidationException::withMessages(['email' => 'Could not create this account. Check the account details.']);
+                }
+                $user->groups()->attach($group->id);
+                $user->companies()->attach($property);
+                abort_if($user->fresh()->isSuperUser(), 409, 'The Property Admin group has incompatible permissions.');
+                $this->record($property, 'Property Admin invited', null, ['user_id' => $user->id]);
 
-            return $user;
-        });
-        $result = Password::sendResetLink(['username' => $user->username]);
+                return Password::sendResetLink(['username' => $user->username]);
+            });
+        } catch (TransportExceptionInterface $e) {
+            report($e);
+
+            return back()->withInput()->with('error', trans('hams.invite_failed'));
+        }
 
         return back()->with('success', $result === Password::RESET_LINK_SENT
             ? 'Invitation submitted for password setup.' : 'Account created. Use Forgot password to request another link.');
