@@ -188,4 +188,16 @@ class HamsInspectionHistoryTest extends TestCase
         $this->assertTrue($logged('hams_inspections', $inspection));
         $this->assertCount(5, $securityLog->getRecords());
     }
+
+    public function test_an_id_longer_than_18_digits_is_not_found_instead_of_a_server_error(): void
+    {
+        $this->member($this->property);
+        $huge = '99999999999999999999';
+
+        $this->get("/inspections/{$huge}")->assertNotFound();
+        $this->get("/inspections/checklists/{$huge}")->assertNotFound();
+        $this->post("/inspections/checklists/{$huge}")->assertNotFound();
+        $this->post("/inspections/rooms/{$huge}")->assertNotFound();
+        $this->get("/inspections/rooms/{$huge}/history")->assertNotFound();
+    }
 }
