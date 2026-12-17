@@ -8,7 +8,10 @@ use App\Models\Company;
 use App\Models\Group;
 use App\Models\User;
 use App\Notifications\WelcomeNotification;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Monolog\Handler\TestHandler;
+use Monolog\LogRecord;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -267,6 +270,32 @@ class PropertyUsersTest extends TestCase
             $this->post(route('hams.users.resend', $target))->assertNotFound();
             $this->assertTrue($target->fresh()->isActivated());
             $this->assertFalse($target->fresh()->hasAccess('assets.edit'));
+        }
+    }
+
+    public function test_actions_on_another_propertys_user_are_logged_as_blocked_and_still_not_found()
+    {
+        config(['logging.channels.security' => ['driver' => 'monolog', 'handler' => TestHandler::class]]);
+        $securityLog = Log::channel('security')->getLogger()->getHandlers()[0];
+        $elsewhere = $this->member('Staff', Company::factory()->create());
+        $this->actingAs($this->propertyAdmin);
+
+        // Out of reach in our own property, or in no property: not found, but not a cross-property request.
+        foreach ([$this->member('Property Admin', $this->property), $this->member('Super Admin')] as $target) {
+            $this->post(route('hams.users.revoke', $target), ['reason' => 'x'])->assertNotFound();
+        }
+        $this->assertCount(0, $securityLog->getRecords());
+
+        $this->post(route('hams.users.permissions', $elsewhere), ['permissions' => ['manage_assets']])->assertNotFound();
+        $this->post(route('hams.users.revoke', $elsewhere), ['reason' => 'x'])->assertNotFound();
+        $this->post(route('hams.users.restore', $elsewhere), ['reason' => 'x'])->assertNotFound();
+        $this->post(route('hams.users.resend', $elsewhere))->assertNotFound();
+
+        $this->assertCount(4, $securityLog->getRecords());
+        foreach (['permissions', 'revoke', 'restore', 'resend'] as $action) {
+            $this->assertTrue($securityLog->hasWarningThatPasses(fn (LogRecord $record) => $record->message === 'Blocked cross-property request'
+                && $record->context['user_id'] === $this->propertyAdmin->id && $record->context['model'] === User::class
+                && $record->context['ids'] === [$elsewhere->id] && $record->context['url'] === route('hams.users.'.$action, $elsewhere)), $action.' was not logged');
         }
     }
 

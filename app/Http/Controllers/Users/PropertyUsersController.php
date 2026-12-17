@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Users;
 
 use App\Enums\ActionType;
+use App\Helpers\SecurityLog;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\InvitePropertyUserRequest;
 use App\Http\Requests\PropertyUserAccessRequest;
@@ -148,7 +149,13 @@ class PropertyUsersController extends Controller
     private function person(string $id): User
     {
         // find() and abort(): findOrFail() would be turned into a redirect to Snipe-IT's user list by the exception handler.
-        $user = $this->people($this->property())->find($id);
+        $property = $this->property();
+        $user = $this->people($property)->find($id);
+        // TI2-22: an account of another property is a blocked cross-property request, still answered "not found".
+        if ($user === null && DB::table('company_user')->where('user_id', (int) $id)->where('company_id', '!=', $property->id)->exists()
+            && ! DB::table('company_user')->where('user_id', (int) $id)->where('company_id', $property->id)->exists()) {
+            SecurityLog::blockedCrossPropertyRequest(request(), User::class, [(int) $id]);
+        }
         abort_unless($user instanceof User && $this->isManageable($user), 404);
 
         return $user;
