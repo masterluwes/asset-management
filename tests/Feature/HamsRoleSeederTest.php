@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Database\Seeders\HamsRoleSeeder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -34,8 +35,28 @@ class HamsRoleSeederTest extends TestCase
             $this->post('/login', ['username' => "$account@hams.test", 'password' => 'password'])->assertRedirect('/workspace');
             $this->get('/workspace')->assertOk();
             foreach ($urls as $url) {
-                $this->get($url)->assertOk();
+                // Every page shares the shell: the property card and the account menu.
+                $this->get($url)->assertOk()->assertSee('class="property-card"', false)->assertSee('id="account"', false);
             }
         }
+    }
+
+    public function test_a_rerun_keeps_an_account_at_the_property_it_already_works_at()
+    {
+        $this->seed(HamsRoleSeeder::class);
+        $hotel = DB::table('companies')->insertGetId(['name' => 'Manila Hotel', 'property_code' => 'MNL', 'property_active' => true]);
+        $staff = User::where('username', 'staff@hams.test')->first();
+        $staff->companies()->sync([$hotel]);
+
+        $this->seed(HamsRoleSeeder::class);
+
+        $this->assertSame([$hotel], $staff->companies()->pluck('companies.id')->all());
+        $this->assertSame('Harbor House', User::where('username', 'maintenance@hams.test')->first()->companies()->value('name'));
+    }
+
+    public function test_the_break_glass_account_opens_user_access_without_the_hams_menu()
+    {
+        $this->actingAs(User::factory()->superuser()->create())->get(route('hams.access.index'))->assertOk()
+            ->assertSee('workspace no-rail', false)->assertDontSee('hams-navigation')->assertSee('id="account"', false);
     }
 }

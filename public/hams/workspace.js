@@ -26,7 +26,7 @@ function stateScreen() {
   if (hamsSession && current === baseMenus[role][0]) {
     const records = document.getElementById("live-inventory").innerHTML;
     if (current === "tasks") return screen(current) + records;
-    if (role === "system") return records;
+    if (role === "system" || records.includes("property-dashboard")) return records;
     const actions = [["inspections","Inspect a room","Open the room checklist","clipboard-check","teal"],
          ["defects","Defect reports","Review equipment issues","flag","amber"],
          ["assignment","Assign a repair","Review unassigned work","user-plus","violet"]];
@@ -43,7 +43,7 @@ function toast(text) {
 function sidebar() {
   return (
     '<aside class="sidebar" id="navigation" aria-label="Workspace sidebar">' +
-    (hamsSession ? '<a href="'+esc(hamsSession.home)+'">'+brand()+'</a>' : brand()) +
+    (hamsSession ? '<a href="'+esc(hamsSession.home)+'">'+brand()+'</a>' + propertyCard() : brand()) +
     '<button type="button" class="drawer-close icon-button" data-action="menu" aria-label="Close navigation">' +
     icon("times") +
     '</button><nav aria-label="Main navigation" data-workflow="navigation">' +
@@ -58,12 +58,21 @@ function sidebar() {
     "</aside>"
   );
 }
+// Same markup as resources/views/hams/partials/property-card.blade.php.
+function propertyCard() {
+  const [name, code] = hamsSession.property ? hamsSession.property.split(" · ") : ["All properties", ""];
+  return '<div class="property-card" title="' + esc([name, code, roles[role]].filter(Boolean).join(" · ")) + '"><span class="property-dot" aria-hidden="true"></span><div><strong>' + esc(name) +
+    "</strong><small>" + (code ? esc(code) + " &middot; " : "") + esc(roles[role]) + "</small></div></div>";
+}
+function initials(name) {
+  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+}
 function profileMenu() {
   const accountName = hamsSession ? hamsSession.name : roles[role];
   return (
     // The label starts with the visible name, so voice control can say what it sees (label-content-name-mismatch).
     '<details id="account"><summary aria-label="' + esc(accountName) + ', Account menu"><span class="avatar" aria-hidden="true">' +
-    { property: "PA", staff: "ST", system: "SA", maintenance: "MP" }[role] +
+    initials(accountName) +
     '</span><span class="account-name">' +
     esc(accountName) +
     "</span>" +

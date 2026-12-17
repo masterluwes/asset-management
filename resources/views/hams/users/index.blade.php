@@ -1,5 +1,5 @@
 {{-- Property Admin users and permissions screen: only the Staff and Maintenance Personnel of their own property. --}}
-@extends('layouts.hams')
+@extends('hams.shell')
 
 @section('title', trans('hams.users_and_permissions'))
 
@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="{{ url('hams/access.css') }}">
 @endpush
 
-@section('content')
+@section('shell')
 <main id="main" class="access" tabindex="-1">
     <header class="page-head">
         <div>
