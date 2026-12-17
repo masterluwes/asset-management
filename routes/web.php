@@ -1104,10 +1104,11 @@ Route::middleware(['auth'])->prefix('properties')->name('hams.properties.')
     ->controller(\App\Http\Controllers\HamsPropertyController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'save')->name('store');
-        Route::get('{property}', 'show')->whereNumber('property')->name('show');
-        Route::patch('{property}', 'save')->whereNumber('property')->name('update');
-        Route::post('{property}/invite', 'invite')->whereNumber('property')->name('invite');
-        Route::post('{property}/members/{member}/revoke', 'revoke')->whereNumber(['property', 'member'])->name('revoke');
+        // Up to 18 digits: a longer id overflows the controller's int and crashed with a 500.
+        Route::get('{property}', 'show')->where('property', '[0-9]{1,18}')->name('show');
+        Route::patch('{property}', 'save')->where('property', '[0-9]{1,18}')->name('update');
+        Route::post('{property}/invite', 'invite')->where('property', '[0-9]{1,18}')->name('invite');
+        Route::post('{property}/members/{member}/revoke', 'revoke')->where(['property' => '[0-9]{1,18}', 'member' => '[0-9]{1,18}'])->name('revoke');
     });
 
 // Floors and rooms of the signed-in user's property; the controller enforces role and property.

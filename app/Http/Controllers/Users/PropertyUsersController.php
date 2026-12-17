@@ -16,6 +16,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
  * HAMS users and permissions screen: a Property Admin invites, sets the extra permissions of, and revokes
@@ -56,14 +57,29 @@ class PropertyUsersController extends Controller
         $user->password = $user->noPassword();
         $user->permissions = json_encode((object) $this->grants((array) $request->input('permissions', [])));
 
-        if (! $user->save()) {
-            return redirect()->back()->withInput()->withErrors($user->getErrors());
+        try {
+            // One transaction: if the invite email fails, no half-made account is left behind.
+            $saved = DB::transaction(function () use ($user, $property, $request): bool {
+                if (! $user->save()) {
+                    return false;
+                }
+
+                $user->companies()->sync([$property->id]);
+                $user->syncLegacyCompanyIdMirror();
+                $user->groups()->attach(Group::firstOrCreate(['name' => self::ROLE_GROUPS[$request->input('role')]], ['permissions' => '{}'])->id);
+                $this->sendInvite($user);
+
+                return true;
+            });
+        } catch (TransportExceptionInterface $e) {
+            report($e);
+
+            return redirect()->back()->withInput()->with('error', trans('hams.invite_failed'));
         }
 
-        $user->companies()->sync([$property->id]);
-        $user->syncLegacyCompanyIdMirror();
-        $user->groups()->attach(Group::firstOrCreate(['name' => self::ROLE_GROUPS[$request->input('role')]], ['permissions' => '{}'])->id);
-        $this->sendInvite($user);
+        if (! $saved) {
+            return redirect()->back()->withInput()->withErrors($user->getErrors());
+        }
 
         return redirect()->route('hams.users.index')->with('success', trans('hams.invite_sent', ['email' => $user->email]));
     }

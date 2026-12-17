@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
@@ -33,6 +34,14 @@ class InvitePropertyUserRequest extends Request
     public function authorize(): bool
     {
         return Gate::allows('manage-property-users');
+    }
+
+    protected function prepareForValidation(): void
+    {
+        // SQLite compares text case by case, so STAFF@ and staff@ would both pass the unique check.
+        if (is_string($this->input('email'))) {
+            $this->merge(['email' => Str::lower(trim($this->input('email')))]);
+        }
     }
 
     /**
