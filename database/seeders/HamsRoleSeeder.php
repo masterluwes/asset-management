@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * One local test account per HAMS role. Every password is "password".
@@ -13,7 +14,7 @@ use Illuminate\Database\Seeder;
  *
  * HAMS signs in by email, so each account's Snipe-IT username is its email address.
  * Every role is a permission group with no Snipe-IT permissions. The property-side
- * accounts work at the active demo property "Harbor House" (code HBH, a Snipe-IT company); Super Admin has none.
+ * accounts work at the demo property "Harbor House" (property code HBR); Super Admin has none.
  *
  * The break-glass system account (the Snipe-IT superuser) is not seeded: create it with
  * php artisan snipeit:create-admin and a strong password.
@@ -29,10 +30,11 @@ class HamsRoleSeeder extends Seeder
             'Maintenance Personnel' => ['maintenance@hams.test', 'Maintenance', 'Personnel'],
         ];
 
-        // A property code makes it a real HAMS property, so the asset, room and inspection pages open instead of the
-        // preview. An existing code is kept: once the property has people or assets the database locks it.
         $property = Company::firstOrCreate(['name' => 'Harbor House']);
-        $property->forceFill(['property_code' => $property->property_code ?? 'HBH', 'property_active' => true])->saveQuietly();
+        // Without a property code it is not a HAMS property, and the property roles would get 403 on every HAMS page.
+        if ($property->property_code === null) {
+            DB::table('companies')->where('id', $property->id)->update(['property_code' => $this->freeCode(), 'property_active' => true]);
+        }
 
         foreach ($accounts as $groupName => [$email, $firstName, $lastName]) {
             $user = User::where('username', $email)->first() ?? User::factory()->withoutCompany()->create([
@@ -48,5 +50,16 @@ class HamsRoleSeeder extends Seeder
             $user->companies()->sync($groupName === 'Super Admin' ? [] : [$property->id]);
             $user->syncLegacyCompanyIdMirror();
         }
+    }
+
+    /** "HBR", or "HBR-2", "HBR-3"... when another property already uses it. */
+    private function freeCode(): string
+    {
+        $code = 'HBR';
+        for ($n = 2; DB::table('companies')->where('property_code', $code)->exists(); $n++) {
+            $code = 'HBR-'.$n;
+        }
+
+        return $code;
     }
 }

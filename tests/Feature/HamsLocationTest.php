@@ -18,7 +18,9 @@ class HamsLocationTest extends TestCase
     private function property(string $code): int
     {
         $this->flushSession();
-        $this->actingAs(User::factory()->superuser()->create());
+        $superAdmin = User::factory()->withoutCompany()->create(['permissions' => '{}']);
+        $superAdmin->groups()->attach(Group::firstOrCreate(['name' => 'Super Admin'], ['permissions' => '{}']));
+        $this->actingAs($superAdmin);
         $this->post('/properties', ['name' => 'Hotel '.$code, 'code' => $code])->assertRedirect();
 
         return DB::table('companies')->where('property_code', $code)->value('id');

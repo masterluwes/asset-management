@@ -1099,7 +1099,8 @@ Route::withoutMiddleware(['web'])->get(
     [HealthController::class, 'get']
 )->name('health');
 
-Route::middleware(['auth', 'can:superuser'])->prefix('properties')->name('hams.properties.')
+// Property management is for the Super Admin role (User::hamsRole() === 'system'); HamsPropertyAccess enforces it.
+Route::middleware(['auth'])->prefix('properties')->name('hams.properties.')
     ->controller(\App\Http\Controllers\HamsPropertyController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'save')->name('store');
@@ -1149,6 +1150,7 @@ Route::middleware(['auth', 'throttle:10,60'])->post('asset-registry/request-mode
 Route::middleware(['auth'])->prefix('asset-registry/{asset}')->whereNumber('asset')->name('hams.assets.')
     ->controller(\App\Http\Controllers\HamsAssetRecordController::class)->group(function () {
         Route::get('/', 'show')->name('show');
+        Route::get('condition', 'condition')->name('condition');
         Route::get('edit', 'edit')->name('edit');
         Route::patch('/', 'update')->name('update');
         Route::post('move', 'move')->name('move');

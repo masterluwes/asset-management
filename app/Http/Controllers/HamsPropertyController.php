@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CompanyableScope;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -53,7 +54,8 @@ class HamsPropertyController extends Controller
     public function show(int $property)
     {
         $hotel = $this->property($property);
-        $users = User::whereIn('users.id', DB::table('company_user')->where('company_id', $property)->select('user_id'))
+        // A Super Admin belongs to no property, so the company scope would hide every member.
+        $users = User::withoutGlobalScope(CompanyableScope::class)->whereIn('users.id', DB::table('company_user')->where('company_id', $property)->select('user_id'))
             ->with('groups')->orderBy('username')->paginate(20, ['*'], 'members');
         $events = DB::table('hams_property_history')->where('company_id', $property)
             ->orderByDesc('id')->paginate(20, ['*'], 'history');
@@ -133,7 +135,7 @@ class HamsPropertyController extends Controller
         $request->validate(['reason' => ['required', 'string', 'max:1000']]);
         DB::transaction(function () use ($request, $property, $member) {
             $this->property($property, true);
-            $members = User::whereIn('users.id', DB::table('company_user')->where('company_id', $property)->select('user_id'))
+            $members = User::withoutGlobalScope(CompanyableScope::class)->whereIn('users.id', DB::table('company_user')->where('company_id', $property)->select('user_id'))
                 ->with('groups')->lockForUpdate()->get()->keyBy('id');
             $target = $members->get($member);
             abort_unless($target && ! $target->isSuperUser(), 404);

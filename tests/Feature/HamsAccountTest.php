@@ -61,8 +61,8 @@ class HamsAccountTest extends TestCase
         $this->actingAs($admin);
         $this->get('/my-profile')->assertForbidden();
         $this->get('/account/profile')->assertOk();
-        // The emergency superadmin's profile link on the property pages leads to Snipe-IT's own profile page.
-        $this->get('/properties')->assertOk()->assertSee('account'.str_repeat('\\', 3).'/profile', false)->assertDontSee('my-profile');
+        // The break-glass superuser's profile link leads to Snipe-IT's own profile page.
+        $this->get('/')->assertOk()->assertSee(route('profile'))->assertDontSee('my-profile');
     }
 
     public function test_snipe_it_profile_password_and_api_pages_lead_to_my_profile()

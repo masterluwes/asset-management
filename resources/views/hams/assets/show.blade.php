@@ -2,6 +2,7 @@
 @section('title', $asset->asset_tag)
 @section('crumbs')@if (auth()->user()->hamsRole() === 'property')<a href="{{ route('hams.assets.index') }}">{{ trans('hams/assets.title') }}</a> / @endif @endsection
 @section('page')
+    @include('hams.assets.tabs', ['assetId' => $asset->id])
     @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
     <div class="directory-grid">
         <div>

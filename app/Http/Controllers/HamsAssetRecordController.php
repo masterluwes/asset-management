@@ -22,6 +22,8 @@ class HamsAssetRecordController extends Controller
 
     public const RETIRE_REASONS = ['broken', 'disposed', 'lost', 'sold', 'other'];
 
+    public const CONDITION_PER_PAGE = 20;
+
     public function show(int $asset): View
     {
         $property = $this->managedProperty();
@@ -35,6 +37,48 @@ class HamsAssetRecordController extends Controller
             'rooms' => $this->rooms($property),
             'floors' => $this->floors($property),
             'history' => DB::table('hams_asset_history')->where('asset_id', $record->id)->orderByDesc('id')->get(),
+        ]);
+    }
+
+    /**
+     * The Condition tab (FR-29): the asset's inspection results wherever it was, with its lifecycle events, newest first,
+     * and a summary for repair-or-replace decisions. Read-only, and only for the Property Admin of the asset's property.
+     */
+    public function condition(int $asset): View
+    {
+        $property = $this->propertyId(['property']);
+        $record = $this->asset($property, $asset);
+
+        $events = DB::table('hams_asset_history')->where('asset_id', $record->id)
+            ->whereIn('action', ['registered', 'moved', 'retired', 'reinstated'])
+            ->selectRaw("id, 'event' as kind, action, created_at as happened_at, actor_name as who, summary, reason, changes,
+                NULL as result, NULL as note, NULL as room_number, NULL as floor_name, NULL as inspection_id");
+        // shortcut: defect and repair entries join this union as their own kind when the defect feature is built (TI2-170).
+        $results = DB::table('hams_inspection_results as r')->join('hams_inspections as i', 'i.id', '=', 'r.inspection_id')
+            ->where('r.asset_id', $record->id)
+            ->selectRaw("r.id, 'inspection' as kind, NULL as action, i.submitted_at as happened_at, i.inspector_name as who,
+                NULL as summary, NULL as reason, NULL as changes, r.result, r.note, r.room_number, r.floor_name, r.inspection_id");
+        $timeline = DB::query()->fromSub($events->unionAll($results), 'timeline')
+            ->orderByDesc('happened_at')->orderByDesc('kind')->orderByDesc('id')
+            ->paginate(self::CONDITION_PER_PAGE);
+
+        $inspected = DB::table('hams_inspection_results as r')->join('hams_inspections as i', 'i.id', '=', 'r.inspection_id')
+            ->where('r.asset_id', $record->id);
+        $lastYear = (clone $inspected)->where('i.submitted_at', '>=', now()->subYear())
+            ->selectRaw("SUM(CASE WHEN r.result = 'defective' THEN 1 ELSE 0 END) as defective, SUM(CASE WHEN r.result = 'missing' THEN 1 ELSE 0 END) as missing")
+            ->first();
+
+        return view('hams.assets.condition', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'asset' => $this->details($record),
+            'timeline' => $timeline,
+            'summary' => (object) [
+                'registered' => $record->created_at,
+                'inspections' => (clone $inspected)->count(),
+                'defective' => (int) $lastYear->defective,
+                'missing' => (int) $lastYear->missing,
+                'latest' => (clone $inspected)->orderByDesc('r.id')->first(['r.result', 'i.submitted_at']),
+            ],
         ]);
     }
 

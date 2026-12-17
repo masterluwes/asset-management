@@ -45,7 +45,8 @@ class HamsPropertyAccess
         }
 
         if ($request->routeIs('hams.properties.*')) {
-            abort_unless($user->isSuperUser(), 403);
+            // Super Admin is the "Super Admin" group; the Snipe-IT superuser is break-glass and keeps Snipe-IT's pages.
+            abort_unless($user->hamsRole() === 'system', 403);
 
             return $next($request);
         }
