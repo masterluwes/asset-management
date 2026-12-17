@@ -1,7 +1,107 @@
-# Asset Management System (HAMS)
+# HAMS: Hospitality Asset Management System
 
-Hospitality Asset Management System, built on [Snipe-IT](https://github.com/grokability/snipe-it) (AGPL-3.0, see `LICENSE`).
-Base imported from `masterluwes/snipe-it` master `ae571a8958` (Snipe-IT v8.8.4, build 26735).
+## Project description
+HAMS is a web app that helps hotels track their physical assets (TVs, aircons, furniture and fixtures) per property, floor and room. Staff register, move and retire assets and run room inspections from their phone, and every action is kept in a history log. Admins manage properties, users and roles, and each property only sees its own data. HAMS is built on [Snipe-IT](https://github.com/grokability/snipe-it) v8.8.4 (Laravel 12, AGPL-3.0, see `LICENSE`).
+
+## System requirements
+Install these before running HAMS:
+
+| Requirement | Version | Notes |
+|---|---|---|
+| PHP | 8.2 or newer | Comes with XAMPP |
+| MySQL or MariaDB | MySQL 8 / MariaDB 10.6+ | Comes with XAMPP. PostgreSQL is not supported. |
+| Composer | 2.x | [getcomposer.org](https://getcomposer.org) |
+| Git | any recent | [git-scm.com](https://git-scm.com) |
+| XAMPP (Windows) | with PHP 8.2+ | [apachefriends.org](https://www.apachefriends.org). Gives you PHP, MySQL and phpMyAdmin in one install. |
+
+PHP extensions to turn on in `php.ini` (remove the `;` in front of each): `gd`, `ldap`, `zip`, `exif`, `fileinfo`, `mbstring`, `curl`, `pdo_mysql`.
+
+Node and npm are not needed. The built CSS and JS are already in the repo (`public/js/dist`).
+
+## How to run (local development)
+
+**1. Start MySQL and create the database.**
+Start MySQL in the XAMPP Control Panel. Then create a database named `hams` with collation `utf8mb4_unicode_ci` (in phpMyAdmin, or run `C:\xampp\mysql\bin\mysql -u root -e "CREATE DATABASE hams CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"`).
+
+**2. Get the code.**
+```
+git clone https://github.com/masterluwes/asset-management.git
+cd asset-management
+git checkout develop
+```
+
+**3. Install the PHP libraries.** The first run takes 5–10 minutes.
+```
+composer install
+```
+
+**4. Create your `.env`.**
+```
+copy .env.example .env
+```
+Then set these values in `.env`:
+```
+APP_URL=http://127.0.0.1:8000
+DB_DATABASE=hams
+DB_USERNAME=root
+DB_PASSWORD=
+MAIL_MAILER=log
+```
+Never commit `.env`. It is already in `.gitignore`.
+
+**5. Generate the keys, build the tables and add the sample data.**
+```
+php artisan key:generate
+php artisan passport:keys
+php artisan migrate
+php artisan db:seed
+php artisan db:seed --class=HamsRoleSeeder
+php artisan db:seed --class=HamsModelSeeder
+```
+- `HamsRoleSeeder` creates the demo property **Harbor House** (code HBR) and one local test account per HAMS role: `superadmin@hams.test`, `propertyadmin@hams.test`, `staff@hams.test` and `maintenance@hams.test`. The test password is in the comment at the top of `database/seeders/HamsRoleSeeder.php`. These accounts are for local use only.
+- `HamsModelSeeder` adds a starter list of common hotel asset models (TV, aircon and so on).
+
+You can also make your own admin account with `php artisan snipeit:create-admin`.
+
+**6. Run the app.**
+```
+php artisan serve
+```
+Open http://127.0.0.1:8000 and sign in. Press `Ctrl + C` to stop it.
+
+**After every pull from `develop`:**
+```
+composer install
+php artisan migrate
+```
+
+**Run the tests:**
+```
+copy .env.testing.example .env.testing
+php artisan key:generate --env=testing
+php artisan test
+```
+
+**Common problems**
+
+| Problem | Fix |
+|---|---|
+| `SQLSTATE[HY000] [2002]` or connection refused | MySQL isn't running. Start it in XAMPP. |
+| `Unknown database 'hams'` | Create the database (step 1). |
+| `requires ext-...` | Turn on that extension in `php.ini`, then open a new terminal. |
+| `No application encryption key` | `php artisan key:generate` |
+| Error about OAuth or Passport keys | `php artisan passport:keys` |
+| Changed `.env` but nothing happened | `php artisan config:clear` |
+| Want a clean database | `php artisan migrate:fresh --seed`, then run `HamsRoleSeeder` and `HamsModelSeeder` again |
+| Signed in but see the wrong pages after a pull | `php artisan migrate`, run `HamsRoleSeeder` again, then sign out and back in |
+
+## Team workflow
+- Branches: `main` (releases), `develop` (integration), and one feature branch per developer, cut from `develop`.
+- PRs go into `develop`, titled `TI2-NN: short summary`. Commits use `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `style:` or `chore:`.
+- Never edit a migration that is already in `develop`. Add a new one.
+- Use sample data only. No real guest or customer data.
+
+---
 
 The upstream Snipe-IT README follows.
 
