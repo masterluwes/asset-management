@@ -1162,15 +1162,16 @@ Route::middleware(['auth'])->get('room-assets', [\App\Http\Controllers\HamsAsset
     ->name('hams.assets.rooms');
 
 // Room inspections of the signed-in user's property; the controller enforces role and property.
+// Ids are capped at 18 digits so a huge id is a 404, not a 500 from the int type hint.
 Route::middleware(['auth'])->prefix('inspections')->name('hams.inspections.')
     ->controller(\App\Http\Controllers\HamsInspectionController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::patch('interval', 'updateInterval')->name('interval');
-        Route::post('rooms/{room}', 'open')->whereNumber('room')->name('open');
-        Route::get('checklists/{checklist}', 'checklist')->whereNumber('checklist')->name('checklist');
-        Route::post('checklists/{checklist}', 'submit')->whereNumber('checklist')->name('submit');
-        Route::get('rooms/{room}/history', 'history')->whereNumber('room')->name('history');
-        Route::get('{inspection}', 'show')->whereNumber('inspection')->name('show');
+        Route::post('rooms/{room}', 'open')->where('room', '[0-9]{1,18}')->name('open');
+        Route::get('checklists/{checklist}', 'checklist')->where('checklist', '[0-9]{1,18}')->name('checklist');
+        Route::post('checklists/{checklist}', 'submit')->where('checklist', '[0-9]{1,18}')->name('submit');
+        Route::get('rooms/{room}/history', 'history')->where('room', '[0-9]{1,18}')->name('history');
+        Route::get('{inspection}', 'show')->where('inspection', '[0-9]{1,18}')->name('show');
     });
 
 // HAMS workspace, locked to the signed-in user's role (see User::hamsRole()).
