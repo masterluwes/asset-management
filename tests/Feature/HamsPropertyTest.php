@@ -114,8 +114,8 @@ class HamsPropertyTest extends TestCase
         $this->post('/login', ['username' => 'boss@hams.test', 'password' => 'local-test-only'])->assertRedirect('/workspace');
         $this->get('/properties')->assertOk();
 
-        // The Snipe-IT superuser is the break-glass account: it keeps Snipe-IT's pages, not the HAMS property screens.
-        $this->asAccount(User::factory()->superuser()->create())->get('/properties')->assertForbidden();
+        // The break-glass Snipe-IT superuser can still manage properties.
+        $this->asAccount(User::factory()->superuser()->create())->get('/properties')->assertOk();
     }
 
     public function test_only_super_admin_can_manage_properties_and_revoke_members()

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\SecurityLog;
 use App\Http\Traits\ResolvesHamsProperty;
+use App\Models\Location;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -32,6 +34,9 @@ class HamsInspectionController extends Controller
         $floors = DB::table('locations')->where('company_id', $property)->where('hams_type', 'floor')->whereNull('deleted_at')
             ->orderBy('hams_sort_order')->orderBy('name')->get(['id', 'name']);
         $floor = $floors->firstWhere('id', $request->integer('floor'));
+        if (! $floor && $request->filled('floor')) {
+            $this->logIfAnotherProperty('locations', Location::class, $request->integer('floor'), $property);
+        }
 
         return view('hams.inspections.index', [
             'property' => $company,
@@ -169,7 +174,10 @@ class HamsInspectionController extends Controller
     {
         $property = $this->propertyId(self::INSPECTORS);
         $found = DB::table('locations')->where('id', $room)->where('company_id', $property)->where('hams_type', 'room')->exists();
-        abort_unless($found, 404);
+        if (! $found) {
+            $this->logIfAnotherProperty('locations', Location::class, $room, $property);
+            abort(404);
+        }
         $filters = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date', 'after_or_equal:from']]);
 
         $inspections = DB::table('hams_inspections as i')->where('i.room_id', $room)->where('i.company_id', $property)
@@ -197,8 +205,12 @@ class HamsInspectionController extends Controller
     public function show(int $inspection): View
     {
         $property = $this->propertyId(self::INSPECTORS);
-        $inspection = DB::table('hams_inspections')->where('id', $inspection)->where('company_id', $property)->first();
-        abort_unless($inspection, 404);
+        $id = $inspection;
+        $inspection = DB::table('hams_inspections')->where('id', $id)->where('company_id', $property)->first();
+        if (! $inspection) {
+            $this->logIfAnotherProperty('hams_inspections', 'hams_inspections', $id, $property);
+            abort(404);
+        }
 
         $previous = DB::table('hams_inspections')->where('room_id', $inspection->room_id)->where('id', '<', $inspection->id)->max('id');
         $previousResults = DB::table('hams_inspection_results')->where('inspection_id', $previous)->pluck('result', 'asset_id');
@@ -279,11 +291,14 @@ class HamsInspectionController extends Controller
      */
     private function ownChecklist(int $property, int $checklist): object
     {
-        $checklist = DB::table('hams_room_checklists')->where('id', $checklist)->where('company_id', $property)
+        $found = DB::table('hams_room_checklists')->where('id', $checklist)->where('company_id', $property)
             ->where('opened_by', auth()->id())->first();
-        abort_unless($checklist, 404);
+        if (! $found) {
+            $this->logIfAnotherProperty('hams_room_checklists', 'hams_room_checklists', $checklist, $property);
+            abort(404);
+        }
 
-        return $checklist;
+        return $found;
     }
 
     private function room(int $room): object
@@ -313,11 +328,24 @@ class HamsInspectionController extends Controller
 
     private function inspectableRoom(int $property, int $room): object
     {
-        $room = DB::table('locations')->where('id', $room)->where('company_id', $property)->where('hams_type', 'room')
+        $found = DB::table('locations')->where('id', $room)->where('company_id', $property)->where('hams_type', 'room')
             ->whereNull('deleted_at')->where('hams_out_of_service', false)->first(['id']);
-        abort_unless($room, 404);
+        if (! $found) {
+            $this->logIfAnotherProperty('locations', Location::class, $room, $property);
+            abort(404);
+        }
 
-        return $room;
+        return $found;
+    }
+
+    /**
+     * Writes a security log line when the requested row belongs to another property; the caller still answers "not found".
+     */
+    private function logIfAnotherProperty(string $table, string $model, int $id, int $property): void
+    {
+        if (DB::table($table)->where('id', $id)->where('company_id', '!=', $property)->exists()) {
+            SecurityLog::blockedCrossPropertyRequest(request(), $model, [$id]);
+        }
     }
 
     /**

@@ -2,7 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Location;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Monolog\Handler\TestHandler;
+use Monolog\LogRecord;
 use Tests\Support\BuildsHamsRooms;
 use Tests\TestCase;
 
@@ -154,5 +158,34 @@ class HamsInspectionHistoryTest extends TestCase
         $this->member($this->property, 'Maintenance Personnel');
         $this->get(route('hams.inspections.show', $inspection))->assertForbidden();
         $this->get(route('hams.inspections.history', $room))->assertForbidden();
+    }
+
+    public function test_opening_another_propertys_inspection_pages_is_logged(): void
+    {
+        config(['logging.channels.security' => ['driver' => 'monolog', 'handler' => TestHandler::class]]);
+        $securityLog = Log::channel('security')->getLogger()->getHandlers()[0];
+        $this->member($this->property);
+        $room = $this->room('301');
+        $inspection = $this->inspect($room, [$this->asset($room, 'TV-1') => 'working']);
+        $this->open($room);
+        $checklist = (int) DB::table('hams_room_checklists')->latest('id')->value('id');
+
+        $intruder = $this->member($this->property('CEB'));
+        $this->get(route('hams.inspections.show', 999999))->assertNotFound();
+        $this->assertCount(0, $securityLog->getRecords());
+
+        $this->get(route('hams.inspections.index', ['floor' => $this->floor]))->assertOk();
+        $this->open($room)->assertNotFound();
+        $this->get(route('hams.inspections.checklist', $checklist))->assertNotFound();
+        $this->get(route('hams.inspections.history', $room))->assertNotFound();
+        $this->get(route('hams.inspections.show', $inspection))->assertNotFound();
+
+        $logged = fn (string $model, int $id) => $securityLog->hasWarningThatPasses(fn (LogRecord $record) => $record->message === 'Blocked cross-property request'
+            && $record->context['user_id'] === $intruder->id && $record->context['model'] === $model && $record->context['ids'] === [$id]);
+        $this->assertTrue($logged(Location::class, $this->floor));
+        $this->assertTrue($logged(Location::class, $room));
+        $this->assertTrue($logged('hams_room_checklists', $checklist));
+        $this->assertTrue($logged('hams_inspections', $inspection));
+        $this->assertCount(5, $securityLog->getRecords());
     }
 }
