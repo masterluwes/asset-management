@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
  *
  * HAMS signs in by email, so each account's Snipe-IT username is its email address.
  * Every role is a permission group with no Snipe-IT permissions. The property-side
- * accounts work at the demo property "Harbor House" (property code HBR); Super Admin has none.
+ * accounts work at the demo property "Harbor House" (property code HBR), unless they already work at
+ * another HAMS property; Super Admin has none.
  *
  * The break-glass system account (the Snipe-IT superuser) is not seeded: create it with
  * php artisan snipeit:create-admin and a strong password.
@@ -47,7 +48,12 @@ class HamsRoleSeeder extends Seeder
             // Also clears superuser rights an older version of this seeder gave superadmin@hams.test.
             $user->forceFill(['permissions' => '{}'])->saveQuietly();
             $user->groups()->sync([Group::firstOrCreate(['name' => $groupName], ['permissions' => '{}'])->id]);
-            $user->companies()->sync($groupName === 'Super Admin' ? [] : [$property->id]);
+            // An account already working at a HAMS property keeps it, so a rerun after a pull doesn't move it to the empty demo property.
+            if ($groupName === 'Super Admin') {
+                $user->companies()->sync([]);
+            } elseif (! $user->companies()->whereNotNull('property_code')->exists()) {
+                $user->companies()->sync([$property->id]);
+            }
             $user->syncLegacyCompanyIdMirror();
         }
     }

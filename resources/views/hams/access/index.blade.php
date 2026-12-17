@@ -1,5 +1,5 @@
 {{-- Super Admin user access screen. Shows accounts only, never a property's assets, rooms, inspections or repairs. --}}
-@extends('layouts.hams')
+@extends('hams.shell')
 
 @section('title', trans('hams.user_access'))
 
@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="{{ url('hams/access.css') }}">
 @endpush
 
-@section('content')
+@section('shell')
 <main id="main" class="access" tabindex="-1">
     <header class="page-head">
         <div>

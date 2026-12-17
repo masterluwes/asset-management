@@ -1189,6 +1189,10 @@ Route::middleware(['auth'])->get('workspace', function () {
             'latest' => $properties->orderByDesc('updated_at')->limit(6)->get(),
         ]);
     }
+    $managedIds = request()->attributes->get('hamsCompanyIds', []);
+    if ($role === 'property' && request()->attributes->get('hamsManaged') && count($managedIds) === 1) {
+        return view('hams.workspace', ['role' => $role, 'dashboard' => \App\Actions\Hams\BuildPropertyDashboardAction::run((int) $managedIds[0])]);
+    }
     if (request()->attributes->get('hamsManaged')) {
         $propertyIds = $user->companies()->whereNotNull('property_code')->where('property_active', true)->pluck('companies.id');
         $assigned = $user->assets()->whereIn('assets.company_id', $propertyIds);

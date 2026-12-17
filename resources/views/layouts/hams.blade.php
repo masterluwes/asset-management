@@ -9,6 +9,8 @@
     <link rel="stylesheet" href="{{ url('css/build/fontawesome.css') }}">
     <link rel="stylesheet" href="{{ url('hams/workspace.css') }}">
     @stack('head')
+    {{-- Last, so every HAMS page and role shares one look. --}}
+    <link rel="stylesheet" href="{{ url('hams/theme.css') }}?v={{ filemtime(public_path('hams/theme.css')) }}">
 </head>
 <body>
     @yield('content')

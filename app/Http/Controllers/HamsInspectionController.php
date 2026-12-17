@@ -42,7 +42,7 @@ class HamsInspectionController extends Controller
             'property' => $company,
             'floors' => $floors,
             'floor' => $floor,
-            'rooms' => $floor ? $this->rooms($property, $floor->id, $company->hams_inspection_interval_days) : collect(),
+            'rooms' => $floor ? self::rooms($property, $floor->id, $company->hams_inspection_interval_days) : collect(),
         ]);
     }
 
@@ -308,14 +308,14 @@ class HamsInspectionController extends Controller
     }
 
     /**
-     * Rooms of a floor that can be inspected, with when each was last inspected and whether it is due.
+     * Rooms that can be inspected (of one floor, or the whole property), with when each was last inspected and whether it is due.
      */
-    private function rooms(int $property, int $floor, int $intervalDays): Collection
+    public static function rooms(int $property, ?int $floor, int $intervalDays): Collection
     {
-        $rooms = DB::table('locations')->where('company_id', $property)->where('parent_id', $floor)->where('hams_type', 'room')
+        $rooms = DB::table('locations')->where('company_id', $property)->when($floor, fn ($query) => $query->where('parent_id', $floor))->where('hams_type', 'room')
             ->whereNull('deleted_at')->where('hams_out_of_service', false)
             ->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key')
-            ->get(['id', 'hams_room_number', 'name']);
+            ->get(['id', 'parent_id', 'hams_room_number', 'name']);
         $lastInspected = DB::table('hams_inspections')->whereIn('room_id', $rooms->pluck('id'))->groupBy('room_id')
             ->selectRaw('room_id, max(submitted_at) as last_inspected')->pluck('last_inspected', 'room_id');
 

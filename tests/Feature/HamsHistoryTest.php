@@ -361,7 +361,9 @@ class HamsHistoryTest extends TestCase
 
         $html = $this->actingAs($this->propertyAdmin)->get(route('hams.history.index'))->assertOk()->getContent();
 
-        $this->assertSame(1, substr_count(strtolower($html), '<form'));
+        // Only the page's own forms count; the account menu's Sign out form belongs to the shell.
+        $main = strtolower(\Illuminate\Support\Str::between($html, '<main', '</main>'));
+        $this->assertSame(1, substr_count($main, '<form'));
         $this->assertStringContainsString('<form method="GET" action="'.route('hams.history.index').'">', $html);
         $this->assertStringNotContainsString('name="_method"', $html);
         $this->assertStringNotContainsString('contenteditable', $html);

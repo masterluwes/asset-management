@@ -1,5 +1,5 @@
 {{-- Who did what (FR-10): read-only history, newest first. There are no edit or delete controls on purpose. --}}
-@extends('layouts.hams')
+@extends('hams.shell')
 
 @section('title', trans('hams.history.title'))
 
@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="{{ url('hams/access.css') }}">
 @endpush
 
-@section('content')
+@section('shell')
 <main id="main" class="access" tabindex="-1">
     <header class="page-head">
         <div>

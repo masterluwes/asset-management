@@ -18,7 +18,7 @@
 
 @section('content')
     <a class="skip" href="#main">{{ trans('general.skip_to_main_content') }}</a>
-    <template id="live-inventory">@include($role === 'system' ? 'hams.properties.overview' : 'hams.home')</template>
+    <template id="live-inventory">@include($role === 'system' ? 'hams.properties.overview' : (isset($dashboard) ? 'hams.dashboard' : 'hams.home'))</template>
     <div id="app"></div>
     <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
     <div role="status" id="toast"></div>
