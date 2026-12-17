@@ -3,16 +3,21 @@
             'role' => $hamsRole,
             'home' => route('hams.workspace'),
             'managed' => (bool) request()->attributes->get('hamsManaged'),
-            'links' => $hamsRole === 'system' ? [
+            /* Signed in, the menu shows only these built pages for the role, after the workspace home. */
+            'links' => $hamsRole === 'system' ? array_filter([
                 'profile' => auth()->user()->hamsRole() ? route('hams.account.show') : route('profile'),
                 'properties' => route('hams.properties.index'),
                 'provisioning' => route('hams.properties.index').'#create',
-            ] : (request()->attributes->get('hamsManaged') ? array_filter([
+                'admins' => auth()->user()->can('manage-property-access') ? route('hams.access.index') : null,
+                'audit' => route('hams.history.index'),
+            ]) : (request()->attributes->get('hamsManaged') ? array_filter([
                 'profile' => auth()->user()->hamsRole() ? route('hams.account.show') : route('profile'),
                 'locations' => route('hams.locations.index'),
                 'assets' => $hamsRole === 'property' ? route('hams.assets.index') : null,
                 'roomAssets' => $hamsRole === 'staff' ? route('hams.assets.rooms') : null,
                 'inspections' => in_array($hamsRole, ['property', 'staff'], true) ? route('hams.inspections.index') : null,
+                'users' => $hamsRole === 'property' ? route('hams.users.index') : null,
+                'activity' => in_array($hamsRole, ['property', 'staff'], true) ? route('hams.history.index') : null,
             ]) : array_filter([
                 'profile' => auth()->user()->hamsRole() ? route('hams.account.show') : route('profile'),
                 'personalAssets' => route('view-assets'),
