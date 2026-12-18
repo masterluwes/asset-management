@@ -353,6 +353,34 @@ class HamsAssetTest extends TestCase
         }
     }
 
+    public function test_filtering_by_another_propertys_floor_or_room_is_logged()
+    {
+        config(['logging.channels.security' => ['driver' => 'monolog', 'handler' => TestHandler::class]]);
+        $securityLog = Log::channel('security')->getLogger()->getHandlers()[0];
+        $mine = $this->property('MNL-01');
+        $theirs = $this->property('CEB-01');
+        $myFloor = $this->floor($mine, 'Ground', 0);
+        $myRoom = $this->room($mine, $myFloor, '101');
+        $theirFloor = $this->floor($theirs, '1', 1);
+        $theirRoom = $this->room($theirs, $theirFloor, '777');
+        $logged = fn (User $user, int $id) => $securityLog->hasWarningThatPasses(fn (LogRecord $record) => $record->message === 'Blocked cross-property request'
+            && $record->context['user_id'] === $user->id && $record->context['model'] === Location::class && $record->context['ids'] === [$id]);
+
+        $admin = $this->member($mine);
+        $this->get("/asset-registry?floor=$myFloor&room=$myRoom")->assertOk();
+        $this->get('/asset-registry?floor=999999&room=999999')->assertOk();
+        $this->assertCount(0, $securityLog->getRecords());
+        $this->get("/asset-registry?floor=$theirFloor")->assertOk();
+        $this->get("/asset-registry?room=$theirRoom")->assertOk();
+        $this->assertTrue($logged($admin, $theirFloor));
+        $this->assertTrue($logged($admin, $theirRoom));
+
+        $staff = $this->member($mine, 'Staff');
+        $this->get("/room-assets?room=$theirRoom")->assertOk();
+        $this->assertTrue($logged($staff, $theirRoom));
+        $this->assertCount(3, $securityLog->getRecords());
+    }
+
     public function test_two_thousand_assets_across_two_properties()
     {
         foreach (['MNL-01', 'CEB-01'] as $code) {

@@ -274,4 +274,18 @@ class HamsAssetRecordTest extends TestCase
         $this->expectException(\Illuminate\Database\QueryException::class);
         DB::table('hams_asset_history')->delete();
     }
+
+    public function test_an_id_longer_than_18_digits_is_not_found_instead_of_a_server_error()
+    {
+        $this->member();
+        $huge = '99999999999999999999';
+
+        foreach (['', '/condition', '/edit', '/retire'] as $page) {
+            $this->get("/asset-registry/{$huge}{$page}")->assertNotFound();
+        }
+        $this->patch("/asset-registry/{$huge}")->assertNotFound();
+        foreach (['move', 'retire', 'reinstate'] as $action) {
+            $this->post("/asset-registry/{$huge}/{$action}")->assertNotFound();
+        }
+    }
 }

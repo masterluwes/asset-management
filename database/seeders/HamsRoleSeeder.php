@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Company;
 use App\Models\Group;
+use App\Models\Statuslabel;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,9 @@ use Illuminate\Support\Facades\DB;
  * Every role is a permission group with no Snipe-IT permissions. The property-side
  * accounts work at the demo property "Harbor House" (property code HBR), unless they already work at
  * another HAMS property; Super Admin has none.
+ *
+ * It also adds the archived status "Retired" that retiring an asset uses, when there is none yet;
+ * a fresh install only has Snipe-IT's "Archived".
  *
  * The break-glass system account (the Snipe-IT superuser) is not seeded: create it with
  * php artisan snipeit:create-admin and a strong password.
@@ -55,6 +59,10 @@ class HamsRoleSeeder extends Seeder
                 $user->companies()->sync([$property->id]);
             }
             $user->syncLegacyCompanyIdMirror();
+        }
+
+        if (! Statuslabel::where('name', 'Retired')->exists()) {
+            Statuslabel::forceCreate(['name' => 'Retired', 'deployable' => 0, 'pending' => 0, 'archived' => 1]);
         }
     }
 

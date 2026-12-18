@@ -282,6 +282,8 @@ class HamsAssetController extends Controller
             // ?q[]=x arrives as an array; anything but a string means no search.
             'q' => is_string($request->input('q')) ? trim(preg_replace('/\s+/', ' ', mb_substr($request->input('q'), 0, 100))) : '',
         ];
+        $this->logOtherPropertyLocation($property, $filters['floor']);
+        $this->logOtherPropertyLocation($property, $filters['room']);
 
         $assets = DB::table('assets')
             ->where('assets.company_id', $property)->whereNull('assets.deleted_at')

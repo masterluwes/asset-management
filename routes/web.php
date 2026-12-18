@@ -1112,16 +1112,17 @@ Route::middleware(['auth'])->prefix('properties')->name('hams.properties.')
     });
 
 // Floors and rooms of the signed-in user's property; the controller enforces role and property.
+// Ids are capped at 18 digits so a huge id is a 404, not a 500 from the int type hint.
 Route::middleware(['auth'])->prefix('floors-and-rooms')->name('hams.locations.')
     ->controller(\App\Http\Controllers\HamsLocationController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('floors', 'storeFloor')->name('floors.store');
-        Route::patch('floors/{floor}', 'updateFloor')->whereNumber('floor')->name('floors.update');
-        Route::delete('floors/{floor}', 'destroyFloor')->whereNumber('floor')->name('floors.destroy');
+        Route::patch('floors/{floor}', 'updateFloor')->where('floor', '[0-9]{1,18}')->name('floors.update');
+        Route::delete('floors/{floor}', 'destroyFloor')->where('floor', '[0-9]{1,18}')->name('floors.destroy');
         Route::post('rooms', 'storeRoom')->name('rooms.store');
         Route::post('rooms/range', 'storeRange')->name('rooms.range');
-        Route::patch('rooms/{room}', 'updateRoom')->whereNumber('room')->name('rooms.update');
-        Route::delete('rooms/{room}', 'destroyRoom')->whereNumber('room')->name('rooms.destroy');
+        Route::patch('rooms/{room}', 'updateRoom')->where('room', '[0-9]{1,18}')->name('rooms.update');
+        Route::delete('rooms/{room}', 'destroyRoom')->where('room', '[0-9]{1,18}')->name('rooms.destroy');
     });
 
 // My profile of any HAMS account (TI2-23): details, password, email and devices; the controller enforces the role.
@@ -1148,7 +1149,8 @@ Route::middleware(['auth'])->get('asset-registry/request-model', [\App\Http\Cont
 Route::middleware(['auth', 'throttle:10,60'])->post('asset-registry/request-model', [\App\Http\Controllers\HamsAssetController::class, 'requestModel'])
     ->name('hams.assets.request-model.send');
 // One asset: details, history, Edit and Move (FR-04), Retire and Reinstate (FR-05). There is no delete route.
-Route::middleware(['auth'])->prefix('asset-registry/{asset}')->whereNumber('asset')->name('hams.assets.')
+// The id is capped at 18 digits so a huge id is a 404, not a 500 from the int type hint.
+Route::middleware(['auth'])->prefix('asset-registry/{asset}')->where(['asset' => '[0-9]{1,18}'])->name('hams.assets.')
     ->controller(\App\Http\Controllers\HamsAssetRecordController::class)->group(function () {
         Route::get('/', 'show')->name('show');
         Route::get('condition', 'condition')->name('condition');
@@ -1174,6 +1176,11 @@ Route::middleware(['auth'])->prefix('inspections')->name('hams.inspections.')
         Route::get('rooms/{room}/history', 'history')->where('room', '[0-9]{1,18}')->name('history');
         Route::get('{inspection}', 'show')->where('inspection', '[0-9]{1,18}')->name('show');
     });
+
+// The sample-data preview of the HAMS screens, used by tests/frontend; served only on a local install, never without sign-in elsewhere.
+if (app()->environment('local')) {
+    Route::view('hams/index.html', 'hams.preview');
+}
 
 // HAMS workspace, locked to the signed-in user's role (see User::hamsRole()).
 Route::middleware(['auth'])->get('workspace', function () {

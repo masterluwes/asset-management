@@ -213,4 +213,15 @@ class HamsLocationTest extends TestCase
         $this->expectException(QueryException::class);
         DB::table('hams_location_history')->delete();
     }
+
+    public function test_an_id_longer_than_18_digits_is_not_found_instead_of_a_server_error()
+    {
+        $this->member($this->property('MNL-01'));
+        $huge = '99999999999999999999';
+
+        $this->patch("/floors-and-rooms/floors/{$huge}")->assertNotFound();
+        $this->delete("/floors-and-rooms/floors/{$huge}")->assertNotFound();
+        $this->patch("/floors-and-rooms/rooms/{$huge}")->assertNotFound();
+        $this->delete("/floors-and-rooms/rooms/{$huge}")->assertNotFound();
+    }
 }

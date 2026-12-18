@@ -54,6 +54,15 @@ class HamsRoleSeederTest extends TestCase
         $this->assertSame('Harbor House', User::where('username', 'maintenance@hams.test')->first()->companies()->value('name'));
     }
 
+    public function test_seeds_the_retired_status_once()
+    {
+        $this->seed(HamsRoleSeeder::class);
+        $this->seed(HamsRoleSeeder::class);
+
+        $this->assertSame(1, DB::table('status_labels')->where('name', 'Retired')
+            ->where('archived', 1)->where('deployable', 0)->where('pending', 0)->count());
+    }
+
     public function test_the_break_glass_account_opens_user_access_without_the_hams_menu()
     {
         $this->actingAs(User::factory()->superuser()->create())->get(route('hams.access.index'))->assertOk()
