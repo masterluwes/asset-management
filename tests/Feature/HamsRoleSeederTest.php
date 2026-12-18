@@ -54,6 +54,28 @@ class HamsRoleSeederTest extends TestCase
         $this->assertSame('Harbor House', User::where('username', 'maintenance@hams.test')->first()->companies()->value('name'));
     }
 
+    public function test_seeds_the_aeon_and_nu_baliwag_property_admins()
+    {
+        $this->seed(HamsRoleSeeder::class);
+        $this->seed(HamsRoleSeeder::class);
+
+        $this->assertSame(['AEON-MNL', 'NU-BWLG'], DB::table('companies')->whereIn('name', ['AEON COMPLEX', 'NU BALIWAG'])
+            ->where('property_active', 1)->orderBy('name')->pluck('property_code')->all());
+        $accounts = ['aeon' => 'AEON COMPLEX', 'ejay' => 'AEON COMPLEX', 'angelo' => 'NU BALIWAG'];
+        // Checked before anyone signs in: a signed-in property user only sees the users of its own property.
+        foreach ($accounts as $account => $property) {
+            $user = User::where('username', "$account@hams.test")->sole();
+            $this->assertSame('property', $user->hamsRole());
+            $this->assertSame([$property], $user->companies()->pluck('name')->all());
+        }
+        foreach ($accounts as $account => $property) {
+            Auth::logout();
+            $this->flushSession();
+            $this->post('/login', ['username' => "$account@hams.test", 'password' => 'password'])->assertRedirect('/workspace');
+            $this->get('/asset-registry')->assertOk()->assertSee($property);
+        }
+    }
+
     public function test_seeds_the_retired_status_once()
     {
         $this->seed(HamsRoleSeeder::class);
