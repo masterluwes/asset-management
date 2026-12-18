@@ -33,6 +33,13 @@ class HamsNavigationTest extends TestCase
         return array_keys(json_decode(json_decode('"'.$session[1].'"'), true)['links']);
     }
 
+    public function test_the_sample_data_preview_is_not_served_outside_a_local_install()
+    {
+        $this->get('/hams/index.html')->assertRedirect()->assertDontSee('sample-inventory.js');
+        $this->actingAs($this->member('Staff'))->get('/hams/index.html')->assertNotFound();
+        $this->assertFileDoesNotExist(public_path('hams/index.html'));
+    }
+
     public function test_each_role_is_offered_only_the_pages_that_are_built()
     {
         $property = Company::factory()->create(['property_code' => 'HBH']);

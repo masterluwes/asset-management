@@ -1,4 +1,4 @@
-{{-- Ejay's HAMS workspace (public/hams/index.html), served behind sign-in and locked to the user's role. --}}
+{{-- Ejay's HAMS workspace (resources/views/hams/preview.html), served behind sign-in and locked to the user's role. --}}
 @extends('layouts.hams')
 
 @section('title', 'HAMS')
