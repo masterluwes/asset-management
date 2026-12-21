@@ -198,7 +198,7 @@ class PropertyAccessTest extends TestCase
                 'email' => 'taken@hams.test',
                 'company_id' => Company::factory()->create()->id,
             ])
-            ->assertSessionHasErrors(['email' => trans('hams.email_taken')]);
+            ->assertSessionHasErrors(['people.0.email' => trans('hams.email_taken')]);
 
         $this->assertSame(1, User::where('email', 'taken@hams.test')->count());
     }

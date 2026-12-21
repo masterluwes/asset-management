@@ -32,37 +32,13 @@
         @else
             <form method="POST" action="{{ route('hams.access.store') }}">
                 @csrf
-                <div class="formgrid">
-                    <label>{{ trans('hams.first_name') }}
-                        <input type="text" name="first_name" value="{{ old('first_name') }}" required maxlength="191">
-                    </label>
-                    <label>{{ trans('hams.last_name') }}
-                        <input type="text" name="last_name" value="{{ old('last_name') }}" maxlength="191">
-                    </label>
-                    <label>{{ trans('hams.email') }}
-                        <input type="email" name="email" value="{{ old('email') }}" required maxlength="191" autocomplete="off">
-                    </label>
-                    @if ($canInviteSuperAdmin)
-                        <label>{{ trans('hams.role') }}
-                            <select name="role">
-                                @foreach (['property', 'system'] as $role)
-                                    <option value="{{ $role }}" @selected(old('role', 'property') === $role)>{{ trans('hams.roles.'.$role) }}</option>
-                                @endforeach
-                            </select>
-                        </label>
-                    @endif
-                    <label>{{ trans('hams.property') }}
-                        <select name="company_id" @required(! $canInviteSuperAdmin)>
-                            <option value="">{{ trans('hams.choose_property') }}</option>
-                            @foreach ($properties as $property)
-                                <option value="{{ $property['company']->id }}" @selected(old('company_id') == $property['company']->id)>{{ $property['company']->name }}</option>
-                            @endforeach
-                        </select>
-                    </label>
-                </div>
+                <x-hams-invite-rows
+                    :roles="$canInviteSuperAdmin ? ['property' => trans('hams.roles.property'), 'system' => trans('hams.roles.system')] : []"
+                    :properties="$properties->pluck('company')"
+                    :property-required="! $canInviteSuperAdmin" />
                 <div class="footer">
                     <small>{{ trans('hams.invite_help') }}@if ($canInviteSuperAdmin) {{ trans('hams.invite_role_help') }}@endif</small>
-                    <button type="submit" class="button primary">{{ trans('hams.send_invite') }}</button>
+                    <button type="submit" class="button primary" data-invite-send>{{ trans('hams.send_invite') }}</button>
                 </div>
             </form>
         @endif

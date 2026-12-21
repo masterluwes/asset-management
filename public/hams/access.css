@@ -25,3 +25,9 @@
 .access .formgrid .permission-list { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
 .access .permission-list legend { width: 100%; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: #435064; }
 .access .permission-list label, .access form.inline label { display: flex; gap: 6px; align-items: center; font-weight: 400; }
+/* Invite several people at once (TI2-175): one bordered block per person, buttons big enough to tap. */
+.access .invite-rows { display: grid; gap: 12px; padding: 18px 21px 0; }
+.access fieldset.invite-row { margin: 0; padding: 12px 16px 16px; border: 1px solid #dfe5ea; border-radius: 8px; }
+.access .invite-row .formgrid { padding: 0; align-items: start; }
+.access [data-add-row], .access [data-remove-row] { justify-self: start; min-height: 44px; }
+.access [data-add-row] { margin: 12px 21px 0; }

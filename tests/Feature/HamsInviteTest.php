@@ -53,13 +53,13 @@ class HamsInviteTest extends TestCase
 
         $this->actingAs($this->member('Super Admin'))->post(route('hams.access.store'), [
             'first_name' => 'Ana', 'email' => 'ana@harborhouse.test', 'company_id' => $property->id,
-        ])->assertSessionHas('error', trans('hams.invite_failed'));
+        ])->assertSessionHasErrors(['people.0.email' => trans('hams.invite_failed')]);
         $this->post(route('hams.properties.invite', $property->id), [
             'first_name' => 'Ana', 'last_name' => 'Reyes', 'email' => 'ana@harborhouse.test',
         ])->assertSessionHas('error', trans('hams.invite_failed'));
         $this->actingAs($this->member('Property Admin', $property))->post(route('hams.users.store'), [
             'first_name' => 'Mia', 'email' => 'mia@harborhouse.test', 'role' => 'staff',
-        ])->assertSessionHas('error', trans('hams.invite_failed'));
+        ])->assertSessionHasErrors(['people.0.email' => trans('hams.invite_failed')]);
 
         $this->assertDatabaseMissing('users', ['email' => 'ana@harborhouse.test']);
         $this->assertDatabaseMissing('users', ['email' => 'mia@harborhouse.test']);
@@ -76,10 +76,10 @@ class HamsInviteTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => 'staff@harborhouse.test', 'username' => 'staff@harborhouse.test']);
 
         $this->post(route('hams.users.store'), ['first_name' => 'Mia', 'email' => 'STAFF@harborhouse.test', 'role' => 'staff'])
-            ->assertSessionHasErrors('email');
+            ->assertSessionHasErrors('people.0.email');
         $this->actingAs($this->member('Super Admin'));
         $this->post(route('hams.access.store'), ['first_name' => 'Mia', 'email' => 'STAFF@harborhouse.test', 'company_id' => $property->id])
-            ->assertSessionHasErrors('email');
+            ->assertSessionHasErrors('people.0.email');
         $this->post(route('hams.properties.invite', $property->id), ['first_name' => 'Mia', 'last_name' => 'R', 'email' => 'STAFF@harborhouse.test'])
             ->assertSessionHasErrors('email');
         $this->assertSame(1, User::withoutGlobalScopes()->whereRaw('LOWER(email) = ?', ['staff@harborhouse.test'])->count());

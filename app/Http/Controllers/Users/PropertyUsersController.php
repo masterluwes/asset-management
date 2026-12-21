@@ -16,7 +16,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
  * HAMS users and permissions screen: a Property Admin invites, sets the extra permissions of, and revokes
@@ -45,43 +44,14 @@ class PropertyUsersController extends Controller
     public function store(InvitePropertyUserRequest $request): RedirectResponse
     {
         $property = $this->property();
+        // The ticked extra permissions go to everyone in the batch.
+        $permissions = json_encode((object) $this->grants((array) $request->input('permissions', [])));
 
-        $user = new User;
-        $user->first_name = $request->input('first_name');
-        $user->last_name = $request->input('last_name');
-        $user->email = $request->input('email');
-        $user->username = $request->input('email');
-        $user->activated = 1;
-        $user->created_by = auth()->id();
-        // Nobody knows this password: the invitee chooses their own through the invite link.
-        $user->password = $user->noPassword();
-        $user->permissions = json_encode((object) $this->grants((array) $request->input('permissions', [])));
-
-        try {
-            // One transaction: if the invite email fails, no half-made account is left behind.
-            $saved = DB::transaction(function () use ($user, $property, $request): bool {
-                if (! $user->save()) {
-                    return false;
-                }
-
-                $user->companies()->sync([$property->id]);
-                $user->syncLegacyCompanyIdMirror();
-                $user->groups()->attach(Group::firstOrCreate(['name' => self::ROLE_GROUPS[$request->input('role')]], ['permissions' => '{}'])->id);
-                $this->sendInvite($user);
-
-                return true;
-            });
-        } catch (TransportExceptionInterface $e) {
-            report($e);
-
-            return redirect()->back()->withInput()->with('error', trans('hams.invite_failed'));
-        }
-
-        if (! $saved) {
-            return redirect()->back()->withInput()->withErrors($user->getErrors());
-        }
-
-        return redirect()->route('hams.users.index')->with('success', trans('hams.invite_sent', ['email' => $user->email]));
+        return $this->inviteRows($request, 'hams.users.index', ['permissions' => $permissions], function (User $user, array $person) use ($property): void {
+            $user->companies()->sync([$property->id]);
+            $user->syncLegacyCompanyIdMirror();
+            $user->groups()->attach(Group::firstOrCreate(['name' => self::ROLE_GROUPS[$person['role']]], ['permissions' => '{}'])->id);
+        });
     }
 
     /**
