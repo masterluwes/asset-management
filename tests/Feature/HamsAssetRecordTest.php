@@ -108,8 +108,10 @@ class HamsAssetRecordTest extends TestCase
 
     public function test_requires_permission()
     {
+        // Staff without "Manage assets" may open the asset page (TI2-185) but not change it.
         $this->member('Staff');
-        $this->get("/asset-registry/$this->asset")->assertForbidden();
+        $this->get("/asset-registry/$this->asset")->assertOk()->assertDontSee('Edit details')->assertDontSee('Move to another room');
+        $this->get("/asset-registry/$this->asset/edit")->assertForbidden();
         $this->post("/asset-registry/$this->asset/move", ['room_id' => $this->room302, 'version' => 'x'])->assertForbidden();
         $this->get('/room-assets')->assertDontSee(route('hams.assets.show', $this->asset), false);
 
@@ -121,11 +123,14 @@ class HamsAssetRecordTest extends TestCase
         $this->get("/asset-registry/$this->asset/retire")->assertForbidden();
         $this->post("/asset-registry/$this->asset/retire", ['reason' => 'lost', 'retired_on' => now()->toDateString(), 'confirm' => 1, 'version' => 'x'])->assertForbidden();
 
-        foreach ([['Maintenance Personnel', '{"assets.edit":"1"}'], ['Unrelated group', '{}']] as [$role, $permissions]) {
-            $this->member($role, $permissions);
-            $this->get("/asset-registry/$this->asset")->assertForbidden();
-            $this->patch("/asset-registry/$this->asset", ['notes' => 'x'])->assertForbidden();
-        }
+        // Maintenance Personnel may open it read-only (TI2-185), even with "Manage assets".
+        $this->member('Maintenance Personnel', '{"assets.edit":"1"}');
+        $this->get("/asset-registry/$this->asset")->assertOk()->assertDontSee('Edit details');
+        $this->patch("/asset-registry/$this->asset", ['notes' => 'x'])->assertForbidden();
+
+        $this->member('Unrelated group');
+        $this->get("/asset-registry/$this->asset")->assertForbidden();
+        $this->patch("/asset-registry/$this->asset", ['notes' => 'x'])->assertForbidden();
         $this->actingAs(User::factory()->superuser()->create());
         $this->get("/asset-registry/$this->asset")->assertForbidden();
         $this->assertSame(1, DB::table('hams_asset_history')->count());
@@ -182,7 +187,7 @@ class HamsAssetRecordTest extends TestCase
             'Serial' => ['old' => 'SN-1', 'new' => 'sn-1'], 'Old label' => ['old' => null, 'new' => 'OLD 7'],
             'Notes' => ['old' => null, 'new' => 'Door hinge replaced'],
         ], json_decode($event->changes, true));
-        $this->get("/asset-registry/$this->asset")->assertSee('Edited')->assertSee('Hotel TV')->assertSee('Minibar 40L');
+        $this->get("/asset-registry/$this->asset/history")->assertSee('Edited')->assertSee('Hotel TV')->assertSee('Minibar 40L');
     }
 
     public function test_a_change_made_after_the_form_was_opened_is_refused()

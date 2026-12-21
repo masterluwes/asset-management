@@ -1,0 +1,168 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AssetModel;
+use App\Models\Category;
+use App\Models\Group;
+use App\Models\Manufacturer;
+use App\Models\Statuslabel;
+use App\Models\Supplier;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/**
+ * TI2-185: the asset page like Snipe-IT's Info tab, its QR code and label, and the History and Files tabs.
+ */
+class HamsAssetPageTest extends TestCase
+{
+    private int $property;
+
+    private int $asset;
+
+    private int $supplier;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $model = AssetModel::factory()->create(['name' => 'Hotel TV',
+            'manufacturer_id' => Manufacturer::factory()->create(['name' => 'Samsung', 'support_url' => 'https://support.example.test'])->id,
+            'category_id' => Category::factory()->create(['name' => 'Television', 'category_type' => 'asset'])->id]);
+        $inUse = Statuslabel::factory()->readyToDeploy()->create(['name' => 'In use'])->id;
+        $this->supplier = Supplier::factory()->create(['name' => 'Abenson'])->id;
+        $this->property = DB::table('companies')->insertGetId(['name' => 'Hotel MNL-01', 'property_code' => 'MNL-01', 'created_at' => now()]);
+        $floor = DB::table('locations')->insertGetId(['name' => '3', 'company_id' => $this->property, 'hams_type' => 'floor']);
+        $room = DB::table('locations')->insertGetId(['name' => '301', 'company_id' => $this->property, 'parent_id' => $floor,
+            'hams_type' => 'room', 'hams_room_number' => '301', 'hams_room_key' => '301']);
+        $this->asset = DB::table('assets')->insertGetId(['asset_tag' => 'MNL-01-00001', 'company_id' => $this->property,
+            'location_id' => $room, 'rtd_location_id' => $room, 'model_id' => $model->id, 'status_id' => $inUse,
+            'created_at' => now()->subDay(), 'updated_at' => now()->subDay()]);
+        $this->settings->set(['label2_2d_type' => 'QRCODE']);
+    }
+
+    private function member(string $role = 'Property Admin', string $permissions = '{}', ?int $property = null): User
+    {
+        $user = User::factory()->withoutCompany()->create(['permissions' => $permissions]);
+        $user->groups()->attach(Group::where('name', $role)->first() ?? Group::factory()->create(['name' => $role, 'permissions' => '{}']));
+        $user->companies()->attach($property ?? $this->property);
+        $this->flushSession();
+        $this->actingAs($user);
+
+        return $user;
+    }
+
+    private function version(): string
+    {
+        preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$this->asset/edit")->getContent(), $match);
+
+        return html_entity_decode($match[1]);
+    }
+
+    public function test_page_renders()
+    {
+        $this->member();
+        $this->get("/asset-registry/$this->asset")->assertOk()
+            ->assertSee('Hotel MNL-01')->assertSee('Samsung')->assertSee('https://support.example.test')
+            ->assertSee('Purchase date')->assertSee('Not recorded')->assertSee('Add it')->assertSee('No photo yet')
+            ->assertSee(route('hams.assets.qr', $this->asset))->assertSee('Print label')
+            ->assertSee('Details')->assertSee('History')->assertSee('Condition')->assertSee('Files');
+        $this->get("/asset-registry/$this->asset/history")->assertOk()->assertSee('No history recorded yet.');
+        $this->get("/asset-registry/$this->asset/files")->assertOk()->assertSee('No files yet')->assertSee('Add files');
+        $this->get("/asset-registry/$this->asset/qr")->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->get("/asset-registry/$this->asset/label")->assertOk()->assertSee('MNL-01-00001');
+    }
+
+    public function test_requires_permission()
+    {
+        // Maintenance Personnel read everything but change nothing: no Add it links, no label, no upload.
+        $this->member('Maintenance Personnel');
+        $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('Not recorded')->assertDontSee('Add it')
+            ->assertDontSee('Print label')->assertDontSee('Edit details')->assertDontSee('>Condition<', false);
+        $this->get("/asset-registry/$this->asset/history")->assertOk();
+        $this->get("/asset-registry/$this->asset/qr")->assertOk();
+        $this->get("/asset-registry/$this->asset/label")->assertForbidden();
+        $this->get("/asset-registry/$this->asset/files")->assertOk()->assertDontSee('Add files');
+        $this->post("/asset-registry/$this->asset/files", ['file' => [UploadedFile::fake()->create('manual.pdf', 10)]])->assertForbidden();
+
+        $this->member('Property Admin', '{}', DB::table('companies')->insertGetId(['name' => 'Other', 'property_code' => 'CEB-01', 'created_at' => now()]));
+        foreach (['', '/history', '/files', '/qr', '/label'] as $page) {
+            $this->get("/asset-registry/$this->asset$page")->assertNotFound();
+        }
+
+        $this->actingAs(User::factory()->superuser()->create());
+        $this->get("/asset-registry/$this->asset/files")->assertForbidden();
+    }
+
+    public function test_purchase_details_and_a_photo_are_added_from_edit_and_recorded()
+    {
+        Storage::fake('public');
+        $this->member('Staff', '{"assets.edit":"1"}');
+        $base = ['model_id' => DB::table('assets')->where('id', $this->asset)->value('model_id'),
+            'status_id' => DB::table('assets')->where('id', $this->asset)->value('status_id')];
+
+        $this->patch("/asset-registry/$this->asset", $base + ['purchase_cost' => 'lots', 'purchase_date' => now()->addDay()->toDateString(),
+            'supplier_id' => 999999, 'warranty_months' => 500, 'version' => $this->version()])
+            ->assertSessionHasErrors([
+                'purchase_cost' => 'Type the price as a number, for example 15999.50.',
+                'purchase_date' => 'Choose the day it was bought. It cannot be in the future.',
+                'supplier_id' => 'Choose a supplier from the list.',
+                'warranty_months' => 'Type the warranty in whole months, from 0 to 240.',
+            ]);
+
+        $this->patch("/asset-registry/$this->asset", $base + ['purchase_date' => '2025-03-14', 'purchase_cost' => '15999.50',
+            'supplier_id' => $this->supplier, 'order_number' => ' PO-2025-0142 ', 'warranty_months' => '12',
+            'image' => UploadedFile::fake()->image('tv.jpg', 400, 300), 'version' => $this->version()])
+            ->assertSessionHasNoErrors()->assertSessionHas('success', 'Asset saved.');
+
+        $saved = DB::table('assets')->where('id', $this->asset)->first();
+        $this->assertSame('PO-2025-0142', $saved->order_number);
+        $this->assertSame(12, (int) $saved->warranty_months);
+        $this->assertNotNull($saved->image);
+        Storage::disk('public')->assertExists('assets/'.$saved->image);
+        $this->assertEquals([
+            'Purchase date' => ['old' => null, 'new' => '2025-03-14'], 'Cost' => ['old' => null, 'new' => '15999.50'],
+            'Supplier' => ['old' => null, 'new' => 'Abenson'], 'Order no.' => ['old' => null, 'new' => 'PO-2025-0142'],
+            'Warranty' => ['old' => null, 'new' => '12 months'], 'Photo' => ['old' => null, 'new' => 'New photo'],
+        ], json_decode(DB::table('hams_asset_history')->where('asset_id', $this->asset)->where('action', 'updated')->value('changes'), true));
+
+        $this->get("/asset-registry/$this->asset")->assertSee('2025-03-14')->assertSee('15,999.50')->assertSee('Abenson')
+            ->assertSee('12 months · ended 2026-03-14')->assertSee($saved->image)->assertDontSee('No photo yet');
+    }
+
+    public function test_scanning_the_qr_code_opens_the_asset_page_after_sign_in()
+    {
+        $this->get("/hardware/$this->asset")->assertRedirect('/login');
+        $this->assertSame(url("/hardware/$this->asset"), session('url.intended'));
+
+        $this->member('Maintenance Personnel');
+        $this->get("/hardware/$this->asset")->assertRedirect(route('hams.assets.show', $this->asset));
+    }
+
+    public function test_staff_add_files_that_everyone_can_download_and_nobody_can_remove()
+    {
+        Storage::fake('local');
+        $staff = $this->member('Staff');
+
+        $this->post("/asset-registry/$this->asset/files", ['notes' => 'Receipt'])
+            ->assertSessionHasErrors(['file' => 'Choose at least one file to add.']);
+        $this->post("/asset-registry/$this->asset/files", ['file' => [UploadedFile::fake()->create('manual.pdf', 20)], 'notes' => 'TV manual'])
+            ->assertRedirect(route('hams.assets.files', $this->asset))->assertSessionHas('success', 'manual.pdf was added.');
+
+        $log = DB::table('action_logs')->where('item_id', $this->asset)->where('action_type', 'uploaded')->first();
+        $this->assertSame($staff->id, (int) $log->created_by);
+        $this->assertSame('TV manual', $log->note);
+        $this->assertDatabaseHas('hams_asset_history', ['asset_id' => $this->asset, 'action' => 'file_added', 'actor_id' => $staff->id, 'reason' => 'TV manual']);
+
+        $this->member('Maintenance Personnel');
+        $this->get("/asset-registry/$this->asset/files")->assertSee($log->filename)->assertSee('TV manual');
+        $this->get("/asset-registry/$this->asset/files/$log->id")->assertOk()->assertDownload();
+        $this->get("/asset-registry/$this->asset/files/999999")->assertNotFound();
+
+        $this->member();
+        $this->delete("/asset-registry/$this->asset/files/$log->id")->assertStatus(405);
+        $this->assertSame(1, DB::table('action_logs')->where('item_id', $this->asset)->where('action_type', 'uploaded')->count());
+    }
+}

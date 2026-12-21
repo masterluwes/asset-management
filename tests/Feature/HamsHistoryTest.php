@@ -328,7 +328,7 @@ class HamsHistoryTest extends TestCase
         $asset = Asset::factory()->create(['company_id' => $this->property->id, 'location_id' => $this->room]);
         $this->actingAs($this->propertyAdmin);
 
-        $this->get(route('hams.assets.show', $asset))->assertOk()
+        $this->get(route('hams.assets.history', $asset))->assertOk() // the asset's History tab (TI2-185)
             ->assertSee('href="'.route('hams.history.index', ['asset' => $asset->id]).'"', false);
         $this->get(route('hams.locations.index'))->assertOk()
             ->assertSee('href="'.route('hams.history.index', ['room' => $this->room]).'"', false);

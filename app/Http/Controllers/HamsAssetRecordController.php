@@ -2,11 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\Helper;
 use App\Helpers\SecurityLog;
+use App\Http\Requests\ImageUploadRequest;
 use App\Http\Traits\ResolvesHamsProperty;
 use App\Models\Asset;
+use App\Models\Setting;
+use App\View\Label as LabelView;
+use Carbon\Carbon;
+use Com\Tecnick\Barcode\Barcode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -24,23 +31,76 @@ class HamsAssetRecordController extends Controller
 
     public const CONDITION_PER_PAGE = 20;
 
+    /**
+     * The Details tab (TI2-185), like Snipe-IT's Info tab. Everyone of the property may open it, so a QR scan works
+     * for them too; only people who manage assets see Edit, Move, Print label and the "Add it" links.
+     */
     public function show(int $asset): View
     {
-        $property = $this->managedProperty();
-        $record = $this->asset($property, $asset);
+        $property = $this->propertyId();
+        $record = self::asset($property, $asset);
 
         $company = DB::table('companies')->where('id', $property)->first(['name', 'property_code']);
+        $details = $this->details($record);
+        $warrantyEnds = $details->purchase_date && $details->warranty_months
+            ? Carbon::parse($details->purchase_date)->addMonths((int) $details->warranty_months) : null;
 
         return view('hams.assets.show', [
             'property' => $company,
             'tagParts' => HamsAssetController::tagParts($company->property_code.'-', $record->asset_tag),
-            'asset' => $this->details($record),
+            'asset' => $details,
+            'photo' => $record->getImageUrl(),
+            'warrantyEnds' => $warrantyEnds,
             'version' => $this->version($record),
+            'canEdit' => $this->canManageAssets(),
             'canRetire' => auth()->user()->hamsRole() === 'property',
             'rooms' => $this->rooms($property),
             'floors' => $this->floors($property),
+        ]);
+    }
+
+    /**
+     * The History tab: every recorded change of the asset, newest first.
+     */
+    public function history(int $asset): View
+    {
+        $property = $this->propertyId();
+        $record = self::asset($property, $asset);
+
+        return view('hams.assets.history', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'asset' => $this->details($record),
             'history' => DB::table('hams_asset_history')->where('asset_id', $record->id)->orderByDesc('id')->get(),
         ]);
+    }
+
+    /**
+     * The asset's QR code. It holds the same address as the printed label (/hardware/{id}), which sends
+     * HAMS users on to this asset page.
+     */
+    public function qr(int $asset): Response
+    {
+        $record = self::asset($this->propertyId(), $asset);
+        $type = Setting::getSettings()->label2_2d_type;
+        abort_if(! $type || $type === 'none', 404);
+        $size = Helper::barcodeDimensions($type);
+
+        $png = (new Barcode)->getBarcodeObj($type, route('hardware.show', $record->id), $size['height'], $size['width'], 'black', [-2, -2, -2, -2])
+            ->getPngData();
+
+        return response($png, 200, ['Content-Type' => 'image/png']);
+    }
+
+    /**
+     * Print label: Snipe-IT's own label tool for this one asset, the same as its "Label" button.
+     */
+    public function label(int $asset): LabelView
+    {
+        $record = self::asset($this->managedProperty(), $asset);
+
+        return (new LabelView)->with('assets', collect([$record]))->with('settings', Setting::getSettings())
+            ->with('template', request()->input('template'))->with('offset', request()->input('offset'))
+            ->with('bulkedit', false)->with('count', 0);
     }
 
     /**
@@ -101,17 +161,20 @@ class HamsAssetRecordController extends Controller
                 ->get(['models.id', 'models.name', 'categories.name as type']),
             'statuses' => HamsAssetController::statuses()->orderBy('name')->get(['id', 'name']),
             'departments' => HamsDepartmentController::choices($property, $record->hams_department_id)->orderBy('name')->get(['id', 'name', 'hams_code', 'hams_active']),
+            // Suppliers are shared by every property and kept by the Super Admin, like models.
+            'suppliers' => DB::table('suppliers')->whereNull('deleted_at')->orderBy('name')->get(['id', 'name']),
+            'photo' => $record->image ? $record->getImageUrl() : null,
         ]);
     }
 
     /**
      * Saves changed details. The tag and the room are not editable here: the tag never changes and rooms change by Move.
      */
-    public function update(Request $request, int $asset): RedirectResponse
+    public function update(ImageUploadRequest $request, int $asset): RedirectResponse
     {
         $property = $this->managedProperty();
         $request->merge(array_map(fn ($value) => is_string($value) ? trim($value) : $value,
-            $request->only('name', 'serial', 'old_label', 'notes')));
+            $request->only('name', 'serial', 'old_label', 'notes', 'order_number')));
         $data = $request->validate([
             'model_id' => HamsAssetController::modelRule(),
             'status_id' => HamsAssetController::statusRule(),
@@ -121,25 +184,48 @@ class HamsAssetRecordController extends Controller
             'serial' => ['nullable', 'string', 'max:191'],
             'old_label' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'purchase_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'purchase_cost' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
+            'supplier_id' => ['nullable', Rule::exists('suppliers', 'id')->whereNull('deleted_at')],
+            'order_number' => ['nullable', 'string', 'max:191'],
+            'warranty_months' => ['nullable', 'integer', 'min:0', 'max:240'],
             'version' => ['required', 'string'],
-        ], array_map('trans', HamsAssetController::MESSAGES + ['department_id.*' => 'hams/departments.invalid']));
+        ], array_map('trans', HamsAssetController::MESSAGES + [
+            'department_id.*' => 'hams/departments.invalid',
+            'purchase_date.*' => 'hams/assets.purchase_date_invalid',
+            'purchase_cost.*' => 'hams/assets.cost_invalid',
+            'supplier_id.*' => 'hams/assets.supplier_invalid',
+            'warranty_months.*' => 'hams/assets.warranty_invalid',
+        ]));
         HamsAssetController::ensureUniqueSerial($property, $data['serial'] ?? null, $asset);
 
-        $changed = DB::transaction(function () use ($property, $asset, $data) {
+        $changed = DB::transaction(function () use ($request, $property, $asset, $data) {
             $record = $this->lockedForChange($property, $asset, $data['version']);
             $before = $this->editable($record);
+            $photoBefore = $record->image;
             $record->forceFill([
                 'model_id' => $data['model_id'], 'status_id' => $data['status_id'], 'name' => ($data['name'] ?? null) ?: null,
                 'hams_department_id' => $data['department_id'] ?? null,
                 'serial' => ($data['serial'] ?? null) ?: null, 'hams_old_label' => ($data['old_label'] ?? null) ?: null,
                 'notes' => ($data['notes'] ?? null) ?: null,
+                'purchase_date' => ($data['purchase_date'] ?? null) ?: null,
+                'purchase_cost' => $data['purchase_cost'] ?? null,
+                'supplier_id' => ($data['supplier_id'] ?? null) ?: null,
+                'order_number' => ($data['order_number'] ?? null) ?: null,
+                'warranty_months' => ($data['warranty_months'] ?? null) ?: null,
             ]);
+            if ($request->hasFile('image')) {
+                $request->handleImages($record);
+            }
             $after = $this->editable($record);
             $changes = [];
             foreach ($before as $field => $old) {
                 if ($old !== $after[$field]) {
                     $changes[$field] = ['old' => $old, 'new' => $after[$field]];
                 }
+            }
+            if ($record->image !== $photoBefore) {
+                $changes['Photo'] = ['old' => $photoBefore ? trans('hams/assets.photo_old') : null, 'new' => trans('hams/assets.photo_new')];
             }
             if ($changes) {
                 $this->save($record);
@@ -286,7 +372,7 @@ class HamsAssetRecordController extends Controller
     /**
      * The asset, only if it belongs to the property; another property's asset is logged and answered as not found.
      */
-    private function asset(int $property, int $id, bool $lock = false): Asset
+    public static function asset(int $property, int $id, bool $lock = false): Asset
     {
         $query = Asset::query()->where('company_id', $property)->whereKey($id);
         $asset = ($lock ? $query->lockForUpdate() : $query)->first();
@@ -357,6 +443,11 @@ class HamsAssetRecordController extends Controller
             'Serial' => $asset->serial ?: null,
             'Old label' => $asset->hams_old_label ?: null,
             'Notes' => $asset->notes ?: null,
+            'Purchase date' => $asset->purchase_date ? Carbon::parse($asset->purchase_date)->toDateString() : null,
+            'Cost' => $asset->purchase_cost !== null ? number_format((float) $asset->purchase_cost, 2, '.', '') : null,
+            'Supplier' => $asset->supplier_id ? DB::table('suppliers')->where('id', $asset->supplier_id)->value('name') : null,
+            'Order no.' => $asset->order_number ?: null,
+            'Warranty' => $asset->warranty_months ? trans_choice('hams/assets.warranty_months', (int) $asset->warranty_months) : null,
         ];
     }
 
@@ -378,11 +469,16 @@ class HamsAssetRecordController extends Controller
             ->leftJoin('categories', 'categories.id', '=', 'models.category_id')
             ->leftJoin('status_labels', 'status_labels.id', '=', 'assets.status_id')
             ->leftJoin('departments', 'departments.id', '=', 'assets.hams_department_id')
+            ->leftJoin('manufacturers', 'manufacturers.id', '=', 'models.manufacturer_id')
+            ->leftJoin('suppliers', 'suppliers.id', '=', 'assets.supplier_id')
             ->first([
                 'assets.id', 'assets.asset_tag', 'assets.name', 'assets.serial', 'assets.hams_old_label', 'assets.notes',
                 'assets.model_id', 'assets.status_id', 'assets.location_id', 'models.name as model', 'categories.name as type',
                 'status_labels.name as status', 'status_labels.archived as retired', 'room.hams_room_number as room',
                 'room.name as room_name', 'floor.name as floor', 'assets.hams_department_id', 'departments.name as department',
+                'manufacturers.name as manufacturer', 'manufacturers.support_url', 'assets.purchase_date', 'assets.purchase_cost',
+                'assets.supplier_id', 'suppliers.name as supplier', 'assets.order_number', 'assets.warranty_months',
+                'assets.created_at', 'assets.updated_at',
             ]);
     }
 

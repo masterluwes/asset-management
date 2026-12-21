@@ -29,10 +29,16 @@ trait ResolvesHamsProperty
     private function managedProperty(): int
     {
         $property = $this->propertyId(['property', 'staff']);
-        $user = auth()->user();
-        abort_unless($user->hamsRole() === 'property' || $user->hasAccess('assets.edit'), 403);
+        abort_unless($this->canManageAssets(), 403);
 
         return $property;
+    }
+
+    private function canManageAssets(): bool
+    {
+        $user = auth()->user();
+
+        return $user->hamsRole() === 'property' || ($user->hamsRole() === 'staff' && $user->hasAccess('assets.edit'));
     }
 
     /**
