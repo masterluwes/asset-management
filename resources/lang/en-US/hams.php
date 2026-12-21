@@ -79,6 +79,9 @@ return [
     'last_super_admin' => 'This is the last active Super Admin, so it cannot be revoked. Invite another Super Admin first.',
     'already_revoked' => 'This account is already revoked.',
     'email_taken' => 'This email address is already used by another account. Each email can have only one account across all properties.',
+    // Invites only reach real people (TI2-174).
+    'email_no_mail_server' => 'No email can be delivered to :domain. Check the spelling after the @, for example name@gmail.com, not name@gmial.com.',
+    'email_disposable' => ':domain is a throwaway email service, so the invite would be lost. Use the person\'s own work or personal email.',
 
     // Property Admin users and permissions screen.
     'users_and_permissions' => 'Users and permissions',
@@ -106,7 +109,7 @@ return [
 
     // Set-password page, used both for invites and for forgotten passwords.
     'choose_password' => 'Choose your password',
-    'link_used' => 'This link has already been used or has expired. If you have set your password, sign in. If not, ask for a new link.',
+    'link_used' => 'This link has already been used or has expired. If you have set your password, sign in. If this was your invite, ask the person who invited you to send it again: your Property Admin, or the Super Admin if you are a Property Admin. If you forgot your password, use "I forgot my password" on the sign-in page.',
     'save_password' => 'Save password',
 
     // Who did what (FR-10).
