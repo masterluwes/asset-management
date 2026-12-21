@@ -3,9 +3,14 @@
 namespace App\Http\Traits;
 
 use App\Enums\ActionType;
+use App\Http\Requests\InvitePeopleRequest;
 use App\Models\Actionlog;
 use App\Models\User;
 use App\Notifications\WelcomeNotification;
+use Closure;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
  * Invite, revoke, restore and history logging shared by the HAMS user screens
@@ -13,6 +18,87 @@ use App\Notifications\WelcomeNotification;
  */
 trait ManagesHamsAccounts
 {
+    /**
+     * Invites every row the request found no problem with (TI2-175), each in its own transaction so a failed
+     * email leaves no half-made account behind. Rows with a problem go back to the form with the reason.
+     *
+     * @param  array<string, mixed>  $attributes  set on every new account before it is saved
+     * @param  Closure(User, array<string, mixed>): void  $grant  gives a saved account its property and role
+     */
+    private function inviteRows(InvitePeopleRequest $request, string $index, array $attributes, Closure $grant): RedirectResponse
+    {
+        $problems = $request->rowErrors();
+        $people = (array) $request->input('people');
+        $heldBack = fn (int|string $row): bool => $problems->has("people.$row") || $problems->has("people.$row.*");
+        $sent = [];
+
+        foreach ($people as $row => $person) {
+            if ($heldBack($row)) {
+                continue;
+            }
+
+            $user = new User;
+            $user->first_name = $person['first_name'];
+            $user->last_name = $person['last_name'] ?? null;
+            $user->email = $person['email'];
+            $user->username = $person['email'];
+            $user->activated = 1;
+            $user->created_by = auth()->id();
+            // Nobody knows this password: the invitee chooses their own through the invite link.
+            $user->password = $user->noPassword();
+            foreach ($attributes as $attribute => $value) {
+                $user->{$attribute} = $value;
+            }
+
+            try {
+                $saved = DB::transaction(function () use ($user, $person, $grant): bool {
+                    if (! $user->save()) {
+                        return false;
+                    }
+                    $grant($user, $person);
+                    $this->sendInvite($user);
+
+                    return true;
+                });
+            } catch (TransportExceptionInterface $e) {
+                report($e);
+                $problems->add("people.$row.email", trans('hams.invite_failed'));
+
+                continue;
+            }
+
+            if (! $saved) {
+                foreach ($user->getErrors()->messages() as $field => $messages) {
+                    foreach ($messages as $message) {
+                        $problems->add("people.$row.$field", $message);
+                    }
+                }
+
+                continue;
+            }
+            $sent[] = $user->email;
+        }
+
+        $response = redirect()->route($index);
+        if ($sent !== []) {
+            $response->with('success', trans_choice('hams.invites_sent', count($sent), ['emails' => implode(', ', $sent)]));
+        }
+        if ($problems->isEmpty()) {
+            return $response;
+        }
+
+        $kept = array_filter($people, $heldBack, ARRAY_FILTER_USE_KEY);
+        $positions = array_flip(array_keys($people));
+        $notSent = collect($kept)->map(fn ($person, int|string $row) => trans('hams.not_sent_person', [
+            'person' => is_string($person['email'] ?? null) && $person['email'] !== '' ? $person['email'] : trans('hams.person_number', ['number' => $positions[$row] + 1]),
+            'reason' => $problems->first("people.$row.*") ?: $problems->first("people.$row"),
+        ]));
+
+        return $response->withInput($request->except(['_token', 'people']) + ['people' => $kept])
+            ->withErrors($problems)
+            ->with('error', trans_choice('hams.invites_not_sent', count($kept), ['people' => $notSent->join('; ')]));
+    }
+
     private function sendInvite(User $user): void
     {
         $user->notify(new WelcomeNotification($user));

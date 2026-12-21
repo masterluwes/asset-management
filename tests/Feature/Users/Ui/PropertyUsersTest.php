@@ -122,8 +122,8 @@ class PropertyUsersTest extends TestCase
     public static function escalatingInvites(): array
     {
         return [
-            'admin role' => [['role' => 'property'], 'role'],
-            'super admin role' => [['role' => 'system'], 'role'],
+            'admin role' => [['role' => 'property'], 'people.0.role'],
+            'super admin role' => [['role' => 'system'], 'people.0.role'],
             'admin permission' => [['permissions' => ['admin']], 'permissions.0'],
             'user management permission' => [['permissions' => ['users.edit']], 'permissions.0'],
             'superuser permission' => [['permissions' => ['superuser' => '1']], 'permissions.superuser'],

@@ -16,6 +16,18 @@ return [
     'choose_property' => 'Choose a property',
     'no_properties' => 'There are no properties yet. Add a property before inviting its Property Admin.',
     'send_invite' => 'Send invite',
+    // Inviting several people at once (TI2-175).
+    'send_invites' => 'Send :count invites',
+    'person_number' => 'Person :number',
+    'add_person' => 'Add another person',
+    'remove_person' => 'Remove this person',
+    'email_hint' => 'Example: ana.reyes@gmail.com',
+    'invites_sent' => '{1} Invite sent to :emails.|[2,*] :count invites sent: :emails.',
+    'invites_not_sent' => '{1} 1 invite was not sent: :people. Fix it below and send again.|[2,*] :count invites were not sent: :people. Fix them below and send again.',
+    'not_sent_person' => ':person (:reason)',
+    'email_twice' => 'This email is already in person :row. Each person needs their own email.',
+    'too_many_people' => 'You can invite up to :max people at once. Send the rest in another batch.',
+    'property_required' => 'Choose the property this person will manage.',
 
     'properties' => 'Properties',
     'active_property_admins' => 'Active Property Admins',
