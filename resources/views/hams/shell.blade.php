@@ -13,6 +13,7 @@
     @endif
     <script defer src="{{ asset('hams/properties.js') }}"></script>
     <link rel="stylesheet" href="{{ asset('hams/properties.css') }}">
+    <link rel="stylesheet" href="{{ asset('hams/forms.css') }}"><script defer src="{{ asset('hams/forms.js') }}" data-required-note="{{ trans('hams.form_required_note') }}" data-show-password="{{ trans('hams.form_show_password') }}" data-hide-password="{{ trans('hams.form_hide_password') }}" data-one-problem="{{ trans('hams.form_one_problem') }}" data-many-problems="{{ trans('hams.form_many_problems') }}" data-error-fields="{{ implode(' ', $errors->keys()) }}" data-old-fields="{{ implode(' ', array_keys(session()->getOldInput())) }}"></script>
 @endpush
 @section('content')
     <a class="skip" href="#main">{{ trans('general.skip_to_main_content') }}</a>
