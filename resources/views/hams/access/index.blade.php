@@ -35,7 +35,10 @@
                 <x-hams-invite-rows
                     :roles="$canInviteSuperAdmin ? ['property' => trans('hams.roles.property'), 'system' => trans('hams.roles.system')] : []"
                     :properties="$properties->pluck('company')"
-                    :property-required="! $canInviteSuperAdmin" />
+                    :property-required="! $canInviteSuperAdmin"
+                    :departments="$departments->isEmpty() ? null : $departments"
+                    :no-department="trans('hams.whole_property')"
+                    :department-hint="trans('hams.whole_property_hint')" />
                 <div class="footer">
                     <small>{{ trans('hams.invite_help') }}@if ($canInviteSuperAdmin) {{ trans('hams.invite_role_help') }}@endif</small>
                     <button type="submit" class="button primary" data-invite-send>{{ trans('hams.send_invite') }}</button>
@@ -96,7 +99,9 @@
                     <td data-label="{{ trans('hams.name') }}">{{ $account->full_name }}</td>
                     <td data-label="{{ trans('hams.email') }}">{{ $account->email }}</td>
                     <td data-label="{{ trans('hams.role') }}"><x-hams-role :user="$account" /></td>
-                    <td data-label="{{ trans('hams.property') }}">{{ $account->companies->pluck('name')->join(', ') ?: trans('hams.no_property') }}</td>
+                    <td data-label="{{ trans('hams.property') }}">{{ $account->companies->pluck('name')->join(', ') ?: trans('hams.no_property') }}
+                        @if ($account->department)<small class="base-right">{{ $account->department->name }}</small>@endif
+                    </td>
                     <td data-label="{{ trans('hams.status') }}"><span class="status-badge {{ $status }}">{{ trans('hams.statuses.'.$status) }}</span></td>
                     <td data-label="{{ trans('hams.last_sign_in') }}">{{ $account->last_login ? Helper::getFormattedDateObject($account->last_login, 'datetime', false) : trans('hams.never') }}</td>
                     <td data-label="{{ trans('hams.actions') }}"><div class="row-actions">
@@ -117,10 +122,18 @@
                             {{-- A Super Admin moves people up to Property Admin or a Property Admin down to Staff, only within a property. --}}
                             @if ($account->hamsRole() !== 'system' && $account->companies->isNotEmpty())
                                 @php($fromPropertyAdmin = $account->hamsRole() === 'property')
-                                <x-hams-role-change
+                                <x-hams-role-change :for="$account->id"
                                     :role="$fromPropertyAdmin ? 'staff' : 'property'"
                                     :action="route('hams.access.role', $account)"
                                     :effect="trans($fromPropertyAdmin ? 'hams.role_effects.property_to_staff' : 'hams.role_effects.to_property', ['name' => $account->full_name, 'property' => $account->companies->pluck('name')->join(', ')])" />
+                            @endif
+                            {{-- A Property Admin with a department manages only its people; without one, the whole property. --}}
+                            @php($accountDepartments = $account->companies->count() === 1 ? $departments->where('company_id', $account->companies->first()->id) : collect())
+                            @if ($account->hamsRole() !== 'system' && ($accountDepartments->isNotEmpty() || $account->department))
+                                <x-hams-department-change :for="$account->id" :action="route('hams.access.department', $account)"
+                                    :departments="$accountDepartments"
+                                    :current="$account->department"
+                                    :no-department="trans($account->hamsRole() === 'property' ? 'hams.whole_property' : 'hams.no_department')" />
                             @endif
                         @endif
                     </div></td>

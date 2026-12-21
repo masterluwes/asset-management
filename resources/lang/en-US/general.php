@@ -936,6 +936,7 @@ return [
     'access_restored' => 'Access restored',
     'permissions_changed' => 'Permissions changed',
     'role_changed' => 'Role changed',
+    'department_changed' => 'Department changed',
 
     'hams_identifier' => 'Username or HAMS email',
     'hams_development' => 'Development tools',
