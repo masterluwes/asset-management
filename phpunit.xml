@@ -23,6 +23,8 @@
     <!-- Match CI's memory budget, including commands that set their own PHP limit. -->
     <env name="IMPORT_MEMORY_LIMIT" value="1G"/>
     <env name="LDAP_MEM_LIM" value="1G"/>
+    <!-- Invite emails: no DNS lookups in tests; HamsInviteEmailTest turns it on with a fake lookup. -->
+    <env name="HAMS_CHECK_EMAIL_DOMAINS" value="false"/>
     <env name="CACHE_DRIVER" value="array"/>
     <env name="MAIL_FROM_ADDR" value="app@example.com"/>
     <env name="MAIL_MAILER" value="array"/>

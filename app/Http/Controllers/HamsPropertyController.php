@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CompanyableScope;
 use App\Models\Group;
 use App\Models\User;
+use App\Rules\RealEmail;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -174,7 +175,8 @@ class HamsPropertyController extends Controller
         $input = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:150', 'unique:users,email', 'unique:users,username'],
+            // The email must reach a real person (TI2-174); bail keeps the DNS lookup off an address that already failed.
+            'email' => ['bail', 'required', 'email', 'max:150', 'unique:users,email', 'unique:users,username', app(RealEmail::class)],
         ]);
         // The email is sent inside the transaction: if it fails, no half-made account is left behind.
         try {

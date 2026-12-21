@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\RealEmail;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
@@ -20,6 +21,15 @@ class InvitePropertyAdminRequest extends Request
         'role' => 'nullable|in:property,system',
         'company_id' => 'required_unless:role,system|nullable|integer|exists:companies,id',
     ];
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        // The email must reach a real person (TI2-174); bail keeps the DNS lookup off an address that already failed.
+        return ['email' => ['bail', ...explode('|', $this->rules['email']), app(RealEmail::class)]] + $this->rules;
+    }
 
     public function authorize(): bool
     {

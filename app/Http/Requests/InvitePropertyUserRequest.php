@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\User;
+use App\Rules\RealEmail;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -28,7 +29,9 @@ class InvitePropertyUserRequest extends Request
     public function rules(): array
     {
         // Only the HAMS permission list; an admin permission or any other key is refused.
-        return $this->rules + ['permissions.*' => Rule::in(array_keys(User::HAMS_PERMISSIONS))];
+        // The email must reach a real person (TI2-174); bail keeps the DNS lookup off an address that already failed.
+        return ['email' => ['bail', ...explode('|', $this->rules['email']), app(RealEmail::class)]]
+            + $this->rules + ['permissions.*' => Rule::in(array_keys(User::HAMS_PERMISSIONS))];
     }
 
     public function authorize(): bool
