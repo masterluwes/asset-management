@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Users;
 use App\Enums\ActionType;
 use App\Helpers\SecurityLog;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ChangePropertyUserRoleRequest;
 use App\Http\Requests\InvitePropertyUserRequest;
 use App\Http\Requests\PropertyUserAccessRequest;
 use App\Http\Requests\PropertyUserPermissionsRequest;
@@ -107,6 +108,24 @@ class PropertyUsersController extends Controller
         $this->restoreAccount($user, $request->input('reason'));
 
         return redirect()->route('hams.users.index')->with('success', trans('hams.restored', ['name' => $user->full_name]));
+    }
+
+    /**
+     * Moves a person of this property between Staff and Maintenance Personnel (TI2-176). person() already keeps
+     * every Property Admin, the signed-in one included, out of reach, so nobody changes their own role here.
+     */
+    public function changeRole(ChangePropertyUserRoleRequest $request, string $userId): RedirectResponse
+    {
+        $user = $this->person($userId);
+        $role = $request->input('role');
+
+        if ($user->hamsRole() === $role) {
+            return redirect()->route('hams.users.index')->with('error', trans('hams.already_has_role', ['name' => $user->full_name, 'role' => trans('hams.roles.'.$role)]));
+        }
+
+        DB::transaction(fn () => $this->switchRole($user, $role, $request->input('reason')));
+
+        return redirect()->route('hams.users.index')->with('success', trans('hams.role_changed', ['name' => $user->full_name, 'role' => trans('hams.roles.'.$role)]));
     }
 
     /**

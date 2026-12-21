@@ -21,7 +21,7 @@ use Illuminate\View\View;
 class HamsHistoryController extends Controller
 {
     /** HAMS account actions, kept in Snipe-IT's action_logs. */
-    private const ACCOUNT_ACTIONS = [ActionType::Invited, ActionType::PermissionsChanged, ActionType::AccessRevoked, ActionType::AccessRestored];
+    private const ACCOUNT_ACTIONS = [ActionType::Invited, ActionType::PermissionsChanged, ActionType::RoleChanged, ActionType::AccessRevoked, ActionType::AccessRestored];
 
     private const COLUMNS = ['source', 'entry_id', 'company_id', 'actor_id', 'actor_name', 'role', 'action', 'record', 'record_note',
         'asset_id', 'room_id', 'floor_id', 'changes', 'old_value', 'new_value', 'summary', 'reason', 'created_at'];
@@ -281,7 +281,7 @@ class HamsHistoryController extends Controller
         // Asset and account entries keep {"Field": {"old": ..., "new": ...}}; "meta" holds ids for undoing, not for people.
         foreach ((array) json_decode((string) $entry->changes, true) as $field => $change) {
             if ($field !== 'meta' && is_array($change) && array_key_exists('new', $change)) {
-                $field = $entry->source === 'account' ? trans('hams.permissions_title') : (string) $field;
+                $field = $entry->source === 'account' ? trans($field === 'role' ? 'hams.role' : 'hams.permissions_title') : (string) $field;
                 $rows[] = [$field, $this->plain($change['old'] ?? null), $this->plain($change['new'])];
             }
         }

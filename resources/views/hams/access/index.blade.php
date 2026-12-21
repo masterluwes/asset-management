@@ -114,16 +114,13 @@
                                 </form>
                             @endif
                             <a class="button" href="{{ route('hams.access.revoke.confirm', $account) }}">{{ trans('hams.revoke') }}</a>
-                            {{-- Property Admin is the only role a Super Admin can assign, and only within a property. --}}
-                            @if (in_array($account->hamsRole(), ['staff', 'maintenance', null], true) && $account->companies->isNotEmpty())
-                                <details class="role-change">
-                                    <summary class="button">{{ trans('hams.make_property_admin') }}</summary>
-                                    <form method="POST" action="{{ route('hams.access.property-admin', $account) }}" class="inline">
-                                        @csrf
-                                        <input type="text" name="reason" required maxlength="1000" placeholder="{{ trans('hams.reason') }}" aria-label="{{ trans('hams.role_reason') }}">
-                                        <button type="submit" class="button primary">{{ trans('general.save') }}</button>
-                                    </form>
-                                </details>
+                            {{-- A Super Admin moves people up to Property Admin or a Property Admin down to Staff, only within a property. --}}
+                            @if ($account->hamsRole() !== 'system' && $account->companies->isNotEmpty())
+                                @php($fromPropertyAdmin = $account->hamsRole() === 'property')
+                                <x-hams-role-change
+                                    :role="$fromPropertyAdmin ? 'staff' : 'property'"
+                                    :action="route('hams.access.role', $account)"
+                                    :effect="trans($fromPropertyAdmin ? 'hams.role_effects.property_to_staff' : 'hams.role_effects.to_property', ['name' => $account->full_name, 'property' => $account->companies->pluck('name')->join(', ')])" />
                             @endif
                         @endif
                     </div></td>
