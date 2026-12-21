@@ -48,6 +48,7 @@
                     <input name="old_label" maxlength="100" value="{{ (is_string(old('old_label')) ? old('old_label') : $asset->hams_old_label) }}" autocomplete="off">
                 </label>
             </div>
+            @include('hams.assets.purchase-fields')
             <label>{{ trans('hams/assets.notes') }}
                 <textarea name="notes" maxlength="2000" rows="3">{{ (is_string(old('notes')) ? old('notes') : $asset->notes) }}</textarea>
             </label>

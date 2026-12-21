@@ -101,6 +101,7 @@ class HamsAssetRecordController extends Controller
                 ->get(['models.id', 'models.name', 'categories.name as type']),
             'statuses' => HamsAssetController::statuses()->orderBy('name')->get(['id', 'name']),
             'departments' => HamsDepartmentController::choices($property, $record->hams_department_id)->orderBy('name')->get(['id', 'name', 'hams_code', 'hams_active']),
+            'suppliers' => HamsAssetController::supplierNames($property),
         ]);
     }
 
@@ -111,7 +112,7 @@ class HamsAssetRecordController extends Controller
     {
         $property = $this->managedProperty();
         $request->merge(array_map(fn ($value) => is_string($value) ? trim($value) : $value,
-            $request->only('name', 'serial', 'old_label', 'notes')));
+            $request->only('name', 'serial', 'old_label', 'notes', 'supplier', 'purchase_cost')));
         $data = $request->validate([
             'model_id' => HamsAssetController::modelRule(),
             'status_id' => HamsAssetController::statusRule(),
@@ -121,6 +122,7 @@ class HamsAssetRecordController extends Controller
             'serial' => ['nullable', 'string', 'max:191'],
             'old_label' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            ...HamsAssetController::purchaseRules(),
             'version' => ['required', 'string'],
         ], array_map('trans', HamsAssetController::MESSAGES + ['department_id.*' => 'hams/departments.invalid']));
         HamsAssetController::ensureUniqueSerial($property, $data['serial'] ?? null, $asset);
@@ -133,7 +135,7 @@ class HamsAssetRecordController extends Controller
                 'hams_department_id' => $data['department_id'] ?? null,
                 'serial' => ($data['serial'] ?? null) ?: null, 'hams_old_label' => ($data['old_label'] ?? null) ?: null,
                 'notes' => ($data['notes'] ?? null) ?: null,
-            ]);
+            ] + HamsAssetController::purchaseColumns($property, $data));
             $after = $this->editable($record);
             $changes = [];
             foreach ($before as $field => $old) {
@@ -357,6 +359,10 @@ class HamsAssetRecordController extends Controller
             'Serial' => $asset->serial ?: null,
             'Old label' => $asset->hams_old_label ?: null,
             'Notes' => $asset->notes ?: null,
+            'Purchase date' => $asset->purchase_date ? substr((string) $asset->purchase_date, 0, 10) : null,
+            'Cost' => $asset->purchase_cost !== null ? number_format((float) $asset->purchase_cost, 2, '.', '') : null,
+            'Supplier' => $asset->supplier_id ? DB::table('suppliers')->where('id', $asset->supplier_id)->value('name') : null,
+            'Warranty (months)' => $asset->warranty_months !== null ? (string) $asset->warranty_months : null,
         ];
     }
 
@@ -378,11 +384,13 @@ class HamsAssetRecordController extends Controller
             ->leftJoin('categories', 'categories.id', '=', 'models.category_id')
             ->leftJoin('status_labels', 'status_labels.id', '=', 'assets.status_id')
             ->leftJoin('departments', 'departments.id', '=', 'assets.hams_department_id')
+            ->leftJoin('suppliers', 'suppliers.id', '=', 'assets.supplier_id')
             ->first([
                 'assets.id', 'assets.asset_tag', 'assets.name', 'assets.serial', 'assets.hams_old_label', 'assets.notes',
                 'assets.model_id', 'assets.status_id', 'assets.location_id', 'models.name as model', 'categories.name as type',
                 'status_labels.name as status', 'status_labels.archived as retired', 'room.hams_room_number as room',
                 'room.name as room_name', 'floor.name as floor', 'assets.hams_department_id', 'departments.name as department',
+                'assets.purchase_date', 'assets.purchase_cost', 'assets.warranty_months', 'suppliers.name as supplier',
             ]);
     }
 

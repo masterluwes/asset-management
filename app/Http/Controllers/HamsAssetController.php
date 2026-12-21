@@ -41,6 +41,7 @@ class HamsAssetController extends Controller
         return view('hams.assets.create', [
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
             'nextNumbers' => $this->lastNumbers($property),
+            'suppliers' => self::supplierNames($property),
             'models' => self::models()->leftJoin('manufacturers', 'manufacturers.id', '=', 'models.manufacturer_id')
                 ->orderBy('categories.name')->orderBy('models.name')
                 ->get(['models.id', 'models.name', 'categories.name as type', 'categories.hams_code as type_code', 'manufacturers.name as maker']),
@@ -60,7 +61,7 @@ class HamsAssetController extends Controller
     {
         $property = $this->managedProperty();
         $request->merge(array_map(fn ($value) => is_string($value) ? trim($value) : $value,
-            $request->only('name', 'serial', 'old_label', 'notes')));
+            $request->only('name', 'serial', 'old_label', 'notes', 'supplier', 'purchase_cost')));
         $data = $request->validate([
             'model_id' => self::modelRule(),
             // Required: the tag contains the department code (TI2-182).
@@ -70,6 +71,7 @@ class HamsAssetController extends Controller
             'serial' => ['nullable', 'string', 'max:191'],
             'old_label' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            ...self::purchaseRules(),
         ], array_map('trans', self::MESSAGES + ['room_ids.*' => 'hams/assets.room_invalid', 'department_id.*' => 'hams/departments.invalid']));
         $rooms = $this->chosenRooms($property, $data['room_ids']);
         if (count($rooms) > 1 && (($data['serial'] ?? '') !== '' || ($data['old_label'] ?? '') !== '')) {
@@ -91,6 +93,7 @@ class HamsAssetController extends Controller
         $tags = DB::transaction(function () use ($property, $data, $rooms, $prefix) {
             $tags = $this->nextTags($property, $prefix, count($rooms), true);
             $status = self::inUseStatus();
+            $purchase = self::purchaseColumns($property, $data);
             foreach ($rooms->keys()->values() as $i => $room) {
                 $asset = new Asset;
                 $asset->forceFill([
@@ -100,7 +103,7 @@ class HamsAssetController extends Controller
                     'name' => ($data['name'] ?? null) ?: null, 'serial' => ($data['serial'] ?? null) ?: null,
                     'hams_old_label' => ($data['old_label'] ?? null) ?: null, 'notes' => ($data['notes'] ?? null) ?: null,
                     'created_by' => auth()->id(),
-                ]);
+                ] + $purchase);
                 if (! $asset->save()) {
                     throw ValidationException::withMessages($asset->getErrors()->toArray());
                 }
@@ -277,6 +280,52 @@ class HamsAssetController extends Controller
     public static function statuses()
     {
         return DB::table('status_labels')->whereNull('deleted_at')->where('archived', 0);
+    }
+
+    /**
+     * Purchase details shared by registration and editing (TI2-181), within Snipe-IT's own limits for assets.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public static function purchaseRules(): array
+    {
+        return [
+            'purchase_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'purchase_cost' => ['nullable', 'numeric', 'gte:0', 'max:99999999999999999.99'],
+            'supplier' => ['nullable', 'string', 'max:255'],
+            'warranty_months' => ['nullable', 'integer', 'between:0,240'],
+        ];
+    }
+
+    /**
+     * The asset columns for validated purchase details. A supplier name not used before is added for this property only.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{purchase_date: ?string, purchase_cost: mixed, warranty_months: ?int, supplier_id: ?int}
+     */
+    public static function purchaseColumns(int $property, array $data): array
+    {
+        $blank = fn (string $field) => ($data[$field] ?? '') === '';
+        $supplier = $blank('supplier') ? null : DB::table('suppliers')->where('company_id', $property)->whereNull('deleted_at')
+            ->whereRaw('lower(name) = ?', [mb_strtolower($data['supplier'])])->value('id');
+        if (! $blank('supplier') && ! $supplier) {
+            // Inserted directly: Snipe-IT's own rule wants supplier names unique across every property.
+            $supplier = DB::table('suppliers')->insertGetId(['name' => $data['supplier'], 'company_id' => $property,
+                'created_by' => auth()->id(), 'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        return [
+            'purchase_date' => $blank('purchase_date') ? null : $data['purchase_date'],
+            'purchase_cost' => $blank('purchase_cost') ? null : $data['purchase_cost'],
+            'warranty_months' => $blank('warranty_months') ? null : (int) $data['warranty_months'],
+            'supplier_id' => $supplier ? (int) $supplier : null,
+        ];
+    }
+
+    /** The property's supplier names, suggested on the asset forms. */
+    public static function supplierNames(int $property)
+    {
+        return DB::table('suppliers')->where('company_id', $property)->whereNull('deleted_at')->orderBy('name')->pluck('name');
     }
 
     /** @return array<int, mixed> */

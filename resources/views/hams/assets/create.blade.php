@@ -70,6 +70,7 @@
                         <small>{{ trans('hams/assets.old_label_hint') }}</small>
                     </label>
                 </div>
+                @include('hams.assets.purchase-fields')
                 <label>{{ trans('hams/assets.notes_optional') }}
                     <textarea name="notes" rows="3" maxlength="2000">{{ (is_string(old('notes')) ? old('notes') : '') }}</textarea>
                 </label>
