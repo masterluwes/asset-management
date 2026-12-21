@@ -21,7 +21,12 @@
         <div class="error-card">
             <h1>{{ trans("hams/errors.{$code}_title") }}</h1>
             <p>{{ trans("hams/errors.{$code}_text") }}</p>
-            <a class="button" href="{{ \App\Helpers\Helper::sameOriginUrl(url()->previous()) ?? url('/') }}">{{ trans('hams/errors.go_back') }}</a>
+            @php
+                // Never back to this same page (a 429 on the login page would loop) and never off-site.
+                $backUrl = \App\Helpers\Helper::sameOriginUrl(url()->previous());
+                $backUrl = ($backUrl && $backUrl !== url()->current()) ? $backUrl : url('/');
+            @endphp
+            <a class="button" href="{{ $backUrl }}">{{ trans('hams/errors.go_back') }}</a>
             <div class="error-ref">
                 {{ trans('hams/errors.reference') }}: <code>{{ \App\Exceptions\Handler::referenceCode() }}</code>
                 <p>{{ trans('hams/errors.reference_hint') }}</p>

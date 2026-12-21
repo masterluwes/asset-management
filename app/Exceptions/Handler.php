@@ -29,6 +29,7 @@ use League\OAuth2\Server\Exception\OAuthServerException;
 use Livewire\Exceptions\ComponentNotFoundException;
 use Livewire\Exceptions\PublicPropertyNotFoundException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Throwable;
 
@@ -90,6 +91,25 @@ class Handler extends ExceptionHandler
     }
 
     /**
+     * HAMS (TI2-186): 403, 404, 419 and 429 aren't reported, so log one line per error page shown
+     * to let IT find the reference code a user reads out. A 500 is already in the log from report().
+     */
+    protected function renderHttpException(HttpExceptionInterface $e)
+    {
+        if ($e->getStatusCode() < 500) {
+            self::referenceCode();
+            Log::info('Error page shown', [
+                'status' => $e->getStatusCode(),
+                'url' => request()->fullUrl(),
+                'user_id' => auth()->id(),
+                'ip' => request()->ip(),
+            ]);
+        }
+
+        return parent::renderHttpException($e);
+    }
+
+    /**
      * Report a caught exception, and rethrow in dev when the underlying
      * cause is a programmer-error \Error (TypeError, ArgumentCountError,
      * etc.) so it fails loud with a stack trace in dev instead of hiding behind
@@ -143,16 +163,9 @@ class Handler extends ExceptionHandler
             return response()->json(['message' => 'Component not found.'], 404);
         }
 
-        // CSRF token mismatch error
-        if ($e instanceof TokenMismatchException) {
-            // Any form POST can hit this branch, including pre-auth
-            // forms (login, password reset, setup wizard). Routing the
-            // fallback through sameOriginUrl prevents a crafted link
-            // that pairs an off-origin Referer with an expired token
-            // from steering the response Location off-site.
-            return redirect()->to(Helper::sameOriginUrl(url()->previous()) ?? route('home'))
-                ->with('error', trans('general.token_expired'));
-        }
+        // HAMS (TI2-186): an expired session (CSRF token mismatch) falls through to parent::render, which shows
+        // errors/419 ("your session expired"); a redirect lost the message when the user had been signed out.
+        // Its Go back link keeps the old sameOriginUrl guard against off-site Referers.
 
         // Invalid JSON exception
         // TODO: don't understand why we have to do this when we have the invalidJson() method, below, but, well, whatever

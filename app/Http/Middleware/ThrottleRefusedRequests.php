@@ -10,11 +10,13 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 /**
- * HAMS (TI2-186): an address that keeps getting "not found" or "no access" is probing, so slow it down
- * and write it to the security log once.
+ * HAMS (TI2-186): someone who keeps getting "not found" or "no access" is probing, so write it to the
+ * security log once and slow down guests.
  *
- * shortcut: counts per address, not per account, so people behind one hotel router share the allowance;
- * key by user as well if a property ever reports being blocked by someone else's mistakes.
+ * Runs twice: globally as "count" (so unknown URLs count too) and in the web group as "block", where the
+ * session tells us who is signed in. Signed-in people are counted by account and never blocked, so one
+ * guest behind a shared hotel router can't lock the staff out; guests are counted by address, and the
+ * login page is never blocked.
  */
 class ThrottleRefusedRequests
 {
@@ -22,20 +24,22 @@ class ThrottleRefusedRequests
 
     public const WINDOW_SECONDS = 600;
 
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, string $step = 'count'): Response
     {
-        $key = 'refused:'.$request->ip();
+        if ($step === 'block') {
+            $key = 'refused:ip:'.$request->ip();
 
-        if (RateLimiter::tooManyAttempts($key, self::LIMIT)) {
-            throw new TooManyRequestsHttpException(RateLimiter::availableIn($key));
+            if (! $request->user() && ! $request->is('login') && RateLimiter::tooManyAttempts($key, self::LIMIT)) {
+                throw new TooManyRequestsHttpException(RateLimiter::availableIn($key));
+            }
+
+            return $next($request);
         }
 
         $response = $next($request);
 
-        // A page's missing image or font is not someone probing.
-        $isPageRequest = ! in_array($request->header('Sec-Fetch-Dest'), ['image', 'script', 'style', 'font'], true);
-
-        if ($isPageRequest && in_array($response->getStatusCode(), [403, 404], true)) {
+        if (in_array($response->getStatusCode(), [403, 404], true) && ! self::isStaticFile($request)) {
+            $key = $request->user() ? 'refused:user:'.$request->user()->id : 'refused:ip:'.$request->ip();
             RateLimiter::hit($key, self::WINDOW_SECONDS);
 
             if (RateLimiter::attempts($key) === self::LIMIT) {
@@ -44,5 +48,13 @@ class ThrottleRefusedRequests
         }
 
         return $response;
+    }
+
+    /**
+     * A page's missing picture or font is not probing. Judged by the URL, not by headers the sender controls.
+     */
+    private static function isStaticFile(Request $request): bool
+    {
+        return (bool) preg_match('/\.(png|jpe?g|gif|svg|webp|ico|css|js|map|woff2?|ttf|eot)$/i', $request->path());
     }
 }

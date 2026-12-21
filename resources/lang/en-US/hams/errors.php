@@ -12,6 +12,8 @@ return [
     '403_text' => 'Your account doesn\'t have access to this page. If you need it, ask your Property Admin.',
     '404_title' => 'Page not found',
     '404_text' => 'This page doesn\'t exist or isn\'t available to you. Check the link, or go back and try again.',
+    '419_title' => 'Your session expired',
+    '419_text' => 'For your safety, you were signed out after a while. Sign in again, then try what you were doing.',
     '429_title' => 'Too many tries',
     '429_text' => 'Please wait a few minutes, then try again.',
     '500_title' => 'Something went wrong',
