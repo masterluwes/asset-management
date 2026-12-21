@@ -28,10 +28,10 @@ class HamsAssetTest extends TestCase
     {
         parent::setUp();
         $this->television = AssetModel::factory()->create([
-            'category_id' => Category::factory()->create(['name' => 'Television', 'category_type' => 'asset'])->id,
+            'category_id' => Category::factory()->create(['name' => 'Television', 'category_type' => 'asset', 'hams_code' => 'TV'])->id,
         ])->id;
         $this->minibar = AssetModel::factory()->create([
-            'category_id' => Category::factory()->create(['name' => 'Minibar', 'category_type' => 'asset'])->id,
+            'category_id' => Category::factory()->create(['name' => 'Minibar', 'category_type' => 'asset', 'hams_code' => 'MB'])->id,
         ])->id;
         $this->ready = Statuslabel::factory()->readyToDeploy()->create(['name' => 'In use'])->id;
         $this->retired = Statuslabel::factory()->archived()->create(['name' => 'Retired'])->id;
@@ -40,6 +40,13 @@ class HamsAssetTest extends TestCase
     private function property(string $code): int
     {
         return DB::table('companies')->insertGetId(['name' => 'Hotel '.$code, 'property_code' => $code, 'created_at' => now()]);
+    }
+
+    /** The property's Engineering department (ENG), which new tags contain. */
+    private function department(int $property): int
+    {
+        return DB::table('departments')->where('company_id', $property)->where('hams_code', 'ENG')->value('id')
+            ?? DB::table('departments')->insertGetId(['name' => 'Engineering', 'hams_code' => 'ENG', 'company_id' => $property, 'created_at' => now()]);
     }
 
     private function member(int $property, string $role = 'Property Admin', string $permissions = '{}'): User
@@ -148,24 +155,25 @@ class HamsAssetTest extends TestCase
         $room = $this->room($property, $this->floor($property, '3', 3), '301');
         $admin = $this->member($property);
         $this->get('/asset-registry')->assertSee('Register asset');
-        $this->get('/asset-registry/register')->assertOk()->assertSee('MNL-01-00001');
+        $this->department($property);
+        $this->get('/asset-registry/register')->assertOk()->assertSee('data-property="MNL-01"', false)->assertSee('data-code="ENG"', false);
 
         // A typed tag and a chosen status are ignored: the system assigns the tag and every new asset starts "In use".
         $this->post('/asset-registry', ['asset_tag' => 'TYPED-TAG', 'model_id' => $this->television, 'status_id' => $this->retired,
-            'room_ids' => [$room], 'name' => ' Lobby TV ', 'serial' => 'SN-1', 'old_label' => 'OLD 9', 'notes' => ' Wall mounted '])
-            ->assertRedirect('/asset-registry?q=MNL-01-00001')->assertSessionHas('success', 'Asset MNL-01-00001 registered.');
-        $this->post('/asset-registry', ['model_id' => $this->minibar, 'room_ids' => [$room]])->assertSessionHasNoErrors();
+            'room_ids' => [$room], 'name' => ' Lobby TV ', 'serial' => 'SN-1', 'old_label' => 'OLD 9', 'notes' => ' Wall mounted ', 'department_id' => $this->department($property)])
+            ->assertRedirect('/asset-registry?q=MNL-01-ENG-TV-0001')->assertSessionHas('success', 'Asset MNL-01-ENG-TV-0001 registered.');
+        $this->post('/asset-registry', ['model_id' => $this->minibar, 'room_ids' => [$room], 'department_id' => $this->department($property)])->assertSessionHasNoErrors();
 
-        $this->assertDatabaseHas('assets', ['asset_tag' => 'MNL-01-00001', 'company_id' => $property, 'location_id' => $room,
+        $this->assertDatabaseHas('assets', ['asset_tag' => 'MNL-01-ENG-TV-0001', 'company_id' => $property, 'location_id' => $room,
             'status_id' => $this->ready, 'name' => 'Lobby TV', 'serial' => 'SN-1', 'hams_old_label' => 'OLD 9',
             'notes' => 'Wall mounted', 'created_by' => $admin->id]);
-        $this->assertDatabaseHas('assets', ['asset_tag' => 'MNL-01-00002', 'location_id' => $room, 'serial' => null, 'status_id' => $this->ready]);
+        $this->assertDatabaseHas('assets', ['asset_tag' => 'MNL-01-ENG-MB-0001', 'location_id' => $room, 'serial' => null, 'status_id' => $this->ready]);
         $this->assertDatabaseHas('hams_asset_history', ['action' => 'registered', 'actor_id' => $admin->id,
-            'asset_id' => DB::table('assets')->where('asset_tag', 'MNL-01-00002')->value('id')]);
+            'asset_id' => DB::table('assets')->where('asset_tag', 'MNL-01-ENG-MB-0001')->value('id')]);
         $this->assertDatabaseMissing('assets', ['asset_tag' => 'TYPED-TAG']);
         $this->assertDatabaseHas('action_logs', ['action_type' => 'create', 'item_type' => \App\Models\Asset::class,
-            'item_id' => DB::table('assets')->where('asset_tag', 'MNL-01-00001')->value('id')]);
-        $this->get('/asset-registry/register')->assertSee('MNL-01-00003');
+            'item_id' => DB::table('assets')->where('asset_tag', 'MNL-01-ENG-TV-0001')->value('id')]);
+        $this->get('/asset-registry/register')->assertSee('&quot;ENG-TV&quot;:1', false)->assertSee('&quot;ENG-MB&quot;:1', false);
     }
 
     public function test_registration_is_validated_and_limited_to_asset_managers()
@@ -177,7 +185,7 @@ class HamsAssetTest extends TestCase
         $theirRoom = $this->room($theirs, $this->floor($theirs, '1', 1), '101');
         $this->asset($property, $myRoom, 'OLD-1', ['serial' => 'SN-TV-1']);
         $this->asset($theirs, $theirRoom, 'CEB-1', ['serial' => 'SN-OTHER']);
-        $valid = ['model_id' => $this->television, 'room_ids' => [$myRoom]];
+        $valid = ['model_id' => $this->television, 'room_ids' => [$myRoom], 'department_id' => $this->department($property)];
         $this->member($property);
 
         $this->post('/asset-registry', ['room_ids' => [$myRoom]])->assertSessionHasErrors(['model_id' => 'Choose an asset model.']);
@@ -211,8 +219,8 @@ class HamsAssetTest extends TestCase
 
         // Staff with "Manage assets" may register, and land on Room assets since they have no registry.
         $staff = $this->member($property, 'Staff', '{"assets.edit":"1"}');
-        $this->get('/asset-registry/register')->assertOk()->assertSee('MNL-01-00004');
-        $this->post('/asset-registry', $valid)->assertRedirect('/room-assets?q=MNL-01-00004');
+        $this->get('/asset-registry/register')->assertOk()->assertSee('&quot;ENG-TV&quot;:3', false);
+        $this->post('/asset-registry', $valid)->assertRedirect('/room-assets?q=MNL-01-ENG-TV-0004');
         $this->get('/room-assets')->assertSee('Register asset');
         $this->assertDatabaseHas('hams_asset_history', ['action' => 'registered', 'actor_id' => $staff->id, 'role' => 'Staff']);
     }
@@ -223,14 +231,14 @@ class HamsAssetTest extends TestCase
         $floor = $this->floor($property, '3', 3);
         [$room301, $room302, $room303] = [$this->room($property, $floor, '301'), $this->room($property, $floor, '302'), $this->room($property, $floor, '303')];
         $this->member($property);
-        $rooms = ['model_id' => $this->minibar, 'room_ids' => [$room303, $room301, $room302, $room301]];
+        $rooms = ['model_id' => $this->minibar, 'room_ids' => [$room303, $room301, $room302, $room301], 'department_id' => $this->department($property)];
 
         // The first submit saves nothing and shows each room with the tag it will get.
         $this->from('/asset-registry/register')->post('/asset-registry', $rooms)->assertRedirect('/asset-registry/register')
             ->assertSessionHas('preview.rooms', "$room301,$room302,$room303");
         $this->assertSame(0, DB::table('assets')->count());
-        $this->get('/asset-registry/register')->assertSeeInOrder(['Check before saving', '3 · 301', 'MNL-01-00001',
-            '3 · 303', 'MNL-01-00003', 'Register 3 assets']);
+        $this->get('/asset-registry/register')->assertSeeInOrder(['Check before saving', '3 · 301', 'MNL-01-ENG-MB-0001',
+            '3 · 303', 'MNL-01-ENG-MB-0003', 'Register 3 assets']);
 
         // Confirming a different set of rooms than the preview shows a new preview instead of saving.
         $this->post('/asset-registry', $rooms + ['confirmed' => "$room301,$room302"])->assertSessionHas('preview');
@@ -239,7 +247,7 @@ class HamsAssetTest extends TestCase
             ->assertSessionHasErrors(['serial' => 'A serial number or old label can only be given when registering to one room.']);
 
         $this->post('/asset-registry', $rooms + ['confirmed' => "$room301,$room302,$room303"])
-            ->assertRedirect('/asset-registry')->assertSessionHas('success', '3 assets registered, MNL-01-00001 to MNL-01-00003.');
+            ->assertRedirect('/asset-registry')->assertSessionHas('success', '3 assets registered, MNL-01-ENG-MB-0001 to MNL-01-ENG-MB-0003.');
         $this->assertSame([$room301, $room302, $room303], DB::table('assets')->orderBy('asset_tag')->pluck('location_id')->map(fn ($id) => (int) $id)->all());
         $this->assertSame(3, DB::table('hams_asset_history')->where('action', 'registered')->count());
     }
@@ -304,7 +312,7 @@ class HamsAssetTest extends TestCase
         $theirs = $this->property('CEB-01');
         $theirRoom = $this->room($theirs, $this->floor($theirs, '1', 1), '101');
         $admin = $this->member($property);
-        $valid = ['model_id' => $this->television];
+        $valid = ['model_id' => $this->television, 'department_id' => $this->department($property)];
 
         $this->post('/asset-registry', ['room_ids' => [999999]] + $valid)->assertSessionHasErrors('room_ids');
         $this->assertCount(0, $securityLog->getRecords());

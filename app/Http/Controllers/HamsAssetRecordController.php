@@ -29,8 +29,11 @@ class HamsAssetRecordController extends Controller
         $property = $this->managedProperty();
         $record = $this->asset($property, $asset);
 
+        $company = DB::table('companies')->where('id', $property)->first(['name', 'property_code']);
+
         return view('hams.assets.show', [
-            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'property' => $company,
+            'tagParts' => HamsAssetController::tagParts($company->property_code.'-', $record->asset_tag),
             'asset' => $this->details($record),
             'version' => $this->version($record),
             'canRetire' => auth()->user()->hamsRole() === 'property',
