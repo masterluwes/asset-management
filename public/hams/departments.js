@@ -23,13 +23,16 @@ document.querySelectorAll("[data-tag-preview]").forEach((preview) => {
   const department = form.querySelector("[data-department-picker]");
   const model = form.querySelector("select[name=model_id]");
   const shown = preview.querySelector("strong");
+  const pick = preview.querySelector("[data-tag-pick]");
   const numbers = JSON.parse(preview.dataset.numbers || "{}");
 
   function update() {
     const departmentCode = department.selectedOptions[0]?.dataset.code;
     const typeCode = model.selectedOptions[0]?.dataset.typeCode;
-    if (!departmentCode || !typeCode) {
-      shown.textContent = preview.dataset.pick;
+    // Until both are chosen, a plain hint stands in for the tag.
+    shown.hidden = !departmentCode || !typeCode;
+    pick.hidden = !shown.hidden;
+    if (shown.hidden) {
       return;
     }
     const next = (numbers[departmentCode + "-" + typeCode] || 0) + 1;

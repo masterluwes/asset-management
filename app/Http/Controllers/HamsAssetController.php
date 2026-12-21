@@ -236,13 +236,28 @@ class HamsAssetController extends Controller
         $prefix = DB::table('companies')->where('id', $property)->value('property_code').'-';
         $numbers = [];
         foreach (DB::table('assets')->where('asset_tag', 'like', addcslashes($prefix, '%_\\').'%')->pluck('asset_tag') as $tag) {
-            if (preg_match('/^([A-Z]{2,4})-([A-Z]{2,4})-(\d+)$/', substr($tag, strlen($prefix)), $parts)) {
-                $key = $parts[1].'-'.$parts[2];
-                $numbers[$key] = max($numbers[$key] ?? 0, (int) $parts[3]);
+            if ($parts = self::tagParts($prefix, $tag)) {
+                $key = $parts['department'].'-'.$parts['type'];
+                $numbers[$key] = max($numbers[$key] ?? 0, (int) $parts['number']);
             }
         }
 
         return $numbers;
+    }
+
+    /**
+     * The parts of a PROPERTY-DEPT-TYPE-NUMBER tag, or null for older tags like HBR-00007. $prefix is "PROPERTY-":
+     * property codes may contain hyphens themselves (AEON-MNL), so the tag is read after it.
+     *
+     * @return array{property: string, department: string, type: string, number: string}|null
+     */
+    public static function tagParts(string $prefix, string $tag): ?array
+    {
+        if (! str_starts_with($tag, $prefix) || ! preg_match('/^([A-Z]{2,4})-([A-Z]{2,4})-(\d+)$/', substr($tag, strlen($prefix)), $parts)) {
+            return null;
+        }
+
+        return ['property' => substr($prefix, 0, -1), 'department' => $parts[1], 'type' => $parts[2], 'number' => $parts[3]];
     }
 
     /** Validation messages shared by registration and editing; none of them names another property. */

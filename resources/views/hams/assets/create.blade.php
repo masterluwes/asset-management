@@ -3,7 +3,8 @@
 @section('title', trans('hams/assets.register'))
 @section('crumbs')<a href="{{ route($listRoute) }}">{{ trans($listRoute === 'hams.assets.index' ? 'hams/assets.title' : 'hams/assets.rooms_title') }}</a> / @endsection
 @section('page')
-    @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+    {{-- Errors shown beside their field are not repeated here; forms.js already sums them up at the top. --}}
+    @if ($errors->any() && ! $errors->hasAny(['model_id', 'department_id', 'room_ids', 'serial']))<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
     @php
         $preview = session('preview');
         $chosen = array_map('strval', array_filter((array) old('room_ids', []), 'is_scalar'));
@@ -17,9 +18,9 @@
             <form method="post" action="{{ route('hams.assets.store') }}" class="property-fields">
                 @csrf
                 {{-- TI2-182: public/hams/departments.js shows the next tag once a department and a model are chosen. --}}
-                <div class="tag-preview" data-tag-preview data-property="{{ $property->property_code }}" data-numbers="{{ json_encode((object) $nextNumbers) }}" data-pick="{{ trans('hams/departments.tag_pick') }}">
+                <div class="tag-preview" data-tag-preview data-property="{{ $property->property_code }}" data-numbers="{{ json_encode((object) $nextNumbers) }}">
                     <span>{{ trans('hams/assets.tag') }}</span>
-                    <strong aria-live="polite">{{ trans('hams/departments.tag_pick') }}</strong>
+                    <div aria-live="polite"><strong hidden></strong><small data-tag-pick>{{ trans('hams/departments.tag_pick') }}</small></div>
                     <small>{{ trans('hams/departments.tag_hint') }}</small>
                 </div>
                 <label>{{ trans('hams/assets.model') }}
