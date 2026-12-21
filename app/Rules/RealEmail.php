@@ -16,6 +16,8 @@ class RealEmail implements ValidationRule
 {
     /**
      * @param  Closure(string, ?string=): PotentiallyTranslatedString  $fail
+     *
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter")
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
