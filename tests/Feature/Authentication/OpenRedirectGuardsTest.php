@@ -37,6 +37,8 @@ class OpenRedirectGuardsTest extends TestCase
         Cache::flush();
     }
 
+    // HAMS (TI2-186): a token mismatch now shows the 419 "session expired" page instead of redirecting,
+    // so the same guard is checked on that page's Go back link.
     public function test_token_mismatch_exception_redirect_uses_sameorigin_guard()
     {
         $handler = app(Handler::class);
@@ -45,8 +47,9 @@ class OpenRedirectGuardsTest extends TestCase
 
         $response = $handler->render($request, new TokenMismatchException);
 
-        $this->assertSame(302, $response->getStatusCode());
-        $this->assertSame(config('app.url'), rtrim($response->headers->get('Location'), '/'));
+        $this->assertSame(419, $response->getStatusCode());
+        $this->assertStringContainsString('href="'.url('/').'"', $response->getContent());
+        $this->assertStringNotContainsString('evil.example.net', $response->getContent());
     }
 
     public function test_token_mismatch_exception_redirect_honors_same_origin_referer()
@@ -58,8 +61,8 @@ class OpenRedirectGuardsTest extends TestCase
 
         $response = $handler->render($request, new TokenMismatchException);
 
-        $this->assertSame(302, $response->getStatusCode());
-        $this->assertSame($safeReferer, $response->headers->get('Location'));
+        $this->assertSame(419, $response->getStatusCode());
+        $this->assertStringContainsString('href="'.$safeReferer.'"', $response->getContent());
     }
 
     public function test_invalid_date_exception_redirect_uses_sameorigin_guard()

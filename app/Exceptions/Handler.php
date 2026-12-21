@@ -17,8 +17,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Session\TokenMismatchException;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Intervention\Image\Exception\NotSupportedException;
 use JsonException;
@@ -27,6 +29,7 @@ use League\OAuth2\Server\Exception\OAuthServerException;
 use Livewire\Exceptions\ComponentNotFoundException;
 use Livewire\Exceptions\PublicPropertyNotFoundException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Throwable;
 
@@ -68,8 +71,42 @@ class Handler extends ExceptionHandler
         }
 
         if ($this->shouldReport($exception)) {
+            self::referenceCode(); // before logging, so the log line carries the code the error page shows
+
             return parent::report($exception);
         }
+    }
+
+    /**
+     * HAMS (TI2-186): the code an error page shows, so IT can find the matching log line.
+     * One per request; Laravel adds it to every log line written after it is set.
+     */
+    public static function referenceCode(): string
+    {
+        if (! Context::has('error_reference')) {
+            Context::add('error_reference', Str::upper(Str::random(8)));
+        }
+
+        return Context::get('error_reference');
+    }
+
+    /**
+     * HAMS (TI2-186): 403, 404, 419 and 429 aren't reported, so log one line per error page shown
+     * to let IT find the reference code a user reads out. A 500 is already in the log from report().
+     */
+    protected function renderHttpException(HttpExceptionInterface $e)
+    {
+        if ($e->getStatusCode() < 500) {
+            self::referenceCode();
+            Log::info('Error page shown', [
+                'status' => $e->getStatusCode(),
+                'url' => request()->fullUrl(),
+                'user_id' => auth()->id(),
+                'ip' => request()->ip(),
+            ]);
+        }
+
+        return parent::renderHttpException($e);
     }
 
     /**
@@ -126,16 +163,9 @@ class Handler extends ExceptionHandler
             return response()->json(['message' => 'Component not found.'], 404);
         }
 
-        // CSRF token mismatch error
-        if ($e instanceof TokenMismatchException) {
-            // Any form POST can hit this branch, including pre-auth
-            // forms (login, password reset, setup wizard). Routing the
-            // fallback through sameOriginUrl prevents a crafted link
-            // that pairs an off-origin Referer with an expired token
-            // from steering the response Location off-site.
-            return redirect()->to(Helper::sameOriginUrl(url()->previous()) ?? route('home'))
-                ->with('error', trans('general.token_expired'));
-        }
+        // HAMS (TI2-186): an expired session (CSRF token mismatch) falls through to parent::render, which shows
+        // errors/419 ("your session expired"); a redirect lost the message when the user had been signed out.
+        // Its Go back link keeps the old sameOriginUrl guard against off-site Referers.
 
         // Invalid JSON exception
         // TODO: don't understand why we have to do this when we have the invalidJson() method, below, but, well, whatever

@@ -8,13 +8,14 @@ use Tests\TestCase;
 
 class AuthorizationTest extends TestCase
 {
-    public function test_denied_browser_request_renders_the_existing_forbidden_page(): void
+    public function test_denied_browser_request_renders_the_forbidden_page(): void
     {
+        // HAMS (TI2-186) replaced the sad-panda page with a plain one.
         $this->actingAs(User::factory()->create())
             ->get(route('settings.security.index'))
             ->assertForbidden()
-            ->assertSee('403 Forbidden.')
-            ->assertSee('img/sad-panda.png');
+            ->assertSee('You can&#039;t open this page', false)
+            ->assertSee('Reference code');
     }
 
     public function test_denied_settings_api_request_returns_json(): void

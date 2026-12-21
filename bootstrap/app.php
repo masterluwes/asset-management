@@ -35,6 +35,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->append([
             CheckForSetup::class,
             SecurityHeaders::class,
+            // HAMS (TI2-186): counts globally, so probes of URLs that match no route are counted too.
+            \App\Http\Middleware\ThrottleRefusedRequests::class,
             PreventBackHistory::class,
             // Blocks OAuth authorize + token for pending/rejected clients.
             EnsureOAuthClientApproved::class,
@@ -58,6 +60,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
                 IssueFreshApiTokenIfTwoFactorComplete::class,
                 CheckColorSettings::class,
                 ShareAuthenticatedUserWithViews::class,
+                // HAMS (TI2-186): blocks here, after the session says who is signed in.
+                \App\Http\Middleware\ThrottleRefusedRequests::class.':block',
             ],
             replace: [
                 StartSession::class => RecoverLegacyPassportSession::class,
