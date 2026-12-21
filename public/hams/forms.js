@@ -48,6 +48,8 @@
 
     function addEyeButtons(form) {
         for (const field of form.querySelectorAll("input[type=password]")) {
+            // Hidden fields, like the sign-in page's anti-autofill decoy, have nothing to show.
+            if (field.getAttribute("aria-hidden") === "true" || field.style.display === "none") continue;
             const wrap = document.createElement("span");
             wrap.className = "password-wrap";
             field.before(wrap);
