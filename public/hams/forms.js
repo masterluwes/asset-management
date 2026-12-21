@@ -19,11 +19,17 @@
         let marked = 0;
         for (const field of form.querySelectorAll("[required]")) {
             const label = labelOf(field);
-            if (!label || label.querySelector(".required-mark")) continue;
+            if ((label && label.querySelector(".required-mark")) || (!label && field.matches("fieldset"))) continue;
             const mark = document.createElement("span");
             mark.className = "required-mark";
             mark.setAttribute("aria-hidden", "true"); // the required attribute already tells screen readers
             mark.textContent = " *";
+            if (!label) {
+                // A field named only by aria-label, like a reason box in a table row: the * goes right after it.
+                field.after(mark);
+                marked++;
+                continue;
+            }
             // Keep the label's words and the * together in one span, since labels are flex columns.
             const text = [...label.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
             if (text) {
@@ -63,9 +69,55 @@
         }
     }
 
+    const listed = (value) => (value || "").split(" ").filter(Boolean);
+    const baseName = (name) => name.split("[")[0];
+
+    /**
+     * The form that was sent: its field names best match the sent input and the error keys. Fields the form has
+     * but did not send count against it, so an Edit form with _method loses to an Add form with the same fields.
+     */
+    function sentForm(errorKeys) {
+        const sent = new Set([...listed(words.oldFields), ...errorKeys].map((key) => key.split(".")[0]));
+        let best = null;
+        let bestScore = 0;
+        let tied = false;
+        for (const form of document.querySelectorAll("form")) {
+            const names = new Set([...form.querySelectorAll("[name]")].map((field) => baseName(field.name)));
+            const matches = [...names].filter((name) => sent.has(name)).length;
+            const score = matches ? matches - (names.size - matches) : 0;
+            if (matches && (best === null || score > bestScore)) [best, bestScore, tied] = [form, score, false];
+            else if (matches && score === bestScore) tied = true;
+        }
+        // Identical forms, like one reason box per table row, can't be told apart: better no focus than the wrong row.
+        return tied ? null : best;
+    }
+
+    /**
+     * Fallback for forms that don't mark their fields: the fields the server's error keys name ("results.5" is
+     * results[5], "permissions.0" is permissions[]), or else the form's empty required fields.
+     */
+    function namedFields() {
+        const errorKeys = listed(words.errorFields);
+        const form = errorKeys.length && sentForm(errorKeys);
+        if (!form) return [];
+        form.closest("details")?.setAttribute("open", ""); // an Edit form tucked away in a closed <details>
+        const named = errorKeys.flatMap((key) => {
+            const [head, ...rest] = key.split(".");
+            const candidates = [head + rest.map((part) => `[${part}]`).join(""), `${head}[]`];
+            return candidates.map((name) => form.querySelector(`[name="${CSS.escape(name)}"]`)).filter(Boolean).slice(0, 1);
+        });
+        const isEmpty = (field) => (field.type === "checkbox" || field.type === "radio" ? !field.checked : !field.value);
+        const fields = named.length ? named : [...form.querySelectorAll(control)].filter((field) => field.required && isEmpty(field));
+        fields.forEach((field) => field.setAttribute("aria-invalid", "true"));
+        return fields;
+    }
+
     /** Fields the server flagged: aria-invalid, or a field with an error message beside it. In page order. */
     function invalidFields() {
         const fields = new Set(document.querySelectorAll("form [aria-invalid=true]"));
+        if (!fields.size && !document.querySelector("form .error:not(.feedback)")) {
+            namedFields().forEach((field) => fields.add(field));
+        }
         document.querySelectorAll("form .error:not(.feedback)").forEach((message, index) => {
             if (message.parentElement.closest("[aria-invalid=true]")) return; // e.g. inside a flagged fieldset
             const field = message.parentElement.querySelector(control);
@@ -81,16 +133,18 @@
     function showProblems() {
         const fields = invalidFields();
         if (!fields.length) return;
-        let summary = document.querySelector(".feedback.error[role=alert]");
-        if (!summary) {
-            summary = document.createElement("p");
-            summary.className = "feedback error";
-            summary.setAttribute("role", "alert");
-            fields[0].closest("form").before(summary);
-        }
+        // Right above the form with the first problem, so on a long page it is in view with the field.
+        const summary = document.createElement("p");
+        summary.className = "feedback error form-summary";
+        summary.setAttribute("role", "alert");
         summary.textContent = fields.length === 1 ? words.oneProblem : words.manyProblems.replace(":count", fields.length);
+        fields[0].closest("form").before(summary);
+
         const first = fields[0].matches("fieldset") ? fields[0].querySelector(control) || fields[0] : fields[0];
-        first.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+        // Show the message and the field together when they fit; otherwise the field wins.
+        const fits = first.getBoundingClientRect().bottom - summary.getBoundingClientRect().top < window.innerHeight - 16;
+        (fits ? summary : first).scrollIntoView({ block: fits ? "start" : "center", behavior });
         first.focus({ preventScroll: true });
     }
 
