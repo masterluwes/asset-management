@@ -442,8 +442,8 @@ class PropertyAccessTest extends TestCase
         $this->actingAs($actor);
 
         $this->post(route('hams.access.store'), ['first_name' => 'Eve', 'email' => 'eve@hams.test', 'company_id' => $company->id])->assertForbidden();
-        $this->post(route('hams.access.property-admin', $actor), ['reason' => 'Promote myself'])->assertForbidden();
-        $this->post(route('hams.access.property-admin', $colleague), ['reason' => 'Promote'])->assertForbidden();
+        $this->post(route('hams.access.role', $actor), ['role' => 'property', 'reason' => 'Promote myself'])->assertForbidden();
+        $this->post(route('hams.access.role', $colleague), ['role' => 'property', 'reason' => 'Promote'])->assertForbidden();
         $this->post(route('hams.access.revoke', $colleague), ['reason' => 'x'])->assertForbidden();
         $this->post(route('hams.access.restore', $revoked), ['reason' => 'x'])->assertForbidden();
         $this->post(route('hams.access.resend', $colleague))->assertForbidden();
@@ -545,7 +545,7 @@ class PropertyAccessTest extends TestCase
         $staff = $this->member('Staff', Company::factory()->create());
 
         $this->actingAs($superAdmin)
-            ->post(route('hams.access.property-admin', $staff), ['reason' => 'New front office manager'])
+            ->post(route('hams.access.role', $staff), ['role' => 'property', 'reason' => 'New front office manager'])
             ->assertRedirect(route('hams.access.index'))
             ->assertSessionHas('success');
 
@@ -564,7 +564,7 @@ class PropertyAccessTest extends TestCase
         $staff = $this->member('Staff', Company::factory()->create());
 
         $this->actingAs($this->superAdmin())
-            ->post(route('hams.access.property-admin', $staff), ['reason' => ''])
+            ->post(route('hams.access.role', $staff), ['role' => 'property', 'reason' => ''])
             ->assertSessionHasErrors('reason');
 
         $this->assertSame('staff', $staff->fresh()->hamsRole());
@@ -575,13 +575,16 @@ class PropertyAccessTest extends TestCase
         $staff = $this->member('Staff', Company::factory()->create());
         $superGroup = Group::factory()->create(['permissions' => '{"superuser":"1"}']);
 
-        $this->actingAs($this->superAdmin())->post(route('hams.access.property-admin', $staff), [
-            'reason' => 'Promotion',
-            'role' => 'system',
+        $extras = [
             'groups' => [$superGroup->id, Group::firstOrCreate(['name' => 'Super Admin'], ['permissions' => '{}'])->id],
             'permissions' => ['superuser' => '1'],
-        ]);
+        ];
+        $this->actingAs($this->superAdmin());
 
+        $this->post(route('hams.access.role', $staff), ['reason' => 'Promotion', 'role' => 'system'] + $extras)->assertSessionHasErrors('role');
+        $this->assertSame('staff', $staff->fresh()->hamsRole());
+
+        $this->post(route('hams.access.role', $staff), ['reason' => 'Promotion', 'role' => 'property'] + $extras);
         $staff = $staff->fresh();
         $this->assertSame('property', $staff->hamsRole());
         $this->assertFalse($staff->isSuperUser());
@@ -595,10 +598,10 @@ class PropertyAccessTest extends TestCase
         $noProperty = $this->member('Staff');
         $this->actingAs($superAdmin);
 
-        $this->post(route('hams.access.property-admin', $superAdmin), ['reason' => 'x'])->assertSessionHas('error', trans('hams.cannot_change_own_role'));
-        $this->post(route('hams.access.property-admin', $otherSuperAdmin), ['reason' => 'x'])->assertSessionHas('error', trans('hams.cannot_change_super_admin'));
-        $this->post(route('hams.access.property-admin', $breakGlass), ['reason' => 'x'])->assertSessionHas('error', trans('hams.cannot_change_super_admin'));
-        $this->post(route('hams.access.property-admin', $noProperty), ['reason' => 'x'])->assertSessionHas('error', trans('hams.needs_property'));
+        $this->post(route('hams.access.role', $superAdmin), ['role' => 'property', 'reason' => 'x'])->assertSessionHas('error', trans('hams.cannot_change_own_role'));
+        $this->post(route('hams.access.role', $otherSuperAdmin), ['role' => 'property', 'reason' => 'x'])->assertSessionHas('error', trans('hams.cannot_change_super_admin'));
+        $this->post(route('hams.access.role', $breakGlass), ['role' => 'property', 'reason' => 'x'])->assertSessionHas('error', trans('hams.cannot_change_super_admin'));
+        $this->post(route('hams.access.role', $noProperty), ['role' => 'property', 'reason' => 'x'])->assertSessionHas('error', trans('hams.needs_property'));
 
         $this->assertSame('system', $otherSuperAdmin->fresh()->hamsRole());
         $this->assertSame('staff', $noProperty->fresh()->hamsRole());

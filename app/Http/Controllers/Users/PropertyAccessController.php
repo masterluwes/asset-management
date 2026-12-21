@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Users;
 
-use App\Enums\ActionType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AccountAccessRequest;
+use App\Http\Requests\ChangeAccountRoleRequest;
 use App\Http\Requests\InvitePropertyAdminRequest;
 use App\Http\Traits\ManagesHamsAccounts;
 use App\Models\Company;
@@ -132,41 +132,66 @@ class PropertyAccessController extends Controller
     }
 
     /**
-     * Gives an existing account the Property Admin role, the only role a Super Admin may assign.
-     * No role is read from the request, so a crafted request cannot ask for any other.
+     * Moves an account up to Property Admin or down to Staff (TI2-176), the only roles a Super Admin may give.
      */
-    public function assignPropertyAdmin(AccountAccessRequest $request, string $userId): RedirectResponse
+    public function changeRole(ChangeAccountRoleRequest $request, string $userId): RedirectResponse
     {
         $user = $this->account($userId);
+        $role = $request->input('role');
 
-        if ($error = $this->roleChangeRefusal($user)) {
+        // The checks run inside the transaction so the last-Property-Admin check holds its row locks.
+        $error = DB::transaction(function () use ($user, $role, $request) {
+            if ($error = $this->roleChangeRefusal($user, $role)) {
+                return $error;
+            }
+            $this->switchRole($user, $role, $request->input('reason'));
+
+            return null;
+        });
+
+        if ($error) {
             return redirect()->route('hams.access.index')->with('error', $error);
         }
 
-        $oldRole = $user->hamsRole() ? trans('hams.roles.'.$user->hamsRole()) : trans('hams.no_role');
-
-        DB::transaction(function () use ($user, $request, $oldRole) {
-            // One HAMS role per account: drop the old role group, keep any other Snipe-IT groups.
-            $user->groups()->detach(Group::whereIn('name', ['Staff', 'Maintenance Personnel'])->pluck('id'));
-            $user->groups()->attach(Group::firstOrCreate(['name' => self::ROLE_GROUPS['property']], ['permissions' => '{}'])->id);
-            $this->log($user, ActionType::RoleChanged, $request->input('reason'), ['role' => ['old' => $oldRole, 'new' => trans('hams.roles.property')]]);
-        });
-
-        return redirect()->route('hams.access.index')->with('success', trans('hams.role_changed', ['name' => $user->full_name]));
+        return redirect()->route('hams.access.index')->with('success', trans('hams.role_changed', ['name' => $user->full_name, 'role' => trans('hams.roles.'.$role)]));
     }
 
     /**
-     * Why this account cannot be made a Property Admin, or null when it can.
+     * Why this account cannot get this role, or null when it can.
      */
-    private function roleChangeRefusal(User $user): ?string
+    private function roleChangeRefusal(User $user, string $role): ?string
     {
         return match (true) {
             $user->id === auth()->id() => trans('hams.cannot_change_own_role'),
             $user->isSuperUser() || $user->hamsRole() === 'system' => trans('hams.cannot_change_super_admin'),
-            $user->hamsRole() === 'property' => trans('hams.already_property_admin'),
+            $user->hamsRole() === $role => trans('hams.already_has_role', ['name' => $user->full_name, 'role' => trans('hams.roles.'.$role)]),
+            $role === 'staff' && $user->hamsRole() !== 'property' => trans('hams.only_property_admin_moves_down'),
             $user->companies->isEmpty() => trans('hams.needs_property'),
+            $role === 'staff' && $this->isLastPropertyAdmin($user) => trans('hams.last_property_admin', ['name' => $user->full_name]),
             default => null,
         };
+    }
+
+    /**
+     * Whether moving this active Property Admin down would leave one of their properties without an active one.
+     */
+    private function isLastPropertyAdmin(User $user): bool
+    {
+        if (! $user->activated) {
+            return false;
+        }
+
+        // Locks the properties' active Property Admins, so two Super Admins moving down the last two wait on the
+        // same rows and the second one sees the first change.
+        $admins = $this->accounts()->where('activated', 1)
+            ->whereHas('groups', fn ($groups) => $groups->where('name', self::ROLE_GROUPS['property']))
+            ->whereHas('companies', fn ($companies) => $companies->withoutGlobalScope(CompanyableScope::class)->whereIn('companies.id', $user->companies->pluck('id')))
+            ->lockForUpdate()
+            ->get();
+
+        return $user->companies->contains(fn (Company $property) => $admins->every(
+            fn (User $admin) => $admin->id === $user->id || ! $admin->companies->contains('id', $property->id)
+        ));
     }
 
     /**

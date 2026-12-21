@@ -5,6 +5,8 @@ namespace App\Http\Traits;
 use App\Enums\ActionType;
 use App\Http\Requests\InvitePeopleRequest;
 use App\Models\Actionlog;
+use App\Models\CompanyableScope;
+use App\Models\Group;
 use App\Models\User;
 use App\Notifications\WelcomeNotification;
 use Closure;
@@ -99,6 +101,20 @@ trait ManagesHamsAccounts
             ->with('error', trans_choice('hams.invites_not_sent', count($kept), ['people' => $notSent->join('; ')]));
     }
 
+    /**
+     * Gives the account one HAMS role in place of its old one and logs both for the history (TI2-176).
+     * Any other Snipe-IT group stays. Call inside a transaction with the checks that allowed the change.
+     */
+    private function switchRole(User $user, string $role, string $reason): void
+    {
+        $groups = ['property' => 'Property Admin', 'staff' => 'Staff', 'maintenance' => 'Maintenance Personnel'];
+        $oldRole = $user->hamsRole() ? trans('hams.roles.'.$user->hamsRole()) : trans('hams.no_role');
+
+        $user->groups()->detach(Group::whereIn('name', $groups)->pluck('id'));
+        $user->groups()->attach(Group::firstOrCreate(['name' => $groups[$role]], ['permissions' => '{}'])->id);
+        $this->log($user, ActionType::RoleChanged, $reason, ['role' => ['old' => $oldRole, 'new' => trans('hams.roles.'.$role)]]);
+    }
+
     private function sendInvite(User $user): void
     {
         $user->notify(new WelcomeNotification($user));
@@ -141,7 +157,9 @@ trait ManagesHamsAccounts
         $log->target_id = $user->id;
         $log->created_by = auth()->id();
         // The account's property, so the HAMS history can scope the entry (HamsActionlogObserver adds the role).
-        $log->company_id = $user->companies()->count() === 1 ? $user->companies()->value('companies.id') : null;
+        // Read without property isolation: a Super Admin belongs to no property and would otherwise see none.
+        $propertyIds = $user->companies()->withoutGlobalScope(CompanyableScope::class)->pluck('companies.id');
+        $log->company_id = $propertyIds->count() === 1 ? $propertyIds->first() : null;
         $log->note = $reason;
         $log->log_meta = $changes ? json_encode($changes) : null;
         $log->logaction($type);

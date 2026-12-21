@@ -88,6 +88,11 @@
                                     <button type="submit" class="button primary">{{ trans('hams.save_permissions') }}</button>
                                 </form>
                             </details>
+                            @php($toMaintenance = $account->hamsRole() === 'staff')
+                            <x-hams-role-change
+                                :role="$toMaintenance ? 'maintenance' : 'staff'"
+                                :action="route('hams.users.role', $account)"
+                                :effect="trans($toMaintenance ? 'hams.role_effects.staff_to_maintenance' : 'hams.role_effects.maintenance_to_staff', ['name' => $account->full_name])" />
                             @if ($status === 'invited')
                                 <form method="POST" action="{{ route('hams.users.resend', $account) }}" class="inline">
                                     @csrf
