@@ -247,6 +247,18 @@ class HamsSignInTest extends TestCase
             ->assertDontSee('name="username"', false);
     }
 
+    public function test_sign_in_and_choose_password_pages_offer_the_show_password_button()
+    {
+        $token = Password::broker('invites')->createToken(User::factory()->create(['email' => 'mia@harborhouse.test']));
+
+        foreach ([route('login'), route('password.reset', ['token' => $token, 'email' => 'mia@harborhouse.test'])] as $page) {
+            $html = $this->get($page)->assertOk()->assertSee('type="password"', false)->getContent();
+            $this->assertSame(1, substr_count($html, 'hams/forms.js'), $page);
+            $this->assertStringContainsString('data-show-password="Show password"', $html);
+            $this->assertStringContainsString('data-hide-password="Hide password"', $html);
+        }
+    }
+
     public function test_invite_link_shows_the_set_password_form_with_the_email_filled_in()
     {
         $user = User::factory()->create(['email' => 'mia@harborhouse.test']);

@@ -5,6 +5,7 @@
 
 @push('head')
     <link rel="stylesheet" href="{{ url('hams/sign-in.css') }}">
+    @include('hams.partials.form-basics')
 @endpush
 
 @php($autocomplete = config('auth.login_autocomplete') === true ? 'on' : 'off')
