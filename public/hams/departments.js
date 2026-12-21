@@ -16,6 +16,34 @@ function suggestDepartmentCode(name, starter) {
   return (words[0] || "").slice(0, 3);
 }
 
+// Register form (TI2-182): shows the next tag, Property-Department-Type-Number, for the chosen department and model.
+// The server assigns the real tag when saving; this only previews it.
+document.querySelectorAll("[data-tag-preview]").forEach((preview) => {
+  const form = preview.closest("form");
+  const department = form.querySelector("[data-department-picker]");
+  const model = form.querySelector("select[name=model_id]");
+  const shown = preview.querySelector("strong");
+  const pick = preview.querySelector("[data-tag-pick]");
+  const numbers = JSON.parse(preview.dataset.numbers || "{}");
+
+  function update() {
+    const departmentCode = department.selectedOptions[0]?.dataset.code;
+    const typeCode = model.selectedOptions[0]?.dataset.typeCode;
+    // Until both are chosen, a plain hint stands in for the tag.
+    shown.hidden = !departmentCode || !typeCode;
+    pick.hidden = !shown.hidden;
+    if (shown.hidden) {
+      return;
+    }
+    const next = (numbers[departmentCode + "-" + typeCode] || 0) + 1;
+    shown.textContent = [preview.dataset.property, departmentCode, typeCode, String(next).padStart(4, "0")].join("-");
+  }
+
+  department.addEventListener("change", update);
+  model.addEventListener("change", update);
+  update();
+});
+
 document.querySelectorAll("[data-department-form]").forEach((form) => {
   const name = form.querySelector("[data-department-name]");
   const code = form.querySelector("[data-department-code]");

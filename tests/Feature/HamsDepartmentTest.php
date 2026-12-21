@@ -28,7 +28,7 @@ class HamsDepartmentTest extends TestCase
     {
         parent::setUp();
         $this->model = AssetModel::factory()->create(['name' => 'Split aircon',
-            'category_id' => Category::factory()->create(['name' => 'Aircon', 'category_type' => 'asset'])->id])->id;
+            'category_id' => Category::factory()->create(['name' => 'Aircon', 'category_type' => 'asset', 'hams_code' => 'AC'])->id])->id;
         $this->status = Statuslabel::factory()->readyToDeploy()->create(['name' => 'In use'])->id;
         $this->property = $this->property('HBR');
         $floor = DB::table('locations')->insertGetId(['name' => '1', 'company_id' => $this->property, 'hams_type' => 'floor', 'hams_sort_order' => 1]);
@@ -201,6 +201,7 @@ class HamsDepartmentTest extends TestCase
     public function test_the_super_admin_sets_each_asset_type_code_once()
     {
         $aircon = (int) DB::table('models')->where('id', $this->model)->value('category_id');
+        DB::table('categories')->where('id', $aircon)->update(['hams_code' => null]);
         $tv = Category::factory()->create(['name' => 'Television', 'category_type' => 'asset'])->id;
 
         $this->member();
@@ -223,6 +224,7 @@ class HamsDepartmentTest extends TestCase
 
     public function test_starter_asset_types_get_their_codes_from_the_seeder()
     {
+        DB::table('categories')->update(['hams_code' => null]);
         $this->seed(\Database\Seeders\HamsModelSeeder::class);
         $this->seed(\Database\Seeders\HamsModelSeeder::class);
 

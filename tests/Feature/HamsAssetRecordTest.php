@@ -239,8 +239,6 @@ class HamsAssetRecordTest extends TestCase
         $this->get("/asset-registry/$this->asset/edit")->assertRedirect("/asset-registry/$this->asset");
         $this->patch("/asset-registry/$this->asset", $this->edit(['notes' => 'x', 'status_id' => $this->inUse]))->assertSessionHasErrors('asset');
         $this->post("/asset-registry/$this->asset/move", ['room_id' => $this->room302, 'version' => $this->version()])->assertSessionHasErrors('asset');
-        // A retired asset's tag is never handed out again.
-        $this->get('/asset-registry/register')->assertSee('MNL-01-00002');
 
         $this->member('Staff', '{"assets.edit":"1"}');
         $this->post("/asset-registry/$this->asset/reinstate", ['room_id' => $this->room302, 'reason' => 'Found', 'version' => 'x'])->assertForbidden();

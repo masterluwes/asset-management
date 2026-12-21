@@ -31,6 +31,10 @@ return [
     'name_taken' => 'This property already has a department with this name.',
     'department' => 'Department',
     'no_department' => 'No department',
+    'choose' => 'Choose a department',
+    'tag_pick' => 'Choose a department and a model to see the tag.',
+    'tag_parts' => ':property is the property, :department the department, :type the asset type and :number the running number. The tag never changes.',
+    'tag_hint' => 'Property, department, asset type and number. The system assigns it, and it never changes.',
     'invalid' => 'Choose one of this property\'s active departments.',
     'types' => [
         'title' => 'Asset types',
@@ -43,5 +47,7 @@ return [
         'saved' => 'Code :code set for :name.',
         'code_taken' => 'Another asset type already has this code.',
         'locked' => 'This asset type already has a code, and it cannot change.',
+        'needs_code' => 'The asset type :type has no tag code yet. Ask the Super Admin to set it on Asset types.',
+        'no_code' => 'no tag code yet',
     ],
 ];
