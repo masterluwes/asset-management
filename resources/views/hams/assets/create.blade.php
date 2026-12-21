@@ -34,6 +34,7 @@
                     @error('model_id')<span class="error">{{ $message }}</span>@enderror
                     <small><a href="{{ route('hams.assets.request-model') }}">{{ trans('hams/assets.request_model_link') }}</a></small>
                 </label>
+                @include('hams.assets.department-select')
                 <fieldset class="room-choices" @error('room_ids') aria-invalid="true" @enderror aria-describedby="rooms-hint">
                     <legend>{{ trans('hams/assets.rooms') }}</legend>
                     <small id="rooms-hint">{{ trans('hams/assets.rooms_hint') }}</small>

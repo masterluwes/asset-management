@@ -16,6 +16,7 @@
                     <div><dt>{{ trans('hams/assets.asset') }}</dt><dd>{{ $asset->name ?: $asset->model }}</dd></div>
                     <div><dt>{{ trans('hams/assets.model') }}</dt><dd>{{ $asset->model }}</dd></div>
                     <div><dt>{{ trans('hams/assets.type') }}</dt><dd>{{ $asset->type }}</dd></div>
+                    <div><dt>{{ trans('hams/departments.department') }}</dt><dd>{{ $asset->department ?: '—' }}</dd></div>
                     <div><dt>{{ trans('hams/assets.location') }}</dt><dd>{{ $asset->room ? $asset->floor.' · '.$asset->room : trans('hams/assets.not_placed') }}@if ($asset->room && $asset->room_name !== $asset->room)<small class="room-name">{{ $asset->room_name }}</small>@endif</dd></div>
                     <div><dt>{{ trans('hams/assets.serial') }}</dt><dd>{{ $asset->serial ?: '—' }}</dd></div>
                     <div><dt>{{ trans('hams/assets.old_label') }}</dt><dd>{{ $asset->hams_old_label ?: '—' }}</dd></div>

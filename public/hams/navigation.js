@@ -16,6 +16,7 @@ const pages = {
   personalAssets: ["My assigned assets", "box", "Account"],
   assets: ["Asset registry", "boxes", "Property operations"],
   locations: ["Floors and rooms", "building", "Property operations"],
+  departments: ["Departments", "sitemap", "Property operations"],
   inspections: ["Room inspections", "clipboard-check", "Property operations"],
   history: ["Inspection history", "history", "Property operations"],
   defects: ["Defect reports", "flag", "Property operations"],

@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'title' => 'Departments',
+    'intro' => 'Departments of :property, such as Engineering (ENG) or Housekeeping (HK). The short code goes into asset tags, so it cannot change once the department is created.',
+    'name' => 'Department name',
+    'name_hint' => 'For example: Engineering',
+    'code' => 'Short code',
+    'code_hint' => '2 to 6 letters or numbers, for example ENG or HK. It cannot be changed later.',
+    'code_locked' => 'The code is used in asset tags and cannot be changed.',
+    'assets' => 'Assets',
+    'add' => 'Add department',
+    'edit' => 'Rename',
+    'save' => 'Save',
+    'none' => 'No departments yet.',
+    'none_hint' => 'Add the departments of this property, such as Engineering or Housekeeping.',
+    'created' => 'Department :name (:code) added.',
+    'saved' => 'Department renamed to :name.',
+    'code_format' => 'Use 2 to 6 letters or numbers for the code, for example ENG.',
+    'code_taken' => 'This property already has a department with this code.',
+    'name_taken' => 'This property already has a department with this name.',
+    'department' => 'Department',
+    'no_department' => 'No department',
+    'invalid' => 'Choose one of this property\'s departments.',
+];

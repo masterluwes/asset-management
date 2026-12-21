@@ -66,7 +66,7 @@
                 @else
                     <table class="sample-table asset-table">
                         <thead><tr>
-                            <th>{{ trans('hams/assets.tag') }}</th><th>{{ trans('hams/assets.asset') }}</th><th>{{ trans('hams/assets.type') }}</th>
+                            <th>{{ trans('hams/assets.tag') }}</th><th>{{ trans('hams/assets.asset') }}</th><th>{{ trans('hams/assets.type') }}</th><th>{{ trans('hams/departments.department') }}</th>
                             <th>{{ trans('hams/assets.location') }}</th><th>{{ trans('hams/assets.status') }}</th>
                         </tr></thead>
                         <tbody>
@@ -79,6 +79,7 @@
                                 </td>
                                 <td data-label="{{ trans('hams/assets.asset') }}">{{ $asset->name ?: $asset->model }}</td>
                                 <td data-label="{{ trans('hams/assets.type') }}">{{ $asset->type }}</td>
+                                <td data-label="{{ trans('hams/departments.department') }}">{{ $asset->department ?: '—' }}</td>
                                 <td data-label="{{ trans('hams/assets.location') }}">
                                     @if ($asset->room)
                                         {{ $asset->floor }} &middot; {{ $asset->room }}

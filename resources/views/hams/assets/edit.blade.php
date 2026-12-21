@@ -26,6 +26,7 @@
                 </select>
                 @error('model_id')<span class="error">{{ $message }}</span>@enderror
             </label>
+            @include('hams.assets.department-select', ['current' => $asset->hams_department_id])
             <label>{{ trans('hams/assets.name') }}
                 <input name="name" maxlength="255" value="{{ (is_string(old('name')) ? old('name') : $asset->name) }}">
             </label>

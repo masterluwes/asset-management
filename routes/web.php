@@ -1125,6 +1125,14 @@ Route::middleware(['auth'])->prefix('floors-and-rooms')->name('hams.locations.')
         Route::delete('rooms/{room}', 'destroyRoom')->where('room', '[0-9]{1,18}')->name('rooms.destroy');
     });
 
+// Departments of the signed-in Property Admin's property (TI2-180); Snipe-IT's own pages keep /departments.
+Route::middleware(['auth'])->prefix('property-departments')->name('hams.departments.')
+    ->controller(\App\Http\Controllers\HamsDepartmentController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::patch('{department}', 'update')->where('department', '[0-9]{1,18}')->name('update');
+    });
+
 // My profile of any HAMS account (TI2-23): details, password, email and devices; the controller enforces the role.
 Route::middleware(['auth'])->prefix('my-profile')->name('hams.account.')
     ->controller(\App\Http\Controllers\HamsAccountController::class)->group(function () {
