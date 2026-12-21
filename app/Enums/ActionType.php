@@ -40,6 +40,7 @@ enum ActionType: string
     case AccessRestored = 'access restored';
     case RoleChanged = 'role changed';
     case PermissionsChanged = 'permissions changed';
+    case DepartmentChanged = 'department changed';
 
     // HAMS account self-service (TI2-23)
     case ProfileUpdated = 'profile updated';

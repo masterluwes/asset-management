@@ -24,7 +24,13 @@
         <header class="panel-head"><h2>{{ trans('hams.invite_person') }}</h2></header>
         <form method="POST" action="{{ route('hams.users.store') }}">
             @csrf
-            <x-hams-invite-rows :roles="['staff' => trans('hams.roles.staff'), 'maintenance' => trans('hams.roles.maintenance')]" />
+            @if ($department)
+                <p class="pad">{{ trans('hams.joins_department', ['department' => $department->name]) }}</p>
+            @endif
+            <x-hams-invite-rows :roles="['staff' => trans('hams.roles.staff'), 'maintenance' => trans('hams.roles.maintenance')]"
+                :departments="$department || $departments->isEmpty() ? null : $departments"
+                :no-department="trans('hams.no_department')"
+                :department-hint="trans('hams.department_hint')" />
             <div class="formgrid">
                 <fieldset class="permission-list">
                     <legend>{{ trans('hams.extra_permissions') }}</legend>
@@ -41,13 +47,14 @@
     </section>
 
     <section class="panel">
-        <header class="panel-head"><h2>{{ trans('hams.people') }}</h2></header>
+        <header class="panel-head"><h2>{{ trans('hams.team_people', ['team' => $department->name ?? $property->name, 'count' => $users->count()]) }}</h2></header>
         <table class="sample-table">
             <thead>
                 <tr>
                     <th>{{ trans('hams.name') }}</th>
                     <th>{{ trans('hams.email') }}</th>
                     <th>{{ trans('hams.role') }}</th>
+                    <th>{{ trans('hams.department') }}</th>
                     <th>{{ trans('hams.permissions_title') }}</th>
                     <th>{{ trans('hams.status') }}</th>
                     <th>{{ trans('hams.last_sign_in') }}</th>
@@ -65,6 +72,7 @@
                         <x-hams-role :user="$account" />
                         <small class="base-right">{{ trans('hams.base_rights.'.$account->hamsRole()) }}</small>
                     </td>
+                    <td data-label="{{ trans('hams.department') }}">{{ $account->department->name ?? trans('hams.no_department') }}</td>
                     <td data-label="{{ trans('hams.permissions_title') }}">
                         {{ collect($accountPermissions)->map(fn ($key) => trans('hams.permissions.'.$key))->join(', ') ?: trans('hams.no_extra_permissions') }}
                     </td>
@@ -89,10 +97,15 @@
                                 </form>
                             </details>
                             @php($toMaintenance = $account->hamsRole() === 'staff')
-                            <x-hams-role-change
+                            <x-hams-role-change :for="$account->id"
                                 :role="$toMaintenance ? 'maintenance' : 'staff'"
                                 :action="route('hams.users.role', $account)"
                                 :effect="trans($toMaintenance ? 'hams.role_effects.staff_to_maintenance' : 'hams.role_effects.maintenance_to_staff', ['name' => $account->full_name])" />
+                            {{-- Only a Property Admin of the whole property moves people between departments, once the property has some. --}}
+                            @unless ($department || ($departments->isEmpty() && ! $account->department))
+                                <x-hams-department-change :for="$account->id" :action="route('hams.users.department', $account)" :departments="$departments"
+                                    :current="$account->department" :no-department="trans('hams.no_department')" />
+                            @endunless
                             @if ($status === 'invited')
                                 <form method="POST" action="{{ route('hams.users.resend', $account) }}" class="inline">
                                     @csrf
@@ -111,7 +124,7 @@
                     </div></td>
                 </tr>
             @empty
-                <tr><td colspan="7">{{ trans('hams.no_people') }}</td></tr>
+                <tr><td colspan="8">{{ trans('hams.no_people') }}</td></tr>
             @endforelse
             </tbody>
         </table>

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Users;
 use App\Enums\ActionType;
 use App\Helpers\SecurityLog;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\HamsDepartmentController;
+use App\Http\Requests\ChangePropertyUserDepartmentRequest;
 use App\Http\Requests\ChangePropertyUserRoleRequest;
 use App\Http\Requests\InvitePropertyUserRequest;
 use App\Http\Requests\PropertyUserAccessRequest;
@@ -39,6 +41,8 @@ class PropertyUsersController extends Controller
             'property' => $property,
             'users' => $users,
             'granted' => $users->mapWithKeys(fn (User $user) => [$user->id => $this->grantedPermissions($user)]),
+            'department' => $this->ownDepartment($property),
+            'departments' => HamsDepartmentController::choices($property->id)->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -47,9 +51,13 @@ class PropertyUsersController extends Controller
         $property = $this->property();
         // The ticked extra permissions go to everyone in the batch.
         $permissions = json_encode((object) $this->grants((array) $request->input('permissions', [])));
+        $department = $this->ownDepartment($property);
 
-        return $this->inviteRows($request, 'hams.users.index', ['permissions' => $permissions], function (User $user, array $person) use ($property): void {
+        return $this->inviteRows($request, 'hams.users.index', ['permissions' => $permissions], function (User $user, array $person) use ($property, $department): void {
             $user->companies()->sync([$property->id]);
+            // A Property Admin with a department invites only into it (TI2-177); the request checked any other choice.
+            $user->department_id = $department->id ?? ($person['department_id'] ?? null);
+            $user->saveQuietly();
             $user->syncLegacyCompanyIdMirror();
             $user->groups()->attach(Group::firstOrCreate(['name' => self::ROLE_GROUPS[$person['role']]], ['permissions' => '{}'])->id);
         });
@@ -129,6 +137,35 @@ class PropertyUsersController extends Controller
     }
 
     /**
+     * Moves a person to another department of the property, or to none (TI2-177). Only a Property Admin of the
+     * whole property may: one with a department would otherwise move people out of reach into another team.
+     */
+    public function changeDepartment(ChangePropertyUserDepartmentRequest $request, string $userId): RedirectResponse
+    {
+        abort_if($this->ownDepartment($this->property()) !== null, 403);
+        $user = $this->person($userId);
+        $department = $request->filled('department_id') ? (int) $request->input('department_id') : null;
+
+        DB::transaction(fn () => $this->moveToDepartment($user, $department));
+
+        return redirect()->route('hams.users.index')->with('success', trans('hams.department_moved', [
+            'name' => $user->full_name,
+            'department' => $department ? DB::table('departments')->where('id', $department)->value('name') : trans('hams.no_department'),
+        ]));
+    }
+
+    /**
+     * The department the signed-in Property Admin manages, or null when they manage the whole property.
+     * A department that is not one of the property's HAMS departments counts as none.
+     */
+    private function ownDepartment(Company $property): ?object
+    {
+        $id = auth()->user()->department_id;
+
+        return $id ? HamsDepartmentController::departments($property->id)->where('id', $id)->first(['id', 'name']) : null;
+    }
+
+    /**
      * The signed-in Property Admin's one property. The break-glass account passes the gate but has none.
      */
     private function property(): Company
@@ -144,7 +181,9 @@ class PropertyUsersController extends Controller
      */
     private function people(Company $property): Builder
     {
-        return User::with('groups')->whereHas('companies', fn ($companies) => $companies->whereKey($property->id));
+        // A Property Admin with a department reaches only its people (TI2-177).
+        return User::with(['groups', 'department'])->whereHas('companies', fn ($companies) => $companies->whereKey($property->id))
+            ->when($this->ownDepartment($property), fn (Builder $users, object $department) => $users->where('department_id', $department->id));
     }
 
     /**

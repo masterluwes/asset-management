@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Controllers\HamsDepartmentController;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -26,7 +27,13 @@ class InvitePropertyUserRequest extends InvitePeopleRequest
     public function rules(): array
     {
         // Only the HAMS permission list; an admin permission or any other key is refused.
-        return parent::rules() + ['permissions.*' => Rule::in(array_keys(User::HAMS_PERMISSIONS))];
+        // A department of the Property Admin's own property. A Property Admin with a department always invites into it (controller).
+        $departments = HamsDepartmentController::choices((int) auth()->user()->companies->first()?->id)->pluck('id')->all();
+
+        return parent::rules() + [
+            'permissions.*' => Rule::in(array_keys(User::HAMS_PERMISSIONS)),
+            'people.*.department_id' => ['nullable', 'integer', Rule::in($departments)],
+        ];
     }
 
     public function authorize(): bool
