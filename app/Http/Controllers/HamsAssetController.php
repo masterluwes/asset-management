@@ -47,7 +47,7 @@ class HamsAssetController extends Controller
             'floors' => (clone $rooms)->where('hams_type', 'floor')->orderBy('hams_sort_order')->orderBy('name')->get(['id', 'name']),
             'rooms' => $rooms->where('hams_type', 'room')->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key')
                 ->get(['id', 'parent_id', 'hams_room_number', 'name', 'hams_out_of_service']),
-            'departments' => HamsDepartmentController::departments($property)->orderBy('name')->get(['id', 'name', 'hams_code']),
+            'departments' => HamsDepartmentController::choices($property)->orderBy('name')->get(['id', 'name', 'hams_code', 'hams_active']),
             'listRoute' => $this->listRoute(),
         ]);
     }

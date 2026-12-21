@@ -1130,7 +1130,16 @@ Route::middleware(['auth'])->prefix('property-departments')->name('hams.departme
     ->controller(\App\Http\Controllers\HamsDepartmentController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
+        Route::post('starter', 'starter')->name('starter');
         Route::patch('{department}', 'update')->where('department', '[0-9]{1,18}')->name('update');
+        Route::patch('{department}/active', 'setActive')->where('department', '[0-9]{1,18}')->name('active');
+    });
+
+// Codes of the shared asset types (categories) for asset tags (TI2-180), kept by the Super Admin.
+Route::middleware(['auth'])->prefix('asset-types')->name('hams.asset-types.')
+    ->controller(\App\Http\Controllers\HamsAssetTypeController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::patch('{category}', 'update')->where('category', '[0-9]{1,18}')->name('update');
     });
 
 // My profile of any HAMS account (TI2-23): details, password, email and devices; the controller enforces the role.

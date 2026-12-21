@@ -9,6 +9,7 @@
                 'properties' => route('hams.properties.index'),
                 'provisioning' => route('hams.properties.index').'#create',
                 'admins' => auth()->user()->can('manage-property-access') ? route('hams.access.index') : null,
+                'assetTypes' => route('hams.asset-types.index'),
                 'audit' => route('hams.history.index'),
             ]) : (request()->attributes->get('hamsManaged') ? array_filter([
                 'profile' => auth()->user()->hamsRole() ? route('hams.account.show') : route('profile'),

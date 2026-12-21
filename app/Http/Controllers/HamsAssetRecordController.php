@@ -97,7 +97,7 @@ class HamsAssetRecordController extends Controller
             'models' => HamsAssetController::models()->orderBy('categories.name')->orderBy('models.name')
                 ->get(['models.id', 'models.name', 'categories.name as type']),
             'statuses' => HamsAssetController::statuses()->orderBy('name')->get(['id', 'name']),
-            'departments' => HamsDepartmentController::departments($property)->orderBy('name')->get(['id', 'name', 'hams_code']),
+            'departments' => HamsDepartmentController::choices($property, $record->hams_department_id)->orderBy('name')->get(['id', 'name', 'hams_code', 'hams_active']),
         ]);
     }
 
@@ -112,7 +112,8 @@ class HamsAssetRecordController extends Controller
         $data = $request->validate([
             'model_id' => HamsAssetController::modelRule(),
             'status_id' => HamsAssetController::statusRule(),
-            'department_id' => HamsDepartmentController::rule($property, $request->input('department_id')),
+            'department_id' => HamsDepartmentController::rule($property, $request->input('department_id'),
+                DB::table('assets')->where('id', $asset)->where('company_id', $property)->value('hams_department_id')),
             'name' => ['nullable', 'string', 'max:255'],
             'serial' => ['nullable', 'string', 'max:191'],
             'old_label' => ['nullable', 'string', 'max:100'],

@@ -47,6 +47,6 @@ class HamsNavigationTest extends TestCase
         $this->assertSame(['profile', 'locations', 'departments', 'assets', 'inspections', 'users', 'activity'], $this->menuLinks($this->member('Property Admin', $property)));
         $this->assertSame(['profile', 'locations', 'roomAssets', 'inspections', 'activity'], $this->menuLinks($this->member('Staff', $property)));
         $this->assertSame(['profile', 'locations'], $this->menuLinks($this->member('Maintenance Personnel', $property)));
-        $this->assertSame(['profile', 'properties', 'provisioning', 'admins', 'audit'], $this->menuLinks($this->member('Super Admin')));
+        $this->assertSame(['profile', 'properties', 'provisioning', 'admins', 'assetTypes', 'audit'], $this->menuLinks($this->member('Super Admin')));
     }
 }

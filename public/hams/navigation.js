@@ -38,6 +38,7 @@ const pages = {
     "System administration",
   ],
   admins: ["Property administrators", "user-shield", "System administration"],
+  assetTypes: ["Asset types", "tags", "System administration"],
   health: ["System health", "heartbeat", "Technical operations"],
   lists: ["Reference lists", "list", "Technical operations"],
   backups: ["Backup and restore", "database", "Technical operations"],

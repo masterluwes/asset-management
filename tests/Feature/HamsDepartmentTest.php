@@ -85,11 +85,11 @@ class HamsDepartmentTest extends TestCase
         $this->department($this->property('OTH'), 'Engineering', 'ENG');
         $this->member();
 
-        foreach (['', 'E', 'TOOLONG', 'E-NG', 'é1', ['ENG']] as $code) {
+        foreach (['', 'E', 'ENGIN', 'E-NG', 'EN1', 'é', ['ENG']] as $code) {
             $this->post('/property-departments', ['name' => 'Front office', 'code' => $code])->assertSessionHasErrors('code');
         }
         $this->post('/property-departments', ['name' => 'Laundry', 'code' => 'hk'])->assertSessionHasErrors(['code' => 'This property already has a department with this code.']);
-        $this->post('/property-departments', ['name' => ' HOUSEKEEPING ', 'code' => 'HK2'])->assertSessionHasErrors(['name' => 'This property already has a department with this name.']);
+        $this->post('/property-departments', ['name' => ' HOUSEKEEPING ', 'code' => 'HSK'])->assertSessionHasErrors(['name' => 'This property already has a department with this name.']);
         $this->post('/property-departments', ['name' => '', 'code' => 'FO'])->assertSessionHasErrors('name');
 
         // Another property's ENG does not block this one.
@@ -121,7 +121,7 @@ class HamsDepartmentTest extends TestCase
 
         $this->patch("/property-departments/$theirs", ['name' => 'Taken over'])->assertNotFound();
         $this->post('/asset-registry', ['model_id' => $this->model, 'room_ids' => [$this->room], 'department_id' => $theirs])
-            ->assertSessionHasErrors(['department_id' => 'Choose one of this property\'s departments.']);
+            ->assertSessionHasErrors(['department_id' => 'Choose one of this property\'s active departments.']);
 
         $this->assertDatabaseHas('departments', ['id' => $theirs, 'name' => 'Engineering']);
         $this->assertDatabaseCount('assets', 0);
@@ -152,5 +152,82 @@ class HamsDepartmentTest extends TestCase
         // MySQL JSON columns reorder keys (MariaDB and SQLite keep them), so compare the content, not the order.
         $this->assertEquals(['old' => 'Engineering', 'new' => 'Housekeeping'], $changes['Department']);
         $this->get("/asset-registry/$asset")->assertSee('Housekeeping');
+    }
+
+    public function test_the_empty_page_offers_the_starter_list_and_it_adds_only_what_is_missing()
+    {
+        $this->member();
+        $this->get('/property-departments')->assertOk()->assertSee('Add the starter list')->assertSee('Front Office (FO)');
+
+        $this->post('/property-departments/starter')->assertSessionHas('success', '8 starter departments added.');
+        $this->assertSame(['ACC', 'ENG', 'EXEC', 'FB', 'FO', 'HK', 'IT', 'SEC'],
+            DB::table('departments')->where('company_id', $this->property)->orderBy('hams_code')->pluck('hams_code')->all());
+        $this->get('/property-departments')->assertDontSee('Add the starter list')->assertSee('F&amp;B', false);
+        $this->post('/property-departments/starter')->assertSessionHas('success', 'All starter departments are already here.');
+
+        // A property that already named one differently keeps it; only the missing ones are added.
+        $other = $this->property('OTH');
+        $this->department($other, 'House Keeping', 'HK');
+        $this->member('Property Admin', $other);
+        $this->post('/property-departments/starter')->assertSessionHas('success', '7 starter departments added.');
+        $this->assertSame(1, DB::table('departments')->where('company_id', $other)->where('hams_code', 'HK')->count());
+    }
+
+    public function test_a_deactivated_department_stays_on_its_assets_but_is_not_offered_for_new_ones()
+    {
+        $engineering = $this->department($this->property, 'Engineering', 'ENG');
+        $this->member();
+        $this->post('/asset-registry', ['model_id' => $this->model, 'room_ids' => [$this->room], 'department_id' => $engineering])->assertSessionHasNoErrors();
+        $asset = (int) DB::table('assets')->value('id');
+
+        $this->patch("/property-departments/$engineering/active", ['active' => 0])->assertSessionHas('success', 'Department Engineering deactivated.');
+        $this->get('/property-departments')->assertSee('Inactive')->assertSee('Reactivate');
+        $this->get('/asset-registry/register')->assertDontSee('Engineering (ENG)');
+        $this->post('/asset-registry', ['model_id' => $this->model, 'room_ids' => [$this->room], 'department_id' => $engineering])
+            ->assertSessionHasErrors('department_id');
+
+        // The asset keeps it, and can still be saved with it.
+        $this->get("/asset-registry/$asset/edit")->assertSee('Engineering (ENG) · Inactive');
+        preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$asset")->getContent(), $version);
+        $this->patch("/asset-registry/$asset", ['model_id' => $this->model, 'status_id' => $this->status, 'name' => 'Lobby aircon',
+            'department_id' => $engineering, 'version' => html_entity_decode($version[1])])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('assets', ['id' => $asset, 'hams_department_id' => $engineering, 'name' => 'Lobby aircon']);
+
+        $this->patch("/property-departments/$engineering/active", ['active' => 1])->assertSessionHas('success', 'Department Engineering reactivated.');
+        $this->get('/asset-registry/register')->assertSee('Engineering (ENG)');
+        $this->patch("/property-departments/$engineering/active", ['active' => 'maybe'])->assertSessionHasErrors('active');
+    }
+
+    public function test_the_super_admin_sets_each_asset_type_code_once()
+    {
+        $aircon = (int) DB::table('models')->where('id', $this->model)->value('category_id');
+        $tv = Category::factory()->create(['name' => 'Television', 'category_type' => 'asset'])->id;
+
+        $this->member();
+        $this->get('/asset-types')->assertForbidden();
+        $this->patch("/asset-types/$aircon", ['code' => 'AC'])->assertForbidden();
+
+        $superAdmin = User::factory()->withoutCompany()->create(['permissions' => '{}']);
+        $superAdmin->groups()->attach(Group::firstOrCreate(['name' => 'Super Admin'], ['permissions' => '{}']));
+        $this->flushSession();
+        $this->actingAs($superAdmin);
+
+        $this->get('/asset-types')->assertOk()->assertSee('Aircon')->assertSee('Television');
+        $this->patch("/asset-types/$aircon", ['code' => 'A1'])->assertSessionHasErrors('code');
+        $this->patch("/asset-types/$aircon", ['code' => ' ac '])->assertSessionHas('success', 'Code AC set for Aircon.');
+        $this->patch("/asset-types/$tv", ['code' => 'AC'])->assertSessionHasErrors(['code' => 'Another asset type already has this code.']);
+        $this->patch("/asset-types/$aircon", ['code' => 'AIR'])->assertSessionHasErrors(['code' => 'This asset type already has a code, and it cannot change.']);
+        $this->assertDatabaseHas('categories', ['id' => $aircon, 'hams_code' => 'AC']);
+        $this->patch('/asset-types/99999999', ['code' => 'XX'])->assertNotFound();
+    }
+
+    public function test_starter_asset_types_get_their_codes_from_the_seeder()
+    {
+        $this->seed(\Database\Seeders\HamsModelSeeder::class);
+        $this->seed(\Database\Seeders\HamsModelSeeder::class);
+
+        $codes = DB::table('categories')->whereIn('name', ['Air conditioner', 'Television', 'Minibar'])->pluck('hams_code', 'name')->all();
+        $this->assertSame(['Air conditioner' => 'AC', 'Minibar' => 'MB', 'Television' => 'TV'], collect($codes)->sortKeys()->all());
+        $this->assertSame(count(\Database\Seeders\HamsModelSeeder::CODES), count(array_unique(\Database\Seeders\HamsModelSeeder::CODES)));
     }
 }
