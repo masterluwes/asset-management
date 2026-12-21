@@ -1,4 +1,5 @@
 @extends('hams.assets.layout')
+@push('head')<script defer src="{{ asset('hams/departments.js') }}"></script>@endpush
 @section('title', trans('hams/assets.register'))
 @section('crumbs')<a href="{{ route($listRoute) }}">{{ trans($listRoute === 'hams.assets.index' ? 'hams/assets.title' : 'hams/assets.rooms_title') }}</a> / @endsection
 @section('page')
@@ -15,10 +16,11 @@
         @else
             <form method="post" action="{{ route('hams.assets.store') }}" class="property-fields">
                 @csrf
-                <div class="tag-preview">
+                {{-- TI2-182: public/hams/departments.js shows the next tag once a department and a model are chosen. --}}
+                <div class="tag-preview" data-tag-preview data-property="{{ $property->property_code }}" data-numbers="{{ json_encode((object) $nextNumbers) }}" data-pick="{{ trans('hams/departments.tag_pick') }}">
                     <span>{{ trans('hams/assets.tag') }}</span>
-                    <strong>{{ $nextTag }}</strong>
-                    <small>{{ trans('hams/assets.tag_hint') }}</small>
+                    <strong aria-live="polite">{{ trans('hams/departments.tag_pick') }}</strong>
+                    <small>{{ trans('hams/departments.tag_hint') }}</small>
                 </div>
                 <label>{{ trans('hams/assets.model') }}
                     <select name="model_id" required @error('model_id') aria-invalid="true" @enderror>
@@ -26,7 +28,7 @@
                         @foreach ($models->groupBy('type') as $type => $choices)
                             <optgroup label="{{ $type }}">
                                 @foreach ($choices as $choice)
-                                    <option value="{{ $choice->id }}" @selected((int) old('model_id') === (int) $choice->id)>{{ $choice->name }}{{ $choice->maker ? ' · '.$choice->maker : '' }}</option>
+                                    <option value="{{ $choice->id }}" data-type-code="{{ $choice->type_code }}" @selected((int) old('model_id') === (int) $choice->id)>{{ $choice->name }}{{ $choice->maker ? ' · '.$choice->maker : '' }}{{ $choice->type_code ? '' : ' ('.trans('hams/departments.types.no_code').')' }}</option>
                                 @endforeach
                             </optgroup>
                         @endforeach
@@ -34,7 +36,7 @@
                     @error('model_id')<span class="error">{{ $message }}</span>@enderror
                     <small><a href="{{ route('hams.assets.request-model') }}">{{ trans('hams/assets.request_model_link') }}</a></small>
                 </label>
-                @include('hams.assets.department-select')
+                @include('hams.assets.department-select', ['required' => true])
                 <fieldset class="room-choices" @error('room_ids') aria-invalid="true" @enderror aria-describedby="rooms-hint">
                     <legend>{{ trans('hams/assets.rooms') }}</legend>
                     <small id="rooms-hint">{{ trans('hams/assets.rooms_hint') }}</small>

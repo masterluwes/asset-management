@@ -40,10 +40,10 @@ class HamsAssetController extends Controller
 
         return view('hams.assets.create', [
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
-            'nextTag' => $this->nextTags($property)[0],
+            'nextNumbers' => $this->lastNumbers($property),
             'models' => self::models()->leftJoin('manufacturers', 'manufacturers.id', '=', 'models.manufacturer_id')
                 ->orderBy('categories.name')->orderBy('models.name')
-                ->get(['models.id', 'models.name', 'categories.name as type', 'manufacturers.name as maker']),
+                ->get(['models.id', 'models.name', 'categories.name as type', 'categories.hams_code as type_code', 'manufacturers.name as maker']),
             'floors' => (clone $rooms)->where('hams_type', 'floor')->orderBy('hams_sort_order')->orderBy('name')->get(['id', 'name']),
             'rooms' => $rooms->where('hams_type', 'room')->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key')
                 ->get(['id', 'parent_id', 'hams_room_number', 'name', 'hams_out_of_service']),
@@ -63,7 +63,8 @@ class HamsAssetController extends Controller
             $request->only('name', 'serial', 'old_label', 'notes')));
         $data = $request->validate([
             'model_id' => self::modelRule(),
-            'department_id' => HamsDepartmentController::rule($property, $request->input('department_id')),
+            // Required: the tag contains the department code (TI2-182).
+            'department_id' => ['required', ...array_slice(HamsDepartmentController::rule($property, $request->input('department_id')), 1)],
             'room_ids' => ['required', 'array', 'max:'.self::MAX_ROOMS],
             'name' => ['nullable', 'string', 'max:255'],
             'serial' => ['nullable', 'string', 'max:191'],
@@ -75,10 +76,11 @@ class HamsAssetController extends Controller
             throw ValidationException::withMessages(['serial' => trans('hams/assets.serial_one_room')]);
         }
         self::ensureUniqueSerial($property, $data['serial'] ?? null);
+        $prefix = $this->tagPrefix($property, (int) $data['department_id'], (int) $data['model_id']);
 
         $roomIds = $rooms->keys()->sort()->implode(',');
         if (count($rooms) > 1 && $request->input('confirmed') !== $roomIds) {
-            $tags = $this->nextTags($property, count($rooms));
+            $tags = $this->nextTags($property, $prefix, count($rooms));
 
             return back()->withInput()->with('preview', [
                 'rooms' => $roomIds,
@@ -86,14 +88,14 @@ class HamsAssetController extends Controller
             ]);
         }
 
-        $tags = DB::transaction(function () use ($property, $data, $rooms) {
-            $tags = $this->nextTags($property, count($rooms), true);
+        $tags = DB::transaction(function () use ($property, $data, $rooms, $prefix) {
+            $tags = $this->nextTags($property, $prefix, count($rooms), true);
             $status = self::inUseStatus();
             foreach ($rooms->keys()->values() as $i => $room) {
                 $asset = new Asset;
                 $asset->forceFill([
                     'asset_tag' => $tags[$i], 'model_id' => $data['model_id'], 'status_id' => $status,
-                    'hams_department_id' => $data['department_id'] ?? null,
+                    'hams_department_id' => $data['department_id'],
                     'company_id' => $property, 'location_id' => $room, 'rtd_location_id' => $room,
                     'name' => ($data['name'] ?? null) ?: null, 'serial' => ($data['serial'] ?? null) ?: null,
                     'hams_old_label' => ($data['old_label'] ?? null) ?: null, 'notes' => ($data['notes'] ?? null) ?: null,
@@ -187,16 +189,32 @@ class HamsAssetController extends Controller
     }
 
     /**
-     * The next $count tags of the property: its code and a five-digit sequence, e.g. MNL-BAY-00042.
-     * With $lock, the property row is locked so two registrations never get the same number.
+     * "Property-Department-Type-", the start of a new tag (TI2-182), e.g. HBR-ENG-AC-. The model's asset type must have
+     * a code, which the Super Admin sets on Asset types; without one the asset cannot be registered.
+     */
+    private function tagPrefix(int $property, int $department, int $model): string
+    {
+        $type = DB::table('models')->join('categories', 'categories.id', '=', 'models.category_id')
+            ->where('models.id', $model)->first(['categories.name', 'categories.hams_code']);
+        if (! $type?->hams_code) {
+            throw ValidationException::withMessages(['model_id' => trans('hams/departments.types.needs_code', ['type' => $type?->name])]);
+        }
+
+        return implode('-', [DB::table('companies')->where('id', $property)->value('property_code'),
+            DB::table('departments')->where('id', $department)->value('hams_code'), $type->hams_code]).'-';
+    }
+
+    /**
+     * The next $count tags after $prefix: each property, department and type counts on its own, four digits,
+     * e.g. HBR-ENG-AC-0042. With $lock, the property row is locked so two registrations never get the same number.
      *
      * @return array<int, string>
      */
-    private function nextTags(int $property, int $count = 1, bool $lock = false): array
+    private function nextTags(int $property, string $prefix, int $count = 1, bool $lock = false): array
     {
-        $query = DB::table('companies')->where('id', $property);
-        $code = ($lock ? $query->lockForUpdate() : $query)->value('property_code');
-        $prefix = $code.'-';
+        if ($lock) {
+            DB::table('companies')->where('id', $property)->lockForUpdate()->value('id');
+        }
         // Soft-deleted assets count too, so a tag is never handed out twice. Parsed in PHP to work on every driver.
         $last = DB::table('assets')->where('asset_tag', 'like', addcslashes($prefix, '%_\\').'%')->pluck('asset_tag')
             ->map(fn ($tag) => substr($tag, strlen($prefix)))
@@ -204,7 +222,27 @@ class HamsAssetController extends Controller
             ->map(fn ($number) => (int) $number)
             ->max() ?? 0;
 
-        return array_map(fn ($number) => $prefix.str_pad((string) $number, 5, '0', STR_PAD_LEFT), range($last + 1, $last + $count));
+        return array_map(fn ($number) => $prefix.str_pad((string) $number, 4, '0', STR_PAD_LEFT), range($last + 1, $last + $count));
+    }
+
+    /**
+     * The highest number used so far for each "DEPT-TYPE" of the property, so the form can show the next tag.
+     * Older tags without a department and type (e.g. HBR-00001) are left out; they keep their numbers.
+     *
+     * @return array<string, int>
+     */
+    private function lastNumbers(int $property): array
+    {
+        $prefix = DB::table('companies')->where('id', $property)->value('property_code').'-';
+        $numbers = [];
+        foreach (DB::table('assets')->where('asset_tag', 'like', addcslashes($prefix, '%_\\').'%')->pluck('asset_tag') as $tag) {
+            if (preg_match('/^([A-Z]{2,4})-([A-Z]{2,4})-(\d+)$/', substr($tag, strlen($prefix)), $parts)) {
+                $key = $parts[1].'-'.$parts[2];
+                $numbers[$key] = max($numbers[$key] ?? 0, (int) $parts[3]);
+            }
+        }
+
+        return $numbers;
     }
 
     /** Validation messages shared by registration and editing; none of them names another property. */
