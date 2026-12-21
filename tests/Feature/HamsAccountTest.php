@@ -42,6 +42,20 @@ class HamsAccountTest extends TestCase
         return $user;
     }
 
+    public function test_every_shell_form_gets_the_form_basics_and_a_failed_save_keeps_what_was_typed(): void
+    {
+        $this->member();
+
+        $this->from('/my-profile')->patch('/my-profile', ['first_name' => '', 'last_name' => 'Typed-Last', 'mobile' => '0917 555 0101'])
+            ->assertRedirect('/my-profile');
+        $this->get('/my-profile')->assertOk()
+            ->assertSee('hams/forms.js', false)->assertSee('hams/forms.css', false)
+            ->assertSee('data-required-note="* required"', false)->assertSee('data-show-password="Show password"', false)
+            ->assertSee('data-many-problems=":count fields need attention', false)
+            ->assertSee('name="first_name"', false)->assertSee('aria-invalid="true"', false)
+            ->assertSee('value="Typed-Last"', false)->assertSee('value="0917 555 0101"', false);
+    }
+
     public function test_page_renders()
     {
         foreach (['Property Admin' => 'admin', 'Staff' => 'staff', 'Maintenance Personnel' => 'fixer'] as $group => $login) {
