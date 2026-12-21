@@ -47,6 +47,7 @@ class HamsAssetController extends Controller
             'floors' => (clone $rooms)->where('hams_type', 'floor')->orderBy('hams_sort_order')->orderBy('name')->get(['id', 'name']),
             'rooms' => $rooms->where('hams_type', 'room')->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key')
                 ->get(['id', 'parent_id', 'hams_room_number', 'name', 'hams_out_of_service']),
+            'departments' => HamsDepartmentController::choices($property)->orderBy('name')->get(['id', 'name', 'hams_code', 'hams_active']),
             'listRoute' => $this->listRoute(),
         ]);
     }
@@ -62,12 +63,13 @@ class HamsAssetController extends Controller
             $request->only('name', 'serial', 'old_label', 'notes')));
         $data = $request->validate([
             'model_id' => self::modelRule(),
+            'department_id' => HamsDepartmentController::rule($property, $request->input('department_id')),
             'room_ids' => ['required', 'array', 'max:'.self::MAX_ROOMS],
             'name' => ['nullable', 'string', 'max:255'],
             'serial' => ['nullable', 'string', 'max:191'],
             'old_label' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:2000'],
-        ], array_map('trans', self::MESSAGES + ['room_ids.*' => 'hams/assets.room_invalid']));
+        ], array_map('trans', self::MESSAGES + ['room_ids.*' => 'hams/assets.room_invalid', 'department_id.*' => 'hams/departments.invalid']));
         $rooms = $this->chosenRooms($property, $data['room_ids']);
         if (count($rooms) > 1 && (($data['serial'] ?? '') !== '' || ($data['old_label'] ?? '') !== '')) {
             throw ValidationException::withMessages(['serial' => trans('hams/assets.serial_one_room')]);
@@ -91,6 +93,7 @@ class HamsAssetController extends Controller
                 $asset = new Asset;
                 $asset->forceFill([
                     'asset_tag' => $tags[$i], 'model_id' => $data['model_id'], 'status_id' => $status,
+                    'hams_department_id' => $data['department_id'] ?? null,
                     'company_id' => $property, 'location_id' => $room, 'rtd_location_id' => $room,
                     'name' => ($data['name'] ?? null) ?: null, 'serial' => ($data['serial'] ?? null) ?: null,
                     'hams_old_label' => ($data['old_label'] ?? null) ?: null, 'notes' => ($data['notes'] ?? null) ?: null,
@@ -294,6 +297,7 @@ class HamsAssetController extends Controller
             ->leftJoin('models', 'models.id', '=', 'assets.model_id')
             ->leftJoin('categories', 'categories.id', '=', 'models.category_id')
             ->leftJoin('status_labels', 'status_labels.id', '=', 'assets.status_id')
+            ->leftJoin('departments', 'departments.id', '=', 'assets.hams_department_id')
             ->leftJoinSub(HamsInspectionController::latestConditions($property), 'latest', 'latest.asset_id', '=', 'assets.id')
             ->when($roomsOnly, fn ($query) => $query->whereNotNull('room.id'))
             ->when($filters['floor'], fn ($query, $id) => $query->where('floor.id', $id))
@@ -315,7 +319,7 @@ class HamsAssetController extends Controller
             ->orderByRaw('LENGTH(assets.asset_tag)')->orderBy('assets.asset_tag')->orderBy('assets.id')
             ->select([
                 'assets.id', 'assets.asset_tag', 'assets.serial', 'assets.hams_old_label', 'assets.name',
-                'models.name as model', 'categories.name as type', 'status_labels.name as status',
+                'models.name as model', 'categories.name as type', 'status_labels.name as status', 'departments.name as department',
                 'status_labels.archived as retired', 'room.hams_room_number as room', 'room.name as room_name',
                 'floor.name as floor', 'latest.condition', 'latest.condition_at',
             ])

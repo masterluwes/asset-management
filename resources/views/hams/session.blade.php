@@ -9,10 +9,12 @@
                 'properties' => route('hams.properties.index'),
                 'provisioning' => route('hams.properties.index').'#create',
                 'admins' => auth()->user()->can('manage-property-access') ? route('hams.access.index') : null,
+                'assetTypes' => route('hams.asset-types.index'),
                 'audit' => route('hams.history.index'),
             ]) : (request()->attributes->get('hamsManaged') ? array_filter([
                 'profile' => auth()->user()->hamsRole() ? route('hams.account.show') : route('profile'),
                 'locations' => route('hams.locations.index'),
+                'departments' => $hamsRole === 'property' ? route('hams.departments.index') : null,
                 'assets' => $hamsRole === 'property' ? route('hams.assets.index') : null,
                 'roomAssets' => $hamsRole === 'staff' ? route('hams.assets.rooms') : null,
                 'inspections' => in_array($hamsRole, ['property', 'staff'], true) ? route('hams.inspections.index') : null,

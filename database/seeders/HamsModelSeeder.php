@@ -40,12 +40,26 @@ class HamsModelSeeder extends Seeder
         'Washing machine' => ['Electrolux', 'Electrolux 20kg Washer'],
     ];
 
+    /** Short code of each starter asset type for asset tags (TI2-180). */
+    public const CODES = [
+        'Air conditioner' => 'AC', 'Bathroom scale' => 'SCL', 'Bedside lamp' => 'BLMP', 'Coffee machine' => 'COF',
+        'Commercial oven' => 'OVN', 'Curtain motor' => 'CRT', 'Desk lamp' => 'DLMP', 'Dishwasher' => 'DW',
+        'Door lock' => 'LOCK', 'Electric kettle' => 'KTL', 'Floor lamp' => 'FLMP', 'Hair dryer' => 'HD',
+        'Ice machine' => 'ICE', 'In-room safe' => 'SAFE', 'Iron' => 'IRON', 'Minibar' => 'MB',
+        'Pool pump' => 'PMP', 'Refrigerator' => 'FRG', 'Smoke detector' => 'SMK', 'Sound system' => 'SND',
+        'Telephone' => 'TEL', 'Television' => 'TV', 'Tumble dryer' => 'TD', 'Washing machine' => 'WM',
+    ];
+
     public function run(): void
     {
         $now = now();
         foreach (self::MODELS as $category => [$maker, $model]) {
             $categoryId = DB::table('categories')->where('name', $category)->where('category_type', 'asset')->whereNull('deleted_at')->value('id')
                 ?? DB::table('categories')->insertGetId(['name' => $category, 'category_type' => 'asset', 'created_at' => $now, 'updated_at' => $now]);
+            // A code the Super Admin already set, or one another type uses, is never overwritten.
+            if (! DB::table('categories')->where('hams_code', self::CODES[$category])->exists()) {
+                DB::table('categories')->where('id', $categoryId)->whereNull('hams_code')->update(['hams_code' => self::CODES[$category]]);
+            }
             $makerId = DB::table('manufacturers')->where('name', $maker)->whereNull('deleted_at')->value('id')
                 ?? DB::table('manufacturers')->insertGetId(['name' => $maker, 'created_at' => $now, 'updated_at' => $now]);
             $existing = DB::table('models')->where('name', $model)->whereNull('deleted_at')->first(['id', 'manufacturer_id']);
