@@ -24,25 +24,8 @@
         <header class="panel-head"><h2>{{ trans('hams.invite_person') }}</h2></header>
         <form method="POST" action="{{ route('hams.users.store') }}">
             @csrf
-            {{-- Refill only plain text after a failed invite: a crafted request can send any field as a list. --}}
-            @php($oldText = fn (string $field) => is_string(old($field)) ? old($field) : '')
+            <x-hams-invite-rows :roles="['staff' => trans('hams.roles.staff'), 'maintenance' => trans('hams.roles.maintenance')]" />
             <div class="formgrid">
-                <label>{{ trans('hams.first_name') }}
-                    <input type="text" name="first_name" value="{{ $oldText('first_name') }}" required maxlength="191">
-                </label>
-                <label>{{ trans('hams.last_name') }}
-                    <input type="text" name="last_name" value="{{ $oldText('last_name') }}" maxlength="191">
-                </label>
-                <label>{{ trans('hams.email') }}
-                    <input type="email" name="email" value="{{ $oldText('email') }}" required maxlength="191" autocomplete="off">
-                </label>
-                <label>{{ trans('hams.role') }}
-                    <select name="role" required>
-                        @foreach (['staff', 'maintenance'] as $role)
-                            <option value="{{ $role }}" @selected(old('role', 'staff') === $role)>{{ trans('hams.roles.'.$role) }}</option>
-                        @endforeach
-                    </select>
-                </label>
                 <fieldset class="permission-list">
                     <legend>{{ trans('hams.extra_permissions') }}</legend>
                     @foreach (trans('hams.permissions') as $key => $label)
@@ -52,7 +35,7 @@
             </div>
             <div class="footer">
                 <small>{{ trans('hams.invite_person_help') }}</small>
-                <button type="submit" class="button primary">{{ trans('hams.send_invite') }}</button>
+                <button type="submit" class="button primary" data-invite-send>{{ trans('hams.send_invite') }}</button>
             </div>
         </form>
     </section>

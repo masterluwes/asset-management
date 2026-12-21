@@ -31,26 +31,23 @@ class HamsInviteEmailTest extends TestCase
     }
 
     /**
-     * Posts the same email to all three invite forms.
-     *
-     * @return array<string, \Illuminate\Testing\TestResponse>
+     * Posts the same email to all three invite forms; each must refuse it with this message next to the email.
+     * Each form is checked right after its own post, since the session only holds the last request's errors.
      */
-    private function inviteEverywhere(string $email): array
+    private function assertEveryFormRefuses(string $email, string $message): void
     {
         $superAdmin = $this->member('Super Admin');
         $propertyAdmin = $this->member('Property Admin', $this->property);
 
-        return [
-            'user access' => $this->actingAs($superAdmin)->post(route('hams.access.store'), [
-                'first_name' => 'Ana', 'email' => $email, 'company_id' => $this->property->id,
-            ]),
-            'property page' => $this->actingAs($superAdmin)->post(route('hams.properties.invite', $this->property->id), [
-                'first_name' => 'Ana', 'last_name' => 'Reyes', 'email' => $email,
-            ]),
-            'property users' => $this->actingAs($propertyAdmin)->post(route('hams.users.store'), [
-                'first_name' => 'Ana', 'email' => $email, 'role' => 'staff',
-            ]),
-        ];
+        $this->actingAs($superAdmin)->post(route('hams.access.store'), [
+            'first_name' => 'Ana', 'email' => $email, 'company_id' => $this->property->id,
+        ])->assertSessionHasErrors(['people.0.email' => $message]);
+        $this->actingAs($superAdmin)->post(route('hams.properties.invite', $this->property->id), [
+            'first_name' => 'Ana', 'last_name' => 'Reyes', 'email' => $email,
+        ])->assertSessionHasErrors(['email' => $message]);
+        $this->actingAs($propertyAdmin)->post(route('hams.users.store'), [
+            'first_name' => 'Ana', 'email' => $email, 'role' => 'staff',
+        ])->assertSessionHasErrors(['people.0.email' => $message]);
     }
 
     /** Pretends only gmail.com takes mail, so no test needs the internet. */
@@ -69,10 +66,8 @@ class HamsInviteEmailTest extends TestCase
     public function test_every_invite_form_refuses_a_throwaway_email()
     {
         foreach (['ana@mailinator.com', 'ana@Inbox.YOPmail.com'] as $email) {
-            foreach ($this->inviteEverywhere($email) as $response) {
-                $domain = strtolower(substr($email, strpos($email, '@') + 1));
-                $response->assertSessionHasErrors(['email' => trans('hams.email_disposable', ['domain' => $domain])]);
-            }
+            $domain = strtolower(substr($email, strpos($email, '@') + 1));
+            $this->assertEveryFormRefuses($email, trans('hams.email_disposable', ['domain' => $domain]));
             $this->assertDatabaseMissing('users', ['email' => strtolower($email)]);
         }
         Notification::assertNothingSent();
@@ -82,9 +77,7 @@ class HamsInviteEmailTest extends TestCase
     {
         $this->fakeMailServers();
 
-        foreach ($this->inviteEverywhere('ana@gmial.com') as $response) {
-            $response->assertSessionHasErrors(['email' => trans('hams.email_no_mail_server', ['domain' => 'gmial.com'])]);
-        }
+        $this->assertEveryFormRefuses('ana@gmial.com', trans('hams.email_no_mail_server', ['domain' => 'gmial.com']));
         $this->assertDatabaseMissing('users', ['email' => 'ana@gmial.com']);
     }
 

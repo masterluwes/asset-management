@@ -5,7 +5,8 @@
 @foreach ((array) session('error_messages') as $message)
     <p class="notice error" role="alert">{{ $message }}</p>
 @endforeach
-@foreach ($errors->all() as $message)
+{{-- Invite rows (TI2-175) show their problems next to the person, and the summary above names who was not invited. --}}
+@foreach (collect($errors->getMessages())->reject(fn ($messages, $field) => str_starts_with($field, 'people.'))->flatten() as $message)
     <p class="notice error" role="alert">{{ $message }}</p>
 @endforeach
 @foreach (array_filter([session('status'), session('success'), session('info')]) as $message)

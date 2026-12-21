@@ -17,8 +17,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
  * HAMS Super Admin user access screen (also open to the break-glass system account): every property's accounts (never the property's
@@ -53,49 +51,19 @@ class PropertyAccessController extends Controller
 
     public function store(InvitePropertyAdminRequest $request): RedirectResponse
     {
-        $role = $request->input('role', 'property');
-
         // Only the break-glass system account may create Super Admins; nobody can grant a role above their own.
-        abort_if($role === 'system' && ! auth()->user()->isSuperUser(), 403);
+        $asksForSuperAdmin = collect((array) $request->input('people'))->contains(fn ($person) => data_get($person, 'role') === 'system');
+        abort_if($asksForSuperAdmin && ! auth()->user()->isSuperUser(), 403);
 
-        $user = new User;
-        $user->first_name = $request->input('first_name');
-        $user->last_name = $request->input('last_name');
-        $user->email = $request->input('email');
-        $user->username = $request->input('email');
-        $user->activated = 1;
-        $user->created_by = auth()->id();
-        // Nobody knows this password: the invitee chooses their own through the invite link.
-        $user->password = bcrypt(Str::random(64));
-
-        try {
-            // One transaction: if the invite email fails, no half-made account is left behind.
-            $saved = DB::transaction(function () use ($user, $role, $request): bool {
-                if (! $user->save()) {
-                    return false;
-                }
-
-                // Super Admins work across all properties, so only a Property Admin gets one.
-                if ($role === 'property') {
-                    $user->companies()->sync([$request->integer('company_id')]);
-                    $user->syncLegacyCompanyIdMirror();
-                }
-                $user->groups()->attach(Group::firstOrCreate(['name' => self::ROLE_GROUPS[$role]], ['permissions' => '{}'])->id);
-                $this->sendInvite($user);
-
-                return true;
-            });
-        } catch (TransportExceptionInterface $e) {
-            report($e);
-
-            return redirect()->back()->withInput()->with('error', trans('hams.invite_failed'));
-        }
-
-        if (! $saved) {
-            return redirect()->back()->withInput()->withErrors($user->getErrors());
-        }
-
-        return redirect()->route('hams.access.index')->with('success', trans('hams.invite_sent', ['email' => $user->email]));
+        return $this->inviteRows($request, 'hams.access.index', [], function (User $user, array $person): void {
+            $role = $person['role'] ?? 'property';
+            // Super Admins work across all properties, so only a Property Admin gets one.
+            if ($role === 'property') {
+                $user->companies()->sync([(int) $person['company_id']]);
+                $user->syncLegacyCompanyIdMirror();
+            }
+            $user->groups()->attach(Group::firstOrCreate(['name' => self::ROLE_GROUPS[$role]], ['permissions' => '{}'])->id);
+        });
     }
 
     public function resend(string $userId): RedirectResponse
