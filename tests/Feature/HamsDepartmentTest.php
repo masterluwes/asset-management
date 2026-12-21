@@ -149,7 +149,8 @@ class HamsDepartmentTest extends TestCase
 
         $this->assertDatabaseHas('assets', ['id' => $asset, 'hams_department_id' => $housekeeping]);
         $changes = json_decode(DB::table('hams_asset_history')->where('asset_id', $asset)->where('action', 'updated')->value('changes'), true);
-        $this->assertSame(['old' => 'Engineering', 'new' => 'Housekeeping'], $changes['Department']);
+        // MySQL JSON columns reorder keys (MariaDB and SQLite keep them), so compare the content, not the order.
+        $this->assertEquals(['old' => 'Engineering', 'new' => 'Housekeeping'], $changes['Department']);
         $this->get("/asset-registry/$asset")->assertSee('Housekeeping');
     }
 }
