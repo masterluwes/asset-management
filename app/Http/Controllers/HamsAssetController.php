@@ -306,11 +306,11 @@ class HamsAssetController extends Controller
     public static function purchaseColumns(int $property, array $data): array
     {
         $blank = fn (string $field) => ($data[$field] ?? '') === '';
-        $supplier = $blank('supplier') ? null : DB::table('suppliers')->where('company_id', $property)->whereNull('deleted_at')
+        $supplier = $blank('supplier') ? null : DB::table('suppliers')->where('hams_company_id', $property)->whereNull('deleted_at')
             ->whereRaw('lower(name) = ?', [mb_strtolower($data['supplier'])])->value('id');
         if (! $blank('supplier') && ! $supplier) {
             // Inserted directly: Snipe-IT's own rule wants supplier names unique across every property.
-            $supplier = DB::table('suppliers')->insertGetId(['name' => $data['supplier'], 'company_id' => $property,
+            $supplier = DB::table('suppliers')->insertGetId(['name' => $data['supplier'], 'hams_company_id' => $property,
                 'created_by' => auth()->id(), 'created_at' => now(), 'updated_at' => now()]);
         }
 
@@ -325,7 +325,7 @@ class HamsAssetController extends Controller
     /** The property's supplier names, suggested on the asset forms. */
     public static function supplierNames(int $property)
     {
-        return DB::table('suppliers')->where('company_id', $property)->whereNull('deleted_at')->orderBy('name')->pluck('name');
+        return DB::table('suppliers')->where('hams_company_id', $property)->whereNull('deleted_at')->orderBy('name')->pluck('name');
     }
 
     /** @return array<int, mixed> */

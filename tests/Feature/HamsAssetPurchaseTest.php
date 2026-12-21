@@ -66,7 +66,7 @@ class HamsAssetPurchaseTest extends TestCase
         $this->register(['purchase_date' => '2026-03-15', 'purchase_cost' => ' 1250.5 ', 'supplier' => ' Carrier PH ', 'warranty_months' => '24'])
             ->assertSessionHasNoErrors();
         $asset = (int) DB::table('assets')->value('id');
-        $supplier = (int) DB::table('suppliers')->where('name', 'Carrier PH')->where('company_id', $this->property)->value('id');
+        $supplier = (int) DB::table('suppliers')->where('name', 'Carrier PH')->where('hams_company_id', $this->property)->value('id');
         $this->assertNotSame(0, $supplier);
         $this->assertDatabaseHas('assets', ['id' => $asset, 'purchase_date' => '2026-03-15', 'purchase_cost' => 1250.50,
             'supplier_id' => $supplier, 'warranty_months' => 24]);
@@ -113,6 +113,6 @@ class HamsAssetPurchaseTest extends TestCase
 
         // The same name at another property is that property's own supplier.
         $this->register(['supplier' => 'Carrier PH'])->assertSessionHasNoErrors();
-        $this->assertSame([$this->property, $other], DB::table('suppliers')->orderBy('id')->pluck('company_id')->map(fn ($id) => (int) $id)->all());
+        $this->assertSame([$this->property, $other], DB::table('suppliers')->orderBy('id')->pluck('hams_company_id')->map(fn ($id) => (int) $id)->all());
     }
 }
