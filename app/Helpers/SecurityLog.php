@@ -28,4 +28,21 @@ class SecurityLog
             'ids' => $ids,
         ]);
     }
+
+    /**
+     * HAMS (TI2-186): one address got "not found" or "no access" too often and is now being slowed down.
+     */
+    public static function repeatedRefusals(Request $request, int $count, int $seconds): void
+    {
+        $user = $request->user();
+
+        Log::channel('security')->warning('Repeated not found or no access', [
+            'user_id' => $user?->id,
+            'username' => $user?->username,
+            'ip' => $request->ip(),
+            'count' => $count,
+            'seconds' => $seconds,
+            'last_url' => $request->url(),
+        ]);
+    }
 }
