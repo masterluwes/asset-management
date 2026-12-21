@@ -35,6 +35,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->append([
             CheckForSetup::class,
             SecurityHeaders::class,
+            // HAMS (TI2-186): global, so probes of URLs that match no route are counted too.
+            \App\Http\Middleware\ThrottleRefusedRequests::class,
             PreventBackHistory::class,
             // Blocks OAuth authorize + token for pending/rejected clients.
             EnsureOAuthClientApproved::class,

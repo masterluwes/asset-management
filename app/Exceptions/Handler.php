@@ -17,8 +17,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Session\TokenMismatchException;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Intervention\Image\Exception\NotSupportedException;
 use JsonException;
@@ -68,8 +70,23 @@ class Handler extends ExceptionHandler
         }
 
         if ($this->shouldReport($exception)) {
+            self::referenceCode(); // before logging, so the log line carries the code the error page shows
+
             return parent::report($exception);
         }
+    }
+
+    /**
+     * HAMS (TI2-186): the code an error page shows, so IT can find the matching log line.
+     * One per request; Laravel adds it to every log line written after it is set.
+     */
+    public static function referenceCode(): string
+    {
+        if (! Context::has('error_reference')) {
+            Context::add('error_reference', Str::upper(Str::random(8)));
+        }
+
+        return Context::get('error_reference');
     }
 
     /**
