@@ -35,3 +35,5 @@
 .access .role-change-form { display: grid; gap: 8px; width: min(100%, 360px); margin: 8px 0 0; }
 .access .role-effect { margin: 0; }
 .access .role-change-form label { display: grid; gap: 4px; }
+/* Row buttons are at least 44px tall so they are easy to tap and click. */
+.access .row-actions .button { min-height: 44px; }

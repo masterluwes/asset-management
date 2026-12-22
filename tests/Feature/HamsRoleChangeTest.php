@@ -111,6 +111,24 @@ class HamsRoleChangeTest extends TestCase
         $this->assertSame('staff', $mia->fresh()->hamsRole());
     }
 
+    public function test_a_refused_role_change_keeps_the_typed_reason_and_shows_the_problem_next_to_it()
+    {
+        $mia = $this->member('Staff', $this->property);
+        $tooLong = trim(str_repeat('Moved to the night shift ', 41));
+        $message = trans('validation.max.string', ['attribute' => 'reason', 'max' => 1000]);
+
+        $page = $this->actingAs($this->member('Property Admin', $this->property))->from(route('hams.users.index'))->followingRedirects()
+            ->post(route('hams.users.role', $mia), ['for' => $mia->id, 'role' => 'maintenance', 'reason' => $tooLong])
+            ->assertOk()
+            ->assertSee('value="'.e($tooLong).'"', false)
+            ->assertSee('<span class="error">'.e($message).'</span>', false)
+            ->assertDontSee('<p class="notice error" role="alert">'.e($message).'</p>', false);
+
+        // Only this person's form opens again.
+        $this->assertSame(1, substr_count($page->getContent(), '<details class="role-change"  open >'));
+        $this->assertSame('staff', $mia->fresh()->hamsRole());
+    }
+
     public function test_a_property_admin_cannot_change_their_own_role_another_admin_or_another_propertys_people()
     {
         $propertyAdmin = $this->member('Property Admin', $this->property);

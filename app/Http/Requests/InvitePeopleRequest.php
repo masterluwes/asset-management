@@ -18,7 +18,7 @@ abstract class InvitePeopleRequest extends Request
     public const MAX_PEOPLE = 20;
 
     /** Fields of one person, also accepted without rows when a single person is posted. */
-    protected const PERSON_FIELDS = ['first_name', 'last_name', 'email', 'role', 'company_id'];
+    protected const PERSON_FIELDS = ['first_name', 'last_name', 'email', 'role', 'company_id', 'department_id'];
 
     private ?MessageBag $rowErrors = null;
 
@@ -102,6 +102,7 @@ abstract class InvitePeopleRequest extends Request
             'people.*.email' => trans('hams.email'),
             'people.*.role' => trans('hams.role'),
             'people.*.company_id' => trans('hams.property'),
+            'people.*.department_id' => trans('hams.department'),
         ];
     }
 
@@ -113,6 +114,7 @@ abstract class InvitePeopleRequest extends Request
         return [
             'people.*.email.unique' => trans('hams.email_taken'),
             'people.max' => trans('hams.too_many_people', ['max' => self::MAX_PEOPLE]),
+            'people.*.department_id.*' => trans('hams.department_not_in_property'),
         ];
     }
 }

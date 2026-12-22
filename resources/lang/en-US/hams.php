@@ -133,6 +133,18 @@ return [
     'permission_not_allowed' => 'Only Manage assets, Verify repairs and Export records can be given here.',
     'revoke_reason' => 'Reason for revoking access',
     'no_people' => 'No Staff or Maintenance Personnel yet.',
+    // Departments of people (TI2-177): a Property Admin with a department manages only its people.
+    'department' => 'Department',
+    'department_hint' => 'Example: Housekeeping',
+    'no_department' => 'No department',
+    'whole_property' => 'Whole property (every department)',
+    'whole_property_hint' => 'Example: Housekeeping. Leave on Whole property for a manager of every department.',
+    'team_people' => ':team staff (:count)',
+    'joins_department' => 'Everyone you invite joins :department. You see and manage only the people of :department.',
+    'save_department' => 'Save department',
+    'department_moved' => ':name is now in :department.',
+    'department_not_in_property' => 'Choose a department of this person\'s property from the list.',
+    'department_needs_property' => 'Only an account of exactly one property can have a department.',
 
     // Set-password page, used both for invites and for forgotten passwords.
     'choose_password' => 'Choose your password',

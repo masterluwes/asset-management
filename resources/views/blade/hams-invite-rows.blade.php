@@ -1,9 +1,10 @@
-@props(['roles' => [], 'properties' => null, 'propertyRequired' => true])
+@props(['roles' => [], 'properties' => null, 'propertyRequired' => true, 'departments' => null, 'noDepartment' => '', 'departmentHint' => ''])
 {{--
     One row per person on an invite form (TI2-175). After a send, only the people who were not invited come back,
     each with the reason next to the field. Without JavaScript the form still invites one person; invite-rows.js
     adds and removes rows and keeps the send button's count.
     $roles: value => label for the role dropdown, or empty for none. $properties: companies for the property dropdown, or null for none.
+    $departments: id, name and optional property name of each department for the department dropdown (TI2-177), or null for none.
 --}}
 @php
     $people = array_filter((array) old('people', [[]]), 'is_array') ?: [[]];
@@ -49,6 +50,22 @@
                             @endforeach
                         </select>
                         @error("people.$row.company_id")<span class="error">{{ $message }}</span>@enderror
+                    </label>
+                @endif
+                @if ($departments !== null)
+                    <label>{{ trans('hams.department') }}
+                        <select name="people[{{ $row }}][department_id]">
+                            <option value="">{{ $noDepartment }}</option>
+                            @foreach ($departments->groupBy(fn ($department) => $department->property ?? '') as $group => $list)
+                                @if ($group !== '')<optgroup label="{{ $group }}">@endif
+                                @foreach ($list as $department)
+                                    <option value="{{ $department->id }}" @selected($text($person, 'department_id') === (string) $department->id)>{{ $department->name }}</option>
+                                @endforeach
+                                @if ($group !== '')</optgroup>@endif
+                            @endforeach
+                        </select>
+                        <small class="hint">{{ $departmentHint }}</small>
+                        @error("people.$row.department_id")<span class="error">{{ $message }}</span>@enderror
                     </label>
                 @endif
             </div>

@@ -1267,6 +1267,7 @@ Route::middleware(['auth', 'can:manage-property-access'])->prefix('workspace/acc
     Route::post('{user}/revoke', [PropertyAccessController::class, 'revoke'])->name('revoke');
     Route::post('{user}/restore', [PropertyAccessController::class, 'restore'])->name('restore');
     Route::post('{user}/role', [PropertyAccessController::class, 'changeRole'])->name('role');
+    Route::post('{user}/department', [PropertyAccessController::class, 'changeDepartment'])->name('department');
 });
 
 // HAMS Property Admin users and permissions: invite, set permissions of, revoke and restore their own property's Staff and Maintenance.
@@ -1280,6 +1281,7 @@ Route::middleware(['auth', 'can:manage-property-users'])->prefix('workspace/user
     Route::post('{user}/revoke', [PropertyUsersController::class, 'revoke'])->name('revoke');
     Route::post('{user}/restore', [PropertyUsersController::class, 'restore'])->name('restore');
     Route::post('{user}/role', [PropertyUsersController::class, 'changeRole'])->name('role');
+    Route::post('{user}/department', [PropertyUsersController::class, 'changeDepartment'])->name('department');
 });
 
 // Who did what (FR-10): read only, so there is deliberately no POST, PUT or DELETE route.

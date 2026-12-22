@@ -115,6 +115,24 @@ trait ManagesHamsAccounts
         $this->log($user, ActionType::RoleChanged, $reason, ['role' => ['old' => $oldRole, 'new' => trans('hams.roles.'.$role)]]);
     }
 
+    /**
+     * Puts the account in a department of its property, or in none, and logs it for the history (TI2-177).
+     * The caller checks the department belongs to the property; saved quietly like the other access changes.
+     */
+    private function moveToDepartment(User $user, ?int $department): void
+    {
+        $current = $user->department_id ? (int) $user->department_id : null;
+        if ($current === $department) {
+            return;
+        }
+        $name = fn (?int $id): string => $id ? (string) DB::table('departments')->where('id', $id)->value('name') : trans('hams.no_department');
+        $old = $name($current);
+
+        $user->department_id = $department;
+        $user->saveQuietly();
+        $this->log($user, ActionType::DepartmentChanged, null, ['department' => ['old' => $old, 'new' => $name($department)]]);
+    }
+
     private function sendInvite(User $user): void
     {
         $user->notify(new WelcomeNotification($user));

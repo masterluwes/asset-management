@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Users;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AccountAccessRequest;
+use App\Http\Requests\ChangeAccountDepartmentRequest;
 use App\Http\Requests\ChangeAccountRoleRequest;
 use App\Http\Requests\InvitePropertyAdminRequest;
 use App\Http\Traits\ManagesHamsAccounts;
@@ -46,7 +47,13 @@ class PropertyAccessController extends Controller
             ->when($request->filled('role'), fn (Collection $list) => $list->filter(fn (User $user) => $user->hamsRole() === $request->input('role')))
             ->when($request->filled('status'), fn (Collection $list) => $list->filter(fn (User $user) => $user->hamsStatus() === $request->input('status')));
 
-        return view('hams.access.index', ['users' => $shown, 'properties' => $properties, 'filters' => $filters]);
+        // Active HAMS departments of every property, for the invite rows and each account's department (TI2-177).
+        $departments = DB::table('departments')->join('companies', 'companies.id', '=', 'departments.company_id')
+            ->whereNotNull('departments.hams_code')->where('departments.hams_active', true)->whereNull('departments.deleted_at')
+            ->orderBy('companies.name')->orderBy('departments.name')
+            ->get(['departments.id', 'departments.name', 'departments.company_id', 'companies.name as property']);
+
+        return view('hams.access.index', ['users' => $shown, 'properties' => $properties, 'filters' => $filters, 'departments' => $departments]);
     }
 
     public function store(InvitePropertyAdminRequest $request): RedirectResponse
@@ -61,6 +68,9 @@ class PropertyAccessController extends Controller
             if ($role === 'property') {
                 $user->companies()->sync([(int) $person['company_id']]);
                 $user->syncLegacyCompanyIdMirror();
+                // Optional (TI2-177); the request checked it belongs to this property.
+                $user->department_id = $person['department_id'] ?? null;
+                $user->saveQuietly();
             }
             $user->groups()->attach(Group::firstOrCreate(['name' => self::ROLE_GROUPS[$role]], ['permissions' => '{}'])->id);
         });
@@ -154,6 +164,27 @@ class PropertyAccessController extends Controller
         }
 
         return redirect()->route('hams.access.index')->with('success', trans('hams.role_changed', ['name' => $user->full_name, 'role' => trans('hams.roles.'.$role)]));
+    }
+
+    /**
+     * Sets the department of an account of one property, or none (TI2-177). A Property Admin with a department
+     * then manages only that department's people; without one, the whole property.
+     */
+    public function changeDepartment(ChangeAccountDepartmentRequest $request, string $userId): RedirectResponse
+    {
+        $user = $this->account($userId);
+
+        if ($user->isSuperUser() || $user->hamsRole() === 'system' || $user->companies->count() !== 1) {
+            return redirect()->route('hams.access.index')->with('error', trans('hams.department_needs_property'));
+        }
+
+        $department = $request->filled('department_id') ? (int) $request->input('department_id') : null;
+        DB::transaction(fn () => $this->moveToDepartment($user, $department));
+
+        return redirect()->route('hams.access.index')->with('success', trans('hams.department_moved', [
+            'name' => $user->full_name,
+            'department' => $department ? DB::table('departments')->where('id', $department)->value('name') : trans('hams.no_department'),
+        ]));
     }
 
     /**
@@ -269,7 +300,8 @@ class PropertyAccessController extends Controller
     private function accounts(): Builder
     {
         return User::withoutGlobalScope(CompanyableScope::class)
-            ->with(['companies' => fn ($companies) => $companies->withoutGlobalScope(CompanyableScope::class), 'groups']);
+            ->with(['companies' => fn ($companies) => $companies->withoutGlobalScope(CompanyableScope::class), 'groups',
+                'department' => fn ($department) => $department->withoutGlobalScope(CompanyableScope::class)]);
     }
 
     private function account(string $id): User
