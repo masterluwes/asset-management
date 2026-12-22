@@ -98,6 +98,13 @@
                                     @foreach (trans('hams.permissions') as $key => $label)
                                         <label><input type="checkbox" name="permissions[]" value="{{ $key }}" @checked(in_array($key, $accountPermissions, true))> {{ $label }}</label>
                                     @endforeach
+                                    {{-- Extra work (TI2-178): the other role's work on top of the main role, which stays as it is. --}}
+                                    @php($extraWork = $account->hamsRole() === 'staff' ? 'maintenance' : 'staff')
+                                    <fieldset class="permission-list">
+                                        <legend>{{ trans('hams.extra_work') }}</legend>
+                                        <label><input type="checkbox" name="extra_work" value="1" @checked($account->hamsExtraWork())> {{ trans('hams.extra_work_options.'.$extraWork) }}</label>
+                                        <small class="hint">{{ trans('hams.extra_work_hints.'.$extraWork) }}</small>
+                                    </fieldset>
                                     <button type="submit" class="button primary">{{ trans('hams.save_permissions') }}</button>
                                 </form>
                             </details>

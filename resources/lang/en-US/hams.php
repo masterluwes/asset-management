@@ -130,6 +130,18 @@ return [
         'export_records' => 'Export records',
     ],
     'no_extra_permissions' => 'No extra permissions',
+    // Extra work (TI2-178): the other role's work on top of the main role, named by what the person does.
+    'extra_work' => 'Extra work',
+    'extra_work_options' => [
+        'maintenance' => 'Engineering work',
+        'staff' => 'Room inspections',
+    ],
+    'extra_work_hints' => [
+        'maintenance' => 'Also sees and updates the repair work list, like Maintenance Personnel. Their main role stays as it is.',
+        'staff' => 'Also inspects rooms and sees the assets in each room, like Staff. Their main role stays as it is.',
+    ],
+    'no_extra_work' => 'No extra work',
+    'role_with_extra' => ':role + :extra',
     'save_permissions' => 'Save permissions',
     'permissions_saved' => 'Permissions saved for :name. They apply on their next action.',
     'permission_not_allowed' => 'Only Manage assets, Verify repairs and Export records can be given here.',

@@ -30,6 +30,10 @@ class HamsHistoryController extends Controller
     {
         $role = (string) $request->user()->hamsRole();
         abort_unless(in_array($role, ['system', 'property', 'staff', 'maintenance'], true), 403);
+        // Maintenance Personnel with room inspections as extra work (TI2-178) see what Staff see.
+        if ($role === 'maintenance' && $request->user()->hasHamsAccess(['staff'])) {
+            $role = 'staff';
+        }
         $property = $role === 'system' ? null : $this->property($request->user());
 
         $filters = $request->validate([
@@ -281,7 +285,7 @@ class HamsHistoryController extends Controller
         // Asset and account entries keep {"Field": {"old": ..., "new": ...}}; "meta" holds ids for undoing, not for people.
         foreach ((array) json_decode((string) $entry->changes, true) as $field => $change) {
             if ($field !== 'meta' && is_array($change) && array_key_exists('new', $change)) {
-                $field = $entry->source === 'account' ? trans(in_array($field, ['role', 'department'], true) ? 'hams.'.$field : 'hams.permissions_title') : (string) $field;
+                $field = $entry->source === 'account' ? trans(in_array($field, ['role', 'department', 'extra_work'], true) ? 'hams.'.$field : 'hams.permissions_title') : (string) $field;
                 $rows[] = [$field, $this->plain($change['old'] ?? null), $this->plain($change['new'])];
             }
         }

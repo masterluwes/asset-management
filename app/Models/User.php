@@ -1049,6 +1049,15 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
         'export_records' => 'hams.export_records',
     ];
 
+    /**
+     * Group that gives a Staff or Maintenance Personnel account the access of the other role as extra work (TI2-178),
+     * keyed by that role. Not a role group, so hamsRole() still reads the main role.
+     */
+    public const HAMS_EXTRA_WORK = [
+        'maintenance' => 'Extra work: Engineering',
+        'staff' => 'Extra work: Room inspections',
+    ];
+
     public function hamsRole(): ?string
     {
         if ($this->isSuperUser()) {
@@ -1064,6 +1073,31 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
         }
 
         return null;
+    }
+
+    /**
+     * The other work role a Staff or Maintenance Personnel account also does, on top of its main role (TI2-178):
+     * "maintenance" for engineering work, "staff" for room inspections, or null. It never changes hamsRole().
+     */
+    public function hamsExtraWork(): ?string
+    {
+        $role = $this->hamsRole();
+        if (! in_array($role, ['staff', 'maintenance'], true)) {
+            return null;
+        }
+        $extra = $role === 'staff' ? 'maintenance' : 'staff';
+
+        return $this->groups->pluck('name')->contains(self::HAMS_EXTRA_WORK[$extra]) ? $extra : null;
+    }
+
+    /**
+     * Whether the account has the access of one of these HAMS roles, by its main role or its extra work.
+     *
+     * @param  array<int, string>  $roles  HAMS roles, see hamsRole()
+     */
+    public function hasHamsAccess(array $roles): bool
+    {
+        return in_array($this->hamsRole(), $roles, true) || in_array($this->hamsExtraWork(), $roles, true);
     }
 
     /**
