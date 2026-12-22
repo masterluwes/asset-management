@@ -170,7 +170,7 @@ function allowed(id) {
 }
 function title(id) {
   if (id === "settings" && role === "system") return "System settings";
-  if (id === "inspections" && role === "maintenance")
+  if (id === "inspections" && role === "maintenance" && !menu().includes("roomAssets"))
     return "Assigned inspections";
   if (id === "verification" && role === "staff")
     return "Repairs waiting for verification";

@@ -70,7 +70,7 @@ class HamsExtraWorkTest extends TestCase
         $this->actingAs($ben)->get(route('hams.history.index'))->assertOk();
 
         // Taking the extra away leaves the main role and its access as they were.
-        $this->actingAs($this->propertyAdmin)->post(route('hams.users.permissions', $ben), [])->assertSessionHas('success');
+        $this->actingAs($this->propertyAdmin)->post(route('hams.users.permissions', $ben), ['extra_work' => '0', 'extra_work_was' => '1'])->assertSessionHas('success');
         $ben = $ben->fresh();
         $this->assertSame('maintenance', $ben->hamsRole());
         $this->assertNull($ben->hamsExtraWork());
@@ -92,12 +92,57 @@ class HamsExtraWorkTest extends TestCase
         $this->assertSame(['profile', 'locations', 'roomAssets', 'inspections', 'activity'], $this->menuLinks($mia));
     }
 
+    public function test_saving_permissions_from_an_old_open_tab_keeps_the_extra_work()
+    {
+        $mia = $this->member('Staff');
+        $this->actingAs($this->propertyAdmin)->post(route('hams.users.permissions', $mia), ['extra_work' => '1', 'extra_work_was' => '0']);
+
+        // A page from before the field existed sends nothing about extra work.
+        $this->post(route('hams.users.permissions', $mia), ['permissions' => ['verify_repairs']])->assertSessionHas('success');
+        $this->assertSame('maintenance', $mia->fresh()->hamsExtraWork());
+
+        // A page opened before the extra was given sends the box as it was then: empty and not touched.
+        $this->post(route('hams.users.permissions', $mia), ['permissions' => ['export_records'], 'extra_work' => '0', 'extra_work_was' => '0'])->assertSessionHas('success');
+        $this->assertSame('maintenance', $mia->fresh()->hamsExtraWork());
+        $this->assertArrayNotHasKey('extra_work', $this->lastLog($mia));
+
+        // The other way around: a page from before it was taken away does not give it back.
+        $this->post(route('hams.users.permissions', $mia), ['extra_work' => '0', 'extra_work_was' => '1']);
+        $this->post(route('hams.users.permissions', $mia), ['extra_work' => '1', 'extra_work_was' => '1']);
+        $this->assertNull($mia->fresh()->hamsExtraWork());
+    }
+
+    public function test_the_profile_page_shows_the_extra_work_with_the_main_role()
+    {
+        $ben = $this->member('Maintenance Personnel');
+        $this->actingAs($ben)->get(route('hams.account.show'))->assertOk()->assertSee('Maintenance Personnel')->assertDontSee('Maintenance Personnel + ');
+
+        $ben->groups()->attach(Group::firstOrCreate(['name' => User::HAMS_EXTRA_WORK['staff']], ['permissions' => '{}'])->id);
+
+        $this->actingAs($ben->fresh())->get(route('hams.account.show'))->assertOk()->assertSee('Maintenance Personnel + Room inspections');
+    }
+
+    public function test_a_super_admin_is_told_that_a_role_change_ends_the_extra_work()
+    {
+        $mia = $this->member('Staff', ['first_name' => 'Mia', 'last_name' => 'Cruz']);
+        $mia->groups()->attach(Group::firstOrCreate(['name' => User::HAMS_EXTRA_WORK['maintenance']], ['permissions' => '{}'])->id);
+        $superAdmin = User::factory()->create(['permissions' => '{}', 'last_login' => now()]);
+        $superAdmin->groups()->attach(Group::firstOrCreate(['name' => 'Super Admin'], ['permissions' => '{}'])->id);
+
+        $this->actingAs($superAdmin->fresh())->get(route('hams.access.index'))->assertSee('Their extra work (Engineering work) ends too.');
+        $this->post(route('hams.access.role', $mia), ['role' => 'property', 'reason' => 'Promoted'])
+            ->assertSessionHas('success', 'Mia Cruz is now Property Admin. Their extra work (Engineering work) ends too.');
+        $this->assertNull($mia->fresh()->hamsExtraWork());
+    }
+
     public function test_a_role_change_ends_the_extra_work_of_the_old_role()
     {
         $mia = $this->member('Staff', ['first_name' => 'Mia', 'last_name' => 'Cruz']);
         $this->actingAs($this->propertyAdmin)->post(route('hams.users.permissions', $mia), ['extra_work' => '1']);
 
-        $this->post(route('hams.users.role', $mia), ['role' => 'maintenance', 'reason' => 'Joined the engineering team'])->assertSessionHas('success');
+        $this->get(route('hams.users.index'))->assertSee('Their extra work (Engineering work) ends too.');
+        $this->post(route('hams.users.role', $mia), ['role' => 'maintenance', 'reason' => 'Joined the engineering team'])
+            ->assertSessionHas('success', 'Mia Cruz is now Maintenance Personnel. Their extra work (Engineering work) ends too.');
 
         $this->assertSame(['Maintenance Personnel'], $mia->fresh()->groups->pluck('name')->all());
         $this->assertSame(['old' => 'Engineering work', 'new' => 'No extra work'], json_decode(Actionlog::withoutGlobalScopes()

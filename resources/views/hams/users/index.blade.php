@@ -102,6 +102,9 @@
                                     @php($extraWork = $account->hamsRole() === 'staff' ? 'maintenance' : 'staff')
                                     <fieldset class="permission-list">
                                         <legend>{{ trans('hams.extra_work') }}</legend>
+                                        {{-- What the box showed when the page opened, so only a real change is saved. --}}
+                                        <input type="hidden" name="extra_work_was" value="{{ (int) (bool) $account->hamsExtraWork() }}">
+                                        <input type="hidden" name="extra_work" value="0">
                                         <label><input type="checkbox" name="extra_work" value="1" @checked($account->hamsExtraWork())> {{ trans('hams.extra_work_options.'.$extraWork) }}</label>
                                         <small class="hint">{{ trans('hams.extra_work_hints.'.$extraWork) }}</small>
                                     </fieldset>
@@ -109,7 +112,7 @@
                                 </form>
                             </details>
                             @php($toMaintenance = $account->hamsRole() === 'staff')
-                            <x-hams-role-change :for="$account->id"
+                            <x-hams-role-change :for="$account->id" :extra="$account->hamsExtraWork()"
                                 :role="$toMaintenance ? 'maintenance' : 'staff'"
                                 :action="route('hams.users.role', $account)"
                                 :effect="trans($toMaintenance ? 'hams.role_effects.staff_to_maintenance' : 'hams.role_effects.maintenance_to_staff', ['name' => $account->full_name])" />

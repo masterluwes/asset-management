@@ -1,0 +1,40 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
+const vm = require("node:vm");
+
+// The signed-in home and menu title of a Maintenance account, from the links the server gives it (TI2-178).
+function maintenanceHome(links) {
+  const home = { dataset: { workflow: "shift" }, innerHTML: "" };
+  const context = vm.createContext({
+    window: { hamsSession: { role: "maintenance", home: "/workspace", links } },
+    document: { getElementById: () => null },
+    AbortController,
+    home: { querySelectorAll: () => [home] },
+  });
+  for (const file of ["navigation.js", "workflows.js"]) {
+    vm.runInContext(readFileSync(join(__dirname, "../../public/hams", file), "utf8"), context);
+  }
+  const title = vm.runInContext(
+    'role = "maintenance"; window.hamsWorkflows.mount(home, { activeRole: role, hrefFor: id => allowed(id) ? url(id) : "" }); title("inspections")',
+    context
+  );
+  return { html: home.innerHTML, title };
+}
+
+test("Maintenance with room inspections as extra work gets the Staff home", () => {
+  const { html, title } = maintenanceHome({ profile: "/p", locations: "/l", roomAssets: "/room-assets", inspections: "/inspections" });
+  assert.match(html, /Room operations/);
+  assert.match(html, /href="\/inspections"[^>]*>Inspect a room/);
+  assert.match(html, /href="\/room-assets"/);
+  assert.doesNotMatch(html, /repair queue|Assigned inspections/i);
+  assert.equal(title, "Room inspections");
+});
+
+test("Maintenance without extra work keeps the repair wording", () => {
+  const { html, title } = maintenanceHome({ profile: "/p", locations: "/l" });
+  assert.match(html, /Your repair queue/);
+  assert.doesNotMatch(html, /Room assets/);
+  assert.equal(title, "Assigned inspections");
+});

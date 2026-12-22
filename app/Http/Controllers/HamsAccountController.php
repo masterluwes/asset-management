@@ -41,7 +41,6 @@ class HamsAccountController extends Controller
 
         return view('hams.account.show', [
             'user' => $user,
-            'role' => trans('general.hams_roles.'.$user->hamsRole()),
             'property' => DB::table('company_user')->join('companies', 'companies.id', '=', 'company_user.company_id')
                 ->where('company_user.user_id', $user->id)->whereNotNull('companies.property_code')
                 ->first(['companies.name', 'companies.property_code']),

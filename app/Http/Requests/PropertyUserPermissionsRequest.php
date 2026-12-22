@@ -15,6 +15,7 @@ class PropertyUserPermissionsRequest extends Request
     protected $rules = [
         'permissions' => 'nullable|array',
         'extra_work' => 'nullable|boolean',
+        'extra_work_was' => 'nullable|boolean',
     ];
 
     /**

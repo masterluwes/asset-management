@@ -176,7 +176,8 @@
   };
 
   function shift(el, { activeRole, hrefFor, resume }) {
-    const maintenance = activeRole === "maintenance";
+    // Maintenance Personnel with room inspections as extra work (TI2-178) get the Staff home; only they have Room assets.
+    const maintenance = activeRole === "maintenance" && !hrefFor("roomAssets");
     const ids = (maintenance
       ? ["assigned", "work", "completed", "reportDefect", "inspections", "notifications", "profile"]
       : ["inspections", "reportDefect", "roomAssets", "history", "verification", "reports", "notifications", "profile"]

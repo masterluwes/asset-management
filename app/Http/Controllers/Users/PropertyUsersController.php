@@ -86,8 +86,10 @@ class PropertyUsersController extends Controller
 
         // Extra work (TI2-178): the other role's access through its own group, so the main role stays as it is.
         $extra = $user->hamsRole() === 'staff' ? 'maintenance' : 'staff';
+        // Changed only when the form sends it and the box was really ticked or unticked, so an old open tab changes nothing.
         $hadExtra = $user->hamsExtraWork() !== null;
-        if ($hadExtra !== $request->boolean('extra_work')) {
+        $wantsExtra = $request->boolean('extra_work');
+        if ($request->has('extra_work') && $wantsExtra !== $hadExtra && $wantsExtra !== $request->boolean('extra_work_was', $hadExtra)) {
             $group = Group::firstOrCreate(['name' => User::HAMS_EXTRA_WORK[$extra]], ['permissions' => '{}'])->id;
             $hadExtra ? $user->groups()->detach($group) : $user->groups()->attach($group);
             $labels = [trans('hams.no_extra_work'), trans('hams.extra_work_options.'.$extra)];
@@ -149,9 +151,10 @@ class PropertyUsersController extends Controller
             return redirect()->route('hams.users.index')->with('error', trans('hams.already_has_role', ['name' => $user->full_name, 'role' => trans('hams.roles.'.$role)]));
         }
 
+        $extra = $user->hamsExtraWork();
         DB::transaction(fn () => $this->switchRole($user, $role, $request->input('reason')));
 
-        return redirect()->route('hams.users.index')->with('success', trans('hams.role_changed', ['name' => $user->full_name, 'role' => trans('hams.roles.'.$role)]));
+        return redirect()->route('hams.users.index')->with('success', $this->roleChangedMessage($user, $role, $extra));
     }
 
     /**
