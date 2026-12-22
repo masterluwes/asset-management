@@ -37,7 +37,7 @@ class HamsAssetFilesController extends Controller
             'originalNames' => DB::table('hams_asset_history')->where('asset_id', $record->id)->where('action', 'file_added')->pluck('changes')
                 ->map(fn ($changes) => json_decode($changes, true))
                 ->mapWithKeys(fn ($changes) => [$changes['meta']['filename'] ?? '' => $changes['File']['new'] ?? null]),
-            'canUpload' => in_array(auth()->user()->hamsRole(), ['property', 'staff'], true),
+            'canUpload' => auth()->user()->hasHamsAccess(['property', 'staff']),
             'maxSize' => \App\Helpers\Helper::file_upload_max_size_readable(),
         ]);
     }

@@ -111,10 +111,15 @@ trait ManagesHamsAccounts
     {
         $groups = ['property' => 'Property Admin', 'staff' => 'Staff', 'maintenance' => 'Maintenance Personnel'];
         $oldRole = $user->hamsRole() ? trans('hams.roles.'.$user->hamsRole()) : trans('hams.no_role');
+        $changes = ['role' => ['old' => $oldRole, 'new' => trans('hams.roles.'.$role)]];
+        // Extra work (TI2-178) ends with the old role: it would be the new role itself, or not fit it.
+        if ($user->hamsExtraWork()) {
+            $changes['extra_work'] = ['old' => trans('hams.extra_work_options.'.$user->hamsExtraWork()), 'new' => trans('hams.no_extra_work')];
+        }
 
-        $user->groups()->detach(Group::whereIn('name', $groups)->pluck('id'));
+        $user->groups()->detach(Group::whereIn('name', $groups)->orWhereIn('name', User::HAMS_EXTRA_WORK)->pluck('id'));
         $user->groups()->attach(Group::firstOrCreate(['name' => $groups[$role]], ['permissions' => '{}'])->id);
-        $this->log($user, ActionType::RoleChanged, $reason, ['role' => ['old' => $oldRole, 'new' => trans('hams.roles.'.$role)]]);
+        $this->log($user, ActionType::RoleChanged, $reason, $changes);
     }
 
     /**

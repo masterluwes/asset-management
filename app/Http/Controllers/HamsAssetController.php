@@ -545,8 +545,7 @@ class HamsAssetController extends Controller
         return view('hams.assets.index', [
             'page' => $roomsOnly ? 'rooms' : 'registry',
             // Property Admins and Staff with "Manage assets" open an asset to edit or move it.
-            'canManage' => auth()->user()->hamsRole() === 'property'
-                || (auth()->user()->hamsRole() === 'staff' && auth()->user()->hasAccess('assets.edit')),
+            'canManage' => $this->canManageAssets(),
             'pageRoute' => $roomsOnly ? 'hams.assets.rooms' : 'hams.assets.index',
             'assets' => $assets,
             'filters' => $filters,

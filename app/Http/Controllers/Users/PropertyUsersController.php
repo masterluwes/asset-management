@@ -75,12 +75,27 @@ class PropertyUsersController extends Controller
         $user = $this->person($userId);
         $old = $this->grantedPermissions($user);
         $new = array_values(array_intersect(array_keys(User::HAMS_PERMISSIONS), (array) $request->input('permissions', [])));
+        $changes = [];
 
         if ($old !== $new) {
             $others = array_diff_key((array) $user->decodePermissions(), array_flip(User::HAMS_PERMISSIONS));
             $user->permissions = json_encode((object) ($others + $this->grants($new)));
             $user->saveQuietly();
-            $this->log($user, ActionType::PermissionsChanged, null, ['permissions' => ['old' => $this->labels($old), 'new' => $this->labels($new)]]);
+            $changes['permissions'] = ['old' => $this->labels($old), 'new' => $this->labels($new)];
+        }
+
+        // Extra work (TI2-178): the other role's access through its own group, so the main role stays as it is.
+        $extra = $user->hamsRole() === 'staff' ? 'maintenance' : 'staff';
+        $hadExtra = $user->hamsExtraWork() !== null;
+        if ($hadExtra !== $request->boolean('extra_work')) {
+            $group = Group::firstOrCreate(['name' => User::HAMS_EXTRA_WORK[$extra]], ['permissions' => '{}'])->id;
+            $hadExtra ? $user->groups()->detach($group) : $user->groups()->attach($group);
+            $labels = [trans('hams.no_extra_work'), trans('hams.extra_work_options.'.$extra)];
+            $changes['extra_work'] = ['old' => $labels[(int) $hadExtra], 'new' => $labels[(int) ! $hadExtra]];
+        }
+
+        if ($changes) {
+            $this->log($user, ActionType::PermissionsChanged, null, $changes);
         }
 
         return redirect()->route('hams.users.index')->with('success', trans('hams.permissions_saved', ['name' => $user->full_name]));

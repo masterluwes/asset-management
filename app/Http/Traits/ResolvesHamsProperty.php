@@ -16,7 +16,7 @@ trait ResolvesHamsProperty
      */
     private function propertyId(array $roles = ['property', 'staff', 'maintenance']): int
     {
-        abort_unless(in_array(auth()->user()->hamsRole(), $roles, true), 403);
+        abort_unless(auth()->user()->hasHamsAccess($roles), 403);
         $ids = request()->attributes->get('hamsCompanyIds', []);
         abort_unless(count($ids) === 1, 403);
 
@@ -38,7 +38,7 @@ trait ResolvesHamsProperty
     {
         $user = auth()->user();
 
-        return $user->hamsRole() === 'property' || ($user->hamsRole() === 'staff' && $user->hasAccess('assets.edit'));
+        return $user->hamsRole() === 'property' || ($user->hasHamsAccess(['staff']) && $user->hasAccess('assets.edit'));
     }
 
     /**

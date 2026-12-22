@@ -16,10 +16,10 @@
                 'locations' => route('hams.locations.index'),
                 'departments' => $hamsRole === 'property' ? route('hams.departments.index') : null,
                 'assets' => $hamsRole === 'property' ? route('hams.assets.index') : null,
-                'roomAssets' => $hamsRole === 'staff' ? route('hams.assets.rooms') : null,
-                'inspections' => in_array($hamsRole, ['property', 'staff'], true) ? route('hams.inspections.index') : null,
+                'roomAssets' => auth()->user()->hasHamsAccess(['staff']) ? route('hams.assets.rooms') : null,
+                'inspections' => auth()->user()->hasHamsAccess(['property', 'staff']) ? route('hams.inspections.index') : null,
                 'users' => $hamsRole === 'property' ? route('hams.users.index') : null,
-                'activity' => in_array($hamsRole, ['property', 'staff'], true) ? route('hams.history.index') : null,
+                'activity' => auth()->user()->hasHamsAccess(['property', 'staff']) ? route('hams.history.index') : null,
             ]) : array_filter([
                 'profile' => auth()->user()->hamsRole() ? route('hams.account.show') : route('profile'),
                 'personalAssets' => route('view-assets'),
