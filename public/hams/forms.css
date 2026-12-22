@@ -13,3 +13,5 @@
 }
 .password-eye:hover, .password-eye[aria-pressed="true"] { color: var(--ink, #15262d); }
 .password-eye:focus-visible { outline: 2px solid #14908a; outline-offset: -4px; }
+/* The message scrolls in under the sticky top bar (up to 68px tall), so stop below it. */
+.form-summary { scroll-margin-top: 84px; }

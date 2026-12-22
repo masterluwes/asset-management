@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Http\Middleware\ThrottleRefusedRequests;
 use App\Models\User;
 use Illuminate\Session\TokenMismatchException;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Monolog\Handler\TestHandler;
 use Monolog\LogRecord;
@@ -94,6 +96,27 @@ class HamsErrorPagesTest extends TestCase
 
         $this->assertCount(1, $securityLog->getRecords());
         $this->assertSame($user->id, $securityLog->getRecords()[0]->context['user_id']);
+    }
+
+    public function test_unknown_urls_from_a_signed_in_user_count_against_the_account_not_the_shared_address(): void
+    {
+        // A URL that matches no route skips the web group, so only the session cookie says who is signed in.
+        $user = User::factory()->create();
+        $session = app('session')->driver();
+        $session->put(Auth::guard('web')->getName(), $user->id);
+        $session->save();
+        $sessionId = $session->getId();
+        $session->flush(); // only the cookie knows, as on a real request
+
+        for ($i = 0; $i < ThrottleRefusedRequests::LIMIT + 5; $i++) {
+            $this->withCookie(config('session.cookie'), $sessionId)->get("/no-such-page-{$i}")->assertNotFound();
+        }
+
+        $this->assertSame(ThrottleRefusedRequests::LIMIT + 5, RateLimiter::attempts('refused:user:'.$user->id));
+        $this->assertSame(0, RateLimiter::attempts('refused:ip:127.0.0.1'));
+        // So a guest on the same hotel wifi can still use forgot password.
+        $this->defaultCookies = [];
+        $this->get('/password/reset')->assertOk();
     }
 
     public function test_an_expired_session_shows_a_plain_page_and_refused_pages_put_their_code_in_the_log(): void
