@@ -1125,6 +1125,15 @@ Route::middleware(['auth'])->prefix('floors-and-rooms')->name('hams.locations.')
         Route::delete('rooms/{room}', 'destroyRoom')->where('room', '[0-9]{1,18}')->name('rooms.destroy');
     });
 
+// Room classes of the property and what each holds (TI2-183).
+Route::middleware(['auth'])->prefix('floors-and-rooms/room-classes')->name('hams.locations.classes.')
+    ->controller(\App\Http\Controllers\HamsRoomClassController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::post('starter', 'starter')->name('starter');
+        Route::patch('{roomClass}', 'update')->where('roomClass', '[0-9]{1,18}')->name('update');
+        Route::post('{roomClass}/items', 'setItem')->where('roomClass', '[0-9]{1,18}')->name('items');
+    });
 // Departments of the signed-in Property Admin's property (TI2-180); Snipe-IT's own pages keep /departments.
 Route::middleware(['auth'])->prefix('property-departments')->name('hams.departments.')
     ->controller(\App\Http\Controllers\HamsDepartmentController::class)->group(function () {
@@ -1161,6 +1170,11 @@ Route::middleware(['auth'])->get('asset-registry/register', [\App\Http\Controlle
     ->name('hams.assets.create');
 Route::middleware(['auth'])->post('asset-registry', [\App\Http\Controllers\HamsAssetController::class, 'store'])
     ->name('hams.assets.store');
+// Registers what a room class holds in every room of that class (TI2-183).
+Route::middleware(['auth'])->get('asset-registry/register-by-room-class', [\App\Http\Controllers\HamsAssetController::class, 'createByClass'])
+    ->name('hams.assets.create-by-class');
+Route::middleware(['auth'])->post('asset-registry/register-by-room-class', [\App\Http\Controllers\HamsAssetController::class, 'storeByClass'])
+    ->name('hams.assets.store-by-class');
 Route::middleware(['auth'])->get('asset-registry/request-model', [\App\Http\Controllers\HamsAssetController::class, 'requestModelForm'])
     ->name('hams.assets.request-model');
 Route::middleware(['auth', 'throttle:10,60'])->post('asset-registry/request-model', [\App\Http\Controllers\HamsAssetController::class, 'requestModel'])

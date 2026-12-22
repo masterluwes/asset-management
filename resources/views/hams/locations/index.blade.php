@@ -5,7 +5,7 @@
             @if (session('success'))<p class="feedback" role="status">{{ session('success') }}</p>@endif
             @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
             <div class="page-head"><h1>{{ trans('hams/locations.title') }}</h1><span>{{ $property->name }} &middot; {{ $property->property_code }}</span></div>
-            <p class="location-intro">{{ $canManage ? trans('hams/locations.intro', ['property' => $property->name]) : trans('hams/locations.view_only') }}</p>
+            <p class="location-intro">{{ $canManage ? trans('hams/locations.intro', ['property' => $property->name]) : trans('hams/locations.view_only') }}@if ($canManage) <a href="{{ route('hams.locations.classes.index') }}">{{ trans('hams/room-classes.link') }}</a>@endif</p>
 
             <div class="directory-grid">
                 <div>
@@ -56,7 +56,7 @@
                                                 @if ($room->name !== $room->hams_room_number)<small class="room-name">{{ $room->name }}</small>@endif
                                                 <small><a href="{{ route('hams.history.index', ['room' => $room->id]) }}">{{ trans('hams.history.full_history') }}</a></small>
                                             </td>
-                                            <td data-label="{{ trans('hams/locations.room_type') }}">{{ trans('hams/locations.types.'.$room->hams_room_type) }}</td>
+                                            <td data-label="{{ trans('hams/locations.room_type') }}">{{ trans('hams/locations.types.'.$room->hams_room_type) }}@if ($room->hams_room_class_id && isset($roomClasses[$room->hams_room_class_id]))<small class="room-name">{{ $roomClasses[$room->hams_room_class_id] }}</small>@endif</td>
                                             <td data-label="{{ trans('hams/locations.status') }}">
                                                 <span class="inventory-condition" data-working="{{ $room->hams_out_of_service ? 'false' : 'true' }}">{{ trans('hams/locations.'.($room->hams_out_of_service ? 'out_of_service' : 'in_service')) }}</span>
                                             </td>
@@ -75,6 +75,7 @@
                                                                 </select>
                                                                 <small>{{ trans('hams/locations.out_of_service_hint') }}</small>
                                                             </label>
+                                                            @include('hams.locations.class-select', ['current' => $room->hams_room_class_id])
                                                             <button class="button primary">{{ trans('hams/locations.save') }}</button>
                                                         </form>
                                                     </details>
@@ -106,7 +107,7 @@
                         <section class="panel" id="range-preview">
                             <header class="panel-head"><h2>{{ trans('hams/locations.preview_title', ['from' => $preview['from'], 'to' => $preview['to'], 'floor' => $preview['floor']->name]) }}</h2></header>
                             <div class="property-fields">
-                                <p><strong>{{ trans('hams/locations.will_create', ['count' => count($preview['new'])]) }}</strong> &middot; {{ trans('hams/locations.types.'.$preview['type']) }}</p>
+                                <p><strong>{{ trans('hams/locations.will_create', ['count' => count($preview['new'])]) }}</strong> &middot; {{ trans('hams/locations.types.'.$preview['type']) }}@if ($preview['room_class_id']) &middot; {{ $roomClasses[$preview['room_class_id']] ?? '' }}@endif</p>
                                 @if ($preview['new'])<p class="room-list">{{ implode(', ', $preview['new']) }}</p>@endif
                                 @if ($preview['skipped'])
                                     <p><strong>{{ trans('hams/locations.will_skip') }}</strong></p>
@@ -114,7 +115,7 @@
                                 @endif
                                 <form method="post" action="{{ route('hams.locations.rooms.range') }}" class="inline-fields">
                                     @csrf
-                                    @foreach (['floor_id' => $preview['floor']->id, 'from' => $preview['from'], 'to' => $preview['to'], 'type' => $preview['type'], 'confirm' => 1] as $name => $value)
+                                    @foreach (['floor_id' => $preview['floor']->id, 'from' => $preview['from'], 'to' => $preview['to'], 'type' => $preview['type'], 'room_class_id' => $preview['room_class_id'], 'confirm' => 1] as $name => $value)
                                         <input type="hidden" name="{{ $name }}" value="{{ $value }}">
                                     @endforeach
                                     <button class="button primary" @disabled(! $preview['new'])>{{ trans('hams/locations.confirm_range', ['count' => count($preview['new'])]) }}</button>
@@ -152,6 +153,7 @@
                                     </label>
                                     <label>{{ trans('hams/locations.room_name') }}<input name="name" maxlength="100" value="{{ old('number') ? (is_string(old('name')) ? old('name') : '') : '' }}"><small>{{ trans('hams/locations.room_name_hint') }}</small></label>
                                     @include('hams.locations.type-select')
+                                    @include('hams.locations.class-select', ['current' => null])
                                     <button class="button primary">{{ trans('hams/locations.add_room') }}</button>
                                 </form>
                             </section>
@@ -166,6 +168,7 @@
                                         <label>{{ trans('hams/locations.to') }}<input name="to" type="number" min="0" max="99999" required value="{{ (is_string(old('to')) ? old('to') : $preview['to'] ?? '') }}"></label>
                                     </div>
                                     @include('hams.locations.type-select')
+                                    @include('hams.locations.class-select', ['current' => null])
                                     <button class="button">{{ trans('hams/locations.preview') }}</button>
                                 </form>
                             </section>

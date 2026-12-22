@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\HamsModelRequestNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -134,21 +135,14 @@ class HamsAssetController extends Controller
             $status = self::inUseStatus();
             $details = self::detailColumns($property, $data);
             foreach ($rooms->keys()->values() as $i => $room) {
-                $asset = new Asset;
-                $asset->forceFill([
+                $this->createAsset($property, [
                     'asset_tag' => $tags[$i], 'model_id' => $data['model_id'], 'status_id' => $status,
-                    'hams_department_id' => $data['department_id'],
-                    'company_id' => $property, 'location_id' => $room, 'rtd_location_id' => $room,
+                    'hams_department_id' => $data['department_id'], 'location_id' => $room, 'rtd_location_id' => $room,
                     'name' => ($data['name'] ?? null) ?: null, 'serial' => ($data['serial'] ?? null) ?: null,
                     'hams_old_label' => ($data['old_label'] ?? null) ?: null, 'notes' => ($data['notes'] ?? null) ?: null,
-                    'created_by' => auth()->id(),
                     // Each asset gets its own copy, so replacing one asset's photo never removes another's.
                     'image' => $photoContents !== null ? self::savePhoto($photoContents, $photo['extension']) : null,
                 ] + $details);
-                if (! $asset->save()) {
-                    throw ValidationException::withMessages($asset->getErrors()->toArray());
-                }
-                HamsAssetRecordController::record($property, $asset->id, 'registered', null, $asset->asset_tag, null);
             }
 
             return $tags;
@@ -167,6 +161,148 @@ class HamsAssetController extends Controller
      * shortcut: a preview that is never confirmed leaves its photo in storage/app/hams-photos; clear that folder if it grows.
      */
     private const HELD_PHOTO = 'hams_register_photo';
+
+    /**
+     * Register by room class (TI2-183): pick a class, and every floor with rooms of that class is ticked; floors with
+     * none are marked "no rooms". Everything the class holds is then registered in each of those rooms after a preview.
+     */
+    public function createByClass(Request $request): View
+    {
+        $property = $this->managedProperty();
+        $classes = HamsRoomClassController::classes($property)->orderBy('name')->get(['id', 'name']);
+        $chosen = is_scalar(old('room_class_id', $request->query('class'))) ? (int) old('room_class_id', $request->query('class')) : 0;
+        $class = $classes->firstWhere('id', $chosen);
+
+        return view('hams.assets.create-by-class', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'classes' => $classes,
+            'class' => $class,
+            'items' => $class ? HamsRoomClassController::items([$class->id]) : collect(),
+            'floors' => DB::table('locations')->where('company_id', $property)->where('hams_type', 'floor')->whereNull('deleted_at')
+                ->orderBy('hams_sort_order')->orderBy('name')->get(['id', 'name']),
+            'roomCounts' => $class ? $this->classRooms($property, $class->id)->groupBy('parent_id')->map->count() : collect(),
+            'departments' => HamsDepartmentController::choices($property)->orderBy('name')->get(['id', 'name', 'hams_code', 'hams_active']),
+            'suppliers' => self::supplierNames($property),
+        ]);
+    }
+
+    public function storeByClass(Request $request): RedirectResponse
+    {
+        $property = $this->managedProperty();
+        $request->merge(array_map(fn ($value) => is_string($value) ? trim($value) : $value, $request->only('supplier', 'order_number')));
+        $floorIds = array_filter((array) $request->input('floor_ids', []), 'is_numeric');
+        array_map(fn ($floor) => $this->logOtherPropertyLocation($property, $floor), $floorIds);
+        $data = $request->validate([
+            'room_class_id' => ['required', 'integer', Rule::in(HamsRoomClassController::classes($property)->pluck('id')->all())],
+            'floor_ids' => ['required', 'array', 'max:'.self::MAX_ROOMS],
+            'department_id' => ['required', ...array_slice(HamsDepartmentController::rule($property, $request->input('department_id')), 1)],
+            ...Arr::only(self::detailRules($request, true)[0], ['purchase_date', 'supplier', 'order_number']),
+        ], array_map('trans', self::MESSAGES + ['room_class_id.*' => 'hams/room-classes.class_invalid',
+            'floor_ids.*' => 'hams/room-classes.floors_required', 'department_id.*' => 'hams/departments.invalid']));
+
+        $items = HamsRoomClassController::items([(int) $data['room_class_id']]);
+        if ($items->isEmpty()) {
+            throw ValidationException::withMessages(['room_class_id' => trans('hams/room-classes.class_empty')]);
+        }
+        foreach ($items as $item) {
+            // Spec fields that must be filled in cannot be given for many assets at once.
+            if (self::specFields($item->model_id)->contains(fn ($field) => (bool) data_get($field, 'pivot.required'))) {
+                throw ValidationException::withMessages(['room_class_id' => trans('hams/room-classes.needs_specs', ['model' => $item->model])]);
+            }
+        }
+        $rooms = $this->classRooms($property, (int) $data['room_class_id'])->whereIn('parent_id', array_map('intval', $floorIds))->values();
+        if ($rooms->isEmpty()) {
+            throw ValidationException::withMessages(['floor_ids' => trans('hams/room-classes.floors_required')]);
+        }
+        $count = $rooms->count() * $items->sum('quantity');
+        if ($count > self::MAX_CLASS_ASSETS) {
+            throw ValidationException::withMessages(['floor_ids' => trans('hams/room-classes.too_many', ['count' => $count, 'max' => self::MAX_CLASS_ASSETS])]);
+        }
+        $prefixes = $items->mapWithKeys(fn ($item) => [$item->model_id => $this->tagPrefix($property, (int) $data['department_id'], (int) $item->model_id)]);
+        // Each room gets every model the class holds, as many as its quantity, in room order.
+        $plan = $rooms->flatMap(fn ($room) => $items->flatMap(fn ($item) => array_fill(0, (int) $item->quantity, ['room' => $room, 'model' => (int) $item->model_id])));
+        $tagged = fn (bool $lock) => $this->tagPlan($property, $plan, $prefixes, $lock);
+
+        $token = $data['room_class_id'].':'.$rooms->pluck('id')->implode(',');
+        if ($request->input('confirmed') !== $token) {
+            return back()->withInput()->with('classPreview', [
+                'token' => $token,
+                'rooms' => $rooms->count(),
+                'assets' => $plan->count(),
+                'floors' => $tagged(false)->groupBy(fn ($row) => $row['room']->floor)
+                    ->map(fn ($rows) => $rows->groupBy(fn ($row) => $row['room']->hams_room_number)->map(fn ($roomRows) => $roomRows->pluck('tag')->all())->all())->all(),
+            ]);
+        }
+
+        DB::transaction(function () use ($property, $data, $tagged) {
+            $status = self::inUseStatus();
+            $details = [];
+            foreach ($tagged(true) as $row) {
+                $details[$row['model']] ??= self::detailColumns($property, ['model_id' => $row['model']] + $data);
+                $this->createAsset($property, [
+                    'asset_tag' => $row['tag'], 'model_id' => $row['model'], 'status_id' => $status, 'hams_department_id' => $data['department_id'],
+                    'location_id' => $row['room']->id, 'rtd_location_id' => $row['room']->id,
+                ] + $details[$row['model']]);
+            }
+        });
+
+        return to_route('hams.assets.index')->with('success', trans('hams/room-classes.registered', self::classCounts($plan->count(), $rooms->count())));
+    }
+
+    /**
+     * "6 assets" and "3 rooms" for the register-by-room-class messages.
+     *
+     * @return array{assets: string, rooms: string}
+     */
+    public static function classCounts(int $assets, int $rooms): array
+    {
+        return ['assets' => trans_choice('hams/room-classes.asset_count', $assets, ['count' => $assets]),
+            'rooms' => trans_choice('hams/room-classes.room_count', $rooms, ['count' => $rooms])];
+    }
+
+    /** Most assets one registration by room class may create. */
+    private const MAX_CLASS_ASSETS = 1000;
+
+    /** The property's rooms of a class, with their floor's name, in floor and room order. */
+    private function classRooms(int $property, int $class): \Illuminate\Support\Collection
+    {
+        return DB::table('locations as room')->join('locations as floor', 'floor.id', '=', 'room.parent_id')
+            ->where('room.company_id', $property)->where('room.hams_type', 'room')->whereNull('room.deleted_at')->whereNull('floor.deleted_at')
+            ->where('room.hams_room_class_id', $class)
+            ->orderBy('floor.hams_sort_order')->orderBy('floor.name')->orderByRaw('LENGTH(room.hams_room_key)')->orderBy('room.hams_room_key')
+            ->get(['room.id', 'room.parent_id', 'room.hams_room_number', 'floor.name as floor']);
+    }
+
+    /**
+     * Gives each planned asset its tag: tags of the same department and type are numbered on from the last one used.
+     *
+     * @param  \Illuminate\Support\Collection<int, array{room: object, model: int}>  $plan
+     * @param  \Illuminate\Support\Collection<int, string>  $prefixes  tag start per model
+     */
+    private function tagPlan(int $property, \Illuminate\Support\Collection $plan, \Illuminate\Support\Collection $prefixes, bool $lock): \Illuminate\Support\Collection
+    {
+        $counts = $plan->countBy(fn ($row) => $prefixes[$row['model']]);
+        $tags = $counts->map(fn ($count, $prefix) => $this->nextTags($property, $prefix, $count, $lock))->all();
+
+        return $plan->map(function ($row) use ($prefixes, &$tags) {
+            $prefix = $prefixes[$row['model']];
+
+            return $row + ['tag' => array_shift($tags[$prefix])];
+        });
+    }
+
+    /** Saves one new asset of the property in "In use" and records it in the asset's history. */
+    private function createAsset(int $property, array $columns): Asset
+    {
+        $asset = new Asset;
+        $asset->forceFill($columns + ['company_id' => $property, 'created_by' => auth()->id()]);
+        if (! $asset->save()) {
+            throw ValidationException::withMessages($asset->getErrors()->toArray());
+        }
+        HamsAssetRecordController::record($property, $asset->id, 'registered', null, $asset->asset_tag, null);
+
+        return $asset;
+    }
 
     /** Most rooms one registration may cover, so one request cannot create an unbounded number of assets. */
     private const MAX_ROOMS = 200;
