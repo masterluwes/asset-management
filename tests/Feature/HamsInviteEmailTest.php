@@ -119,6 +119,10 @@ class HamsInviteEmailTest extends TestCase
             $this->assertGuest();
         }
 
+        // A common password is refused when the invite is accepted too.
+        $this->post(url('/password/reset'), ['token' => $token, 'username' => 'ana@harborhouse.test', 'password' => 'password123', 'password_confirmation' => 'password123'])
+            ->assertSessionHasErrors(['password' => trans('validation.dumbpwd')]);
+
         $this->post(url('/password/reset'), [
             'token' => $token, 'username' => 'ana@harborhouse.test',
             'password' => 'Harbor-House-2026!', 'password_confirmation' => 'Harbor-House-2026!',

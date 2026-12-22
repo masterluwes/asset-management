@@ -3,7 +3,7 @@
 @section('shell')
         <main id="main" class="property-main">
             @if (session('success'))<p class="feedback" role="status">{{ session('success') }}</p>@endif
-            @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+            @if ($errors->any() && ! $errors->hasAny(['number']))<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
             <div class="page-head"><h1>{{ trans('hams/locations.title') }}</h1><span>{{ $property->name }} &middot; {{ $property->property_code }}</span></div>
             <p class="location-intro">{{ $canManage ? trans('hams/locations.intro', ['property' => $property->name]) : trans('hams/locations.view_only') }}@if ($canManage) <a href="{{ route('hams.locations.classes.index') }}">{{ trans('hams/room-classes.link') }}</a>@endif</p>
 

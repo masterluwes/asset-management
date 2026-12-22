@@ -106,6 +106,36 @@ class HamsLocationTest extends TestCase
         $this->assertSame(2, DB::table('locations')->where('hams_room_key', '201')->count());
     }
 
+    public function test_floor_names_are_unique_per_property_and_room_zero_is_refused()
+    {
+        $first = $this->property('MNL-01');
+        $second = $this->property('CEB-01');
+        $this->member($first);
+        $ground = $this->floor('Ground');
+        $upper = $this->floor('2');
+
+        $this->post('/floors-and-rooms/floors', ['name' => ' ground ', 'sort_order' => 5])
+            ->assertSessionHasErrors(['name' => 'There is already a floor called ground. Give this one a different name.']);
+        $this->patch("/floors-and-rooms/floors/$upper", ['name' => 'Ground', 'sort_order' => 2])->assertSessionHasErrors('name');
+        $this->patch("/floors-and-rooms/floors/$ground", ['name' => 'Ground', 'sort_order' => 1])->assertSessionHasNoErrors();
+        $this->assertSame(1, DB::table('locations')->where('hams_type', 'floor')->where('name', 'Ground')->count());
+
+        foreach (['0', '00', '0-0'] as $number) {
+            $this->post('/floors-and-rooms/rooms', ['floor_id' => $ground, 'number' => $number, 'type' => 'guest_room'])
+                ->assertSessionHasErrors(['number' => 'Room numbers start at 1, so 0 can\'t be used.']);
+        }
+        $this->post('/floors-and-rooms/rooms/range', ['floor_id' => $ground, 'from' => 0, 'to' => 5, 'type' => 'guest_room'])
+            ->assertSessionHasErrors(['from' => 'Room numbers start at 1, so 0 can\'t be used.']);
+        $page = $this->from('/floors-and-rooms')->followingRedirects()->post('/floors-and-rooms/rooms', ['floor_id' => $ground, 'number' => '0', 'type' => 'guest_room'])->getContent();
+        $this->assertSame(1, substr_count($page, 'Room numbers start at 1'));
+        $this->room($ground, '10');
+        $this->assertSame(0, DB::table('locations')->where('hams_room_key', '0')->count());
+
+        // Another property may use the same floor name.
+        $this->member($second);
+        $this->floor('Ground');
+    }
+
     public function test_range_is_previewed_and_skips_existing_numbers()
     {
         $this->member($this->property('MNL-01'));

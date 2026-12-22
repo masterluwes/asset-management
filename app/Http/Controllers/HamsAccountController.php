@@ -88,7 +88,7 @@ class HamsAccountController extends Controller
         $request->validate([
             'current_password' => ['required', 'string'],
             // bail + string first: the complexity rules expect text and fail with a 500 on an array.
-            'password' => array_merge(['bail', 'string'], explode('|', Setting::passwordComplexityRulesSaving('store')), ['confirmed']),
+            'password' => array_merge(['bail', 'string'], explode('|', Setting::newPasswordRules()), ['confirmed']),
         ]);
         $this->checkCurrentPassword($request, $user, 'current_password');
         $password = (string) $request->input('password');

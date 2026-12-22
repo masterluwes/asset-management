@@ -98,6 +98,14 @@ class HamsDepartmentTest extends TestCase
         $this->post('/property-departments', ['name' => ' HOUSEKEEPING ', 'code' => 'HSK'])->assertSessionHasErrors(['name' => 'This property already has a department with this name.']);
         $this->post('/property-departments', ['name' => '', 'code' => 'FO'])->assertSessionHasErrors('name');
 
+        // Each problem shows once: beside the Add form's field, or above the list when a row was renamed.
+        $page = $this->from('/property-departments')->followingRedirects()->post('/property-departments', ['name' => 'housekeeping', 'code' => 'HSK'])->getContent();
+        $this->assertSame(1, substr_count($page, 'already has a department with this name'));
+        $this->post('/property-departments', ['name' => 'Front office', 'code' => 'FO'])->assertSessionHasNoErrors();
+        $front = DB::table('departments')->where('hams_code', 'FO')->value('id');
+        $page = $this->from('/property-departments')->followingRedirects()->patch("/property-departments/$front", ['name' => 'Housekeeping'])->getContent();
+        $this->assertSame(1, substr_count($page, 'already has a department with this name'));
+
         // Another property's ENG does not block this one.
         $this->post('/property-departments', ['name' => 'Engineering', 'code' => 'ENG'])->assertSessionHasNoErrors();
         $this->assertSame(2, DB::table('departments')->where('hams_code', 'ENG')->count());

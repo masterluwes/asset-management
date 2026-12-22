@@ -45,4 +45,17 @@ class SecurityLog
             'last_url' => $request->url(),
         ]);
     }
+
+    /**
+     * TI2-186: one address failed to sign in this many times, whatever usernames it tried.
+     */
+    public static function manyFailedSignIns(Request $request, int $count, int $seconds): void
+    {
+        Log::channel('security')->warning('Many failed sign-ins from one address', [
+            'ip' => $request->ip(),
+            'count' => $count,
+            'seconds' => $seconds,
+            'last_username' => (string) $request->input('username'),
+        ]);
+    }
 }

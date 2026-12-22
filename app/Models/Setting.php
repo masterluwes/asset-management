@@ -521,6 +521,16 @@ class Setting extends Model
     }
 
     /**
+     * HAMS: the rules for a new password, always refusing common ones like "password123" whatever the setting.
+     */
+    public static function newPasswordRules(): string
+    {
+        $rules = self::passwordComplexityRulesSaving('store');
+
+        return str_contains($rules, 'dumbpwd') ? $rules : $rules.'|dumbpwd';
+    }
+
+    /**
      * Get the specific LDAP settings
      *
      * @author Wes Hulette <jwhulette@gmail.com>
