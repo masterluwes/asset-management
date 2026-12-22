@@ -90,7 +90,7 @@
                             <thead><tr><th scope="col">{{ trans('hams/assets.room') }}</th><th scope="col">{{ trans('hams/assets.tag') }}</th></tr></thead>
                             <tbody>
                                 @foreach ($preview['rows'] as $row)
-                                    <tr><td>{{ $row['room'] }}</td><td>{{ $row['tag'] }}</td></tr>
+                                    <tr><td>{{ $row['room'] }}</td><td><span class="asset-tag">{{ $row['tag'] }}</span></td></tr>
                                 @endforeach
                             </tbody>
                         </table>

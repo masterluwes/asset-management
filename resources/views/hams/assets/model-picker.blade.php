@@ -27,6 +27,7 @@
     @error('model_id')<span class="error">{{ $message }}</span>@enderror
     @if (! isset($current))<small><a href="{{ route('hams.assets.request-model') }}">{{ trans('hams/assets.request_model_link') }}</a></small>@endif
 </label>
+@if (collect($specSets)->contains(fn ($fields) => $fields->isNotEmpty()))<noscript><small>{{ trans('hams/assets.specs_need_js') }}</small></noscript>@endif
 @foreach ($specSets as $fieldset => $fields)
     @continue($fields->isEmpty())
     <div class="formgrid" data-spec-fields="{{ $fieldset }}" @if ($fieldset !== $chosenFieldset) hidden @endif>
