@@ -4,6 +4,13 @@
 @section('page')
     @include('hams.assets.tabs', ['assetId' => $asset->id])
     @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+    @php
+        $months = $asset->warranty_months !== null ? trans_choice('hams/assets.warranty_value', $asset->warranty_months, ['count' => $asset->warranty_months]) : null;
+        $warranty = $months && $warrantyEnds
+            ? trans($warrantyEnds->isPast() ? 'hams/assets.warranty_ended' : 'hams/assets.warranty_ends', ['months' => $months, 'date' => $warrantyEnds->toDateString()])
+            : $months;
+        $supportUrl = preg_match('#^https?://#i', (string) $asset->support_url) ? $asset->support_url : null;
+    @endphp
     <div class="directory-grid">
         <div>
             <section class="panel">
@@ -13,54 +20,73 @@
                 </header>
                 <dl class="facts asset-facts">
                     <div><dt>{{ trans('hams/assets.tag') }}</dt><dd>{{ $asset->asset_tag }}@if ($tagParts)<small class="room-name">{{ trans('hams/departments.tag_parts', $tagParts) }}</small>@endif</dd></div>
+                    <div><dt>{{ trans('hams/assets.property') }}</dt><dd>{{ $property->name }}</dd></div>
                     <div><dt>{{ trans('hams/assets.asset') }}</dt><dd>{{ $asset->name ?: $asset->model }}</dd></div>
-                    <div><dt>{{ trans('hams/assets.model') }}</dt><dd>{{ $asset->model }}</dd></div>
+                    @include('hams.assets.fact', ['label' => trans('hams/assets.serial'), 'value' => $asset->serial, 'field' => 'serial'])
                     <div><dt>{{ trans('hams/assets.type') }}</dt><dd>{{ $asset->type }}</dd></div>
+                    <div><dt>{{ trans('hams/assets.model') }}</dt><dd>{{ $asset->model }}</dd></div>
+                    <div>
+                        <dt>{{ trans('hams/assets.manufacturer') }}</dt>
+                        <dd>
+                            @if ($asset->manufacturer){{ $asset->manufacturer }}@else<span class="not-recorded">{{ trans('hams/assets.not_recorded') }}</span>@endif
+                            @if ($supportUrl)<small class="room-name"><a href="{{ $supportUrl }}" target="_blank" rel="noopener noreferrer">{{ trans('hams/assets.support_site') }}</a></small>@endif
+                        </dd>
+                    </div>
+                    {{-- Wesley's department row (TI2-181). --}}
                     @include('hams.assets.department-row', ['department' => $asset->department])
                     <div><dt>{{ trans('hams/assets.location') }}</dt><dd>{{ $asset->room ? $asset->floor.' · '.$asset->room : trans('hams/assets.not_placed') }}@if ($asset->room && $asset->room_name !== $asset->room)<small class="room-name">{{ $asset->room_name }}</small>@endif</dd></div>
-                    <div><dt>{{ trans('hams/assets.serial') }}</dt><dd>{{ $asset->serial ?: '—' }}</dd></div>
-                    <div><dt>{{ trans('hams/assets.old_label') }}</dt><dd>{{ $asset->hams_old_label ?: '—' }}</dd></div>
+                    @include('hams.assets.fact', ['label' => trans('hams/assets.old_label'), 'value' => $asset->hams_old_label, 'field' => 'old_label'])
                     @foreach ($specs as $specName => $specValue)
                         <div><dt>{{ $specName }}</dt><dd>{{ ($specValue ?? '') !== '' ? $specValue : '—' }}</dd></div>
                     @endforeach
-                    <div><dt>{{ trans('hams/assets.purchase_date') }}</dt><dd>{{ $asset->purchase_date ? substr($asset->purchase_date, 0, 10) : '—' }}</dd></div>
-                    <div><dt>{{ trans('hams/assets.cost') }}</dt><dd>{{ $asset->purchase_cost !== null ? $snipeSettings->default_currency.' '.number_format((float) $asset->purchase_cost, 2) : '—' }}</dd></div>
-                    <div><dt>{{ trans('hams/assets.supplier') }}</dt><dd>{{ $asset->supplier ?: '—' }}</dd></div>
-                    <div><dt>{{ trans('hams/assets.warranty') }}</dt><dd>{{ $asset->warranty_months !== null ? trans_choice('hams/assets.warranty_value', $asset->warranty_months, ['count' => $asset->warranty_months]) : '—' }}</dd></div>
-                    <div><dt>{{ trans('hams/assets.order_number') }}</dt><dd>{{ $asset->order_number ?: '—' }}</dd></div>
-                    <div><dt>{{ trans('hams/assets.installed_on') }}</dt><dd>{{ $asset->hams_installed_on ? substr($asset->hams_installed_on, 0, 10) : '—' }}</dd></div>
-                    <div><dt>{{ trans('hams/assets.notes') }}</dt><dd>{{ $asset->notes ?: '—' }}</dd></div>
-                    @if ($asset->image)
-                        <div><dt>{{ trans('hams/assets.photo') }}</dt><dd><img src="{{ Storage::disk('public')->url(\App\Enums\FileStorage::Assets->publicPath().$asset->image) }}" alt="{{ trans('hams/assets.photo_alt', ['tag' => $asset->asset_tag]) }}" width="240" style="max-width:100%;height:auto"></dd></div>
-                    @endif
+                    @include('hams.assets.fact', ['label' => trans('hams/assets.notes'), 'value' => $asset->notes, 'field' => 'notes'])
                 </dl>
-                @unless ($asset->retired)
+                <h3 class="pad facts-heading">{{ trans('hams/assets.purchase') }}</h3>
+                <dl class="facts asset-facts">
+                    @include('hams.assets.fact', ['label' => trans('hams/assets.purchase_date'), 'value' => $asset->purchase_date ? substr($asset->purchase_date, 0, 10) : null, 'field' => 'purchase_date'])
+                    @include('hams.assets.fact', ['label' => trans('hams/assets.cost'), 'field' => 'purchase_cost',
+                        'value' => $asset->purchase_cost !== null ? trim(($snipeSettings->default_currency ?? '').' '.number_format((float) $asset->purchase_cost, 2)) : null])
+                    @include('hams.assets.fact', ['label' => trans('hams/assets.supplier'), 'value' => $asset->supplier, 'field' => 'supplier'])
+                    @include('hams.assets.fact', ['label' => trans('hams/assets.order_number'), 'value' => $asset->order_number, 'field' => 'order_number'])
+                    @include('hams.assets.fact', ['label' => trans('hams/assets.warranty'), 'value' => $warranty, 'field' => 'warranty_months'])
+                    @include('hams.assets.fact', ['label' => trans('hams/assets.installed_on'), 'value' => $asset->hams_installed_on ? substr($asset->hams_installed_on, 0, 10) : null, 'field' => 'installed_on'])
+                    <div><dt>{{ trans('hams/assets.created') }}</dt><dd>{{ $asset->created_at }}</dd></div>
+                    <div><dt>{{ trans('hams/assets.updated') }}</dt><dd>{{ $asset->updated_at }}</dd></div>
+                </dl>
+                @if ($canEdit && ! $asset->retired)
                     <div class="filter-actions pad">
                         <a class="button primary" href="{{ route('hams.assets.edit', $asset->id) }}">{{ trans('hams/assets.edit') }}</a>
                         @if ($canRetire)<a class="button danger" href="{{ route('hams.assets.retire.form', $asset->id) }}">{{ trans('hams/assets.retire') }}</a>@endif
                     </div>
-                @endunless
-            </section>
-
-            <section class="panel">
-                <header class="panel-head"><h2>{{ trans('hams/assets.history') }}</h2><a href="{{ route('hams.history.index', ['asset' => $asset->id]) }}">{{ trans('hams.history.full_history') }}</a></header>
-                @forelse ($history as $event)
-                    <article class="event">
-                        <strong>{{ $event->summary && $event->action === 'moved' ? $event->summary : trans('hams/assets.actions.'.$event->action) }}</strong>
-                        <small>{{ $event->actor_name }} &middot; {{ $event->role }} &middot; {{ $event->created_at }}</small>
-                        @foreach (collect(json_decode($event->changes ?? 'null', true))->except('meta') as $field => $change)
-                            <p>{{ $field }}: {{ $change['old'] ?? '—' }} &rarr; {{ $change['new'] ?? '—' }}</p>
-                        @endforeach
-                        @if ($event->reason)<p>{{ trans('hams/assets.reason') }}: {{ $event->reason }}</p>@endif
-                    </article>
-                @empty
-                    <p class="pad">{{ trans('hams/assets.no_history') }}</p>
-                @endforelse
+                @endif
             </section>
         </div>
 
         <div>
-            @if (! $asset->retired)
+            <section class="panel">
+                <header class="panel-head"><h2>{{ trans('hams/assets.photo') }}</h2></header>
+                <div class="pad asset-photo">
+                    @if ($photo)
+                        <img src="{{ $photo }}" alt="{{ trans('hams/assets.photo_alt', ['tag' => $asset->asset_tag]) }}">
+                    @else
+                        <p><span class="not-recorded">{{ trans('hams/assets.no_photo') }}</span>
+                            @if ($canEdit && ! $asset->retired)<a href="{{ route('hams.assets.edit', $asset->id) }}#photo">{{ trans('hams/assets.add_it') }}</a>@endif</p>
+                    @endif
+                </div>
+            </section>
+
+            @if (($snipeSettings->label2_2d_type ?? 'none') !== 'none')
+                <section class="panel">
+                    <header class="panel-head"><h2>{{ trans('hams/assets.qr_code') }}</h2></header>
+                    <div class="pad asset-qr">
+                        <img src="{{ route('hams.assets.qr', $asset->id) }}" alt="{{ trans('hams/assets.qr_alt', ['tag' => $asset->asset_tag]) }}" width="160" height="160">
+                        <p>{{ trans('hams/assets.qr_hint') }}</p>
+                        @if ($canEdit)<a class="button" href="{{ route('hams.assets.label', $asset->id) }}" target="_blank" rel="noopener">{{ trans('hams/assets.print_label') }}</a>@endif
+                    </div>
+                </section>
+            @endif
+
+            @if ($canEdit && ! $asset->retired)
                 <section class="panel">
                     <header class="panel-head"><h2>{{ trans('hams/assets.move') }}</h2></header>
                     <form method="post" action="{{ route('hams.assets.move', $asset->id) }}" class="property-fields">
@@ -71,7 +97,7 @@
                         <button class="button primary">{{ trans('hams/assets.move_submit') }}</button>
                     </form>
                 </section>
-            @elseif ($canRetire)
+            @elseif ($asset->retired && $canRetire)
                 <section class="panel">
                     <header class="panel-head"><h2>{{ trans('hams/assets.reinstate') }}</h2></header>
                     <form method="post" action="{{ route('hams.assets.reinstate', $asset->id) }}" class="property-fields">

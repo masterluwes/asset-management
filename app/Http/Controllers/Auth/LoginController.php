@@ -393,13 +393,18 @@ class LoginController extends Controller
     }
 
     /**
-     * HAMS users always land on their role's workspace; everyone else keeps Snipe-IT's behaviour.
+     * HAMS users land on their role's workspace, unless they were opening an asset page on this site
+     * (a QR scan while signed out, TI2-185); everyone else keeps Snipe-IT's behaviour.
      */
     private function landing(): RedirectResponse
     {
-        return auth()->user()?->hamsRole()
-            ? redirect()->route('hams.workspace')
-            : Helper::safeIntended();
+        if (! auth()->user()?->hamsRole()) {
+            return Helper::safeIntended();
+        }
+        $intended = Helper::sameOriginUrl(session()->pull('url.intended'));
+        $isAssetPage = $intended && preg_match('#/(hardware|asset-registry)/[0-9]{1,18}(/[a-z-]+)?/?$#', (string) parse_url($intended, PHP_URL_PATH));
+
+        return $isAssetPage ? redirect()->to($intended) : redirect()->route('hams.workspace');
     }
 
     /**

@@ -1170,6 +1170,9 @@ Route::middleware(['auth', 'throttle:10,60'])->post('asset-registry/request-mode
 Route::middleware(['auth'])->prefix('asset-registry/{asset}')->where(['asset' => '[0-9]{1,18}'])->name('hams.assets.')
     ->controller(\App\Http\Controllers\HamsAssetRecordController::class)->group(function () {
         Route::get('/', 'show')->name('show');
+        Route::get('history', 'history')->name('history');
+        Route::get('qr', 'qr')->name('qr');
+        Route::get('label', 'label')->name('label');
         Route::get('condition', 'condition')->name('condition');
         Route::get('edit', 'edit')->name('edit');
         Route::patch('/', 'update')->name('update');
@@ -1177,6 +1180,13 @@ Route::middleware(['auth'])->prefix('asset-registry/{asset}')->where(['asset' =>
         Route::get('retire', 'retireForm')->name('retire.form');
         Route::post('retire', 'retire')->name('retire');
         Route::post('reinstate', 'reinstate')->name('reinstate');
+    });
+// The Files tab (TI2-185): list and download for everyone of the property, upload for the Property Admin and Staff, no delete.
+Route::middleware(['auth'])->prefix('asset-registry/{asset}/files')->where(['asset' => '[0-9]{1,18}', 'file' => '[0-9]{1,18}'])
+    ->name('hams.assets.')->controller(\App\Http\Controllers\HamsAssetFilesController::class)->group(function () {
+        Route::get('/', 'index')->name('files');
+        Route::post('/', 'store')->middleware('throttle:30,60')->name('files.store');
+        Route::get('{file}', 'download')->name('files.download');
     });
 Route::middleware(['auth'])->get('room-assets', [\App\Http\Controllers\HamsAssetController::class, 'rooms'])
     ->name('hams.assets.rooms');

@@ -3,11 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Enums\FileStorage;
+use App\Helpers\Helper;
 use App\Helpers\SecurityLog;
 use App\Http\Traits\ResolvesHamsProperty;
 use App\Models\Asset;
+use App\Models\Setting;
+use App\View\Label as LabelView;
+use Carbon\Carbon;
+use Com\Tecnick\Barcode\Barcode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -26,24 +32,77 @@ class HamsAssetRecordController extends Controller
 
     public const CONDITION_PER_PAGE = 20;
 
+    /**
+     * The Details tab (TI2-185), like Snipe-IT's Info tab. Everyone of the property may open it, so a QR scan works
+     * for them too; only people who manage assets see Edit, Move, Print label and the "Add it" links.
+     */
     public function show(int $asset): View
     {
-        $property = $this->managedProperty();
-        $record = $this->asset($property, $asset);
+        $property = $this->propertyId();
+        $record = self::asset($property, $asset);
 
         $company = DB::table('companies')->where('id', $property)->first(['name', 'property_code']);
+        $details = $this->details($record);
+        $warrantyEnds = $details->purchase_date && $details->warranty_months
+            ? Carbon::parse($details->purchase_date)->addMonths((int) $details->warranty_months) : null;
 
         return view('hams.assets.show', [
             'property' => $company,
             'tagParts' => HamsAssetController::tagParts($company->property_code.'-', $record->asset_tag),
-            'asset' => $this->details($record),
+            'asset' => $details,
             'specs' => HamsAssetController::specFields($record->model_id)->mapWithKeys(fn ($field) => [$field->name => $record->{$field->db_column}]),
+            'photo' => self::photoUrl($record),
+            'warrantyEnds' => $warrantyEnds,
             'version' => $this->version($record),
+            'canEdit' => $this->canManageAssets(),
             'canRetire' => auth()->user()->hamsRole() === 'property',
             'rooms' => $this->rooms($property),
             'floors' => $this->floors($property),
+        ]);
+    }
+
+    /**
+     * The History tab: every recorded change of the asset, newest first.
+     */
+    public function history(int $asset): View
+    {
+        $property = $this->propertyId();
+        $record = self::asset($property, $asset);
+
+        return view('hams.assets.history', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'asset' => $this->details($record),
             'history' => DB::table('hams_asset_history')->where('asset_id', $record->id)->orderByDesc('id')->get(),
         ]);
+    }
+
+    /**
+     * The asset's QR code. It holds the same address as the printed label (/hardware/{id}), which sends
+     * HAMS users on to this asset page.
+     */
+    public function qr(int $asset): Response
+    {
+        $record = self::asset($this->propertyId(), $asset);
+        $type = Setting::getSettings()->label2_2d_type;
+        abort_if(! $type || $type === 'none', 404);
+        $size = Helper::barcodeDimensions($type);
+
+        $png = (new Barcode)->getBarcodeObj($type, route('hardware.show', $record->id), $size['height'], $size['width'], 'black', [-2, -2, -2, -2])
+            ->getPngData();
+
+        return response($png, 200, ['Content-Type' => 'image/png']);
+    }
+
+    /**
+     * Print label: Snipe-IT's own label tool for this one asset, the same as its "Label" button.
+     */
+    public function label(int $asset): LabelView
+    {
+        $record = self::asset($this->managedProperty(), $asset);
+
+        return (new LabelView)->with('assets', collect([$record]))->with('settings', Setting::getSettings())
+            ->with('template', request()->input('template'))->with('offset', request()->input('offset'))
+            ->with('bulkedit', false)->with('count', 0);
     }
 
     /**
@@ -302,7 +361,7 @@ class HamsAssetRecordController extends Controller
     /**
      * The asset, only if it belongs to the property; another property's asset is logged and answered as not found.
      */
-    private function asset(int $property, int $id, bool $lock = false): Asset
+    public static function asset(int $property, int $id, bool $lock = false): Asset
     {
         $query = Asset::query()->where('company_id', $property)->whereKey($id);
         $asset = ($lock ? $query->lockForUpdate() : $query)->first();
@@ -351,6 +410,22 @@ class HamsAssetRecordController extends Controller
     private function version(Asset $asset): string
     {
         return $asset->updated_at?->format('Y-m-d H:i:s').'#'.DB::table('hams_asset_history')->where('asset_id', $asset->id)->max('id');
+    }
+
+    /**
+     * The asset's own photo, else its model's or type's, like Snipe-IT; only a file that is really there,
+     * so a missing picture shows "No photo yet" instead of a broken image.
+     */
+    private static function photoUrl(Asset $asset): ?string
+    {
+        foreach ([[FileStorage::Assets, $asset->image], [FileStorage::Models, $asset->model?->image],
+            [FileStorage::Categories, $asset->model?->category?->image]] as [$storage, $file]) {
+            if ($file && Storage::disk('public')->exists($storage->publicPath().$file)) {
+                return Storage::disk('public')->url($storage->publicPath().$file);
+            }
+        }
+
+        return null;
     }
 
     private function isRetired(Asset $asset): bool
@@ -403,6 +478,7 @@ class HamsAssetRecordController extends Controller
             ->leftJoin('status_labels', 'status_labels.id', '=', 'assets.status_id')
             ->leftJoin('departments', 'departments.id', '=', 'assets.hams_department_id')
             ->leftJoin('suppliers', 'suppliers.id', '=', 'assets.supplier_id')
+            ->leftJoin('manufacturers', 'manufacturers.id', '=', 'models.manufacturer_id')
             ->first([
                 'assets.id', 'assets.asset_tag', 'assets.name', 'assets.serial', 'assets.hams_old_label', 'assets.notes',
                 'assets.model_id', 'assets.status_id', 'assets.location_id', 'models.name as model', 'categories.name as type',
@@ -410,6 +486,7 @@ class HamsAssetRecordController extends Controller
                 'room.name as room_name', 'floor.name as floor', 'assets.hams_department_id', 'departments.name as department',
                 'assets.purchase_date', 'assets.purchase_cost', 'assets.warranty_months', 'suppliers.name as supplier',
                 'assets.order_number', 'assets.hams_installed_on', 'assets.image', 'models.category_id',
+                'manufacturers.name as manufacturer', 'manufacturers.support_url', 'assets.created_at', 'assets.updated_at',
             ]);
     }
 

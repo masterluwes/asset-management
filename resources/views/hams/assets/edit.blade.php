@@ -33,15 +33,15 @@
                 </label>
                 <div class="formgrid">
                     <label>{{ trans('hams/assets.serial') }}
-                        <input name="serial" maxlength="191" value="{{ (is_string(old('serial')) ? old('serial') : $asset->serial) }}" autocomplete="off" @error('serial') aria-invalid="true" @enderror>
+                        <input name="serial" id="serial" maxlength="191" value="{{ (is_string(old('serial')) ? old('serial') : $asset->serial) }}" autocomplete="off" @error('serial') aria-invalid="true" @enderror>
                         @error('serial')<span class="error">{{ $message }}</span>@enderror
                     </label>
                     <label>{{ trans('hams/assets.old_label') }}
-                        <input name="old_label" maxlength="100" value="{{ (is_string(old('old_label')) ? old('old_label') : $asset->hams_old_label) }}" autocomplete="off">
+                        <input name="old_label" id="old_label" maxlength="100" value="{{ (is_string(old('old_label')) ? old('old_label') : $asset->hams_old_label) }}" autocomplete="off">
                     </label>
                 </div>
                 <label>{{ trans('hams/assets.notes') }}
-                    <textarea name="notes" maxlength="2000" rows="3">{{ (is_string(old('notes')) ? old('notes') : $asset->notes) }}</textarea>
+                    <textarea name="notes" id="notes" maxlength="2000" rows="3">{{ (is_string(old('notes')) ? old('notes') : $asset->notes) }}</textarea>
                 </label>
             </fieldset>
             <fieldset class="form-section">

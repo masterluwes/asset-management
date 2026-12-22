@@ -39,6 +39,13 @@ class HamsPropertyAccess
                 return redirect()->route('hams.account.show');
             }
             abort_if($request->routeIs('profile.update', 'account.password.update'), 403);
+            // An asset's QR code and printed label hold /hardware/{id}; open the HAMS asset page instead (TI2-185).
+            if ($request->isMethod('GET') && $request->routeIs('hardware.show') && in_array($user->hamsRole(), ['property', 'staff', 'maintenance'], true)) {
+                $asset = $request->route()->originalParameter('asset');
+                abort_unless(is_string($asset) && preg_match('/^[0-9]{1,18}$/', $asset), 404);
+
+                return redirect()->route('hams.assets.show', $asset);
+            }
             // No personal API keys for property roles (TI2-165), even if an administrator grants the self.api permission.
             abort_if(in_array($user->hamsRole(), ['property', 'staff', 'maintenance'], true)
                 && $request->routeIs('passport.personal.tokens.store', 'api.personal-access-token.create'), 403);
