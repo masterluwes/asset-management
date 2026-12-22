@@ -34,3 +34,14 @@ document.querySelectorAll("[data-category-picker]").forEach((category) => {
   model.addEventListener("change", showSpecs);
   filterModels();
 });
+
+// Register by room class (TI2-183): one press of the main button sends the form once; the server also refuses a repeat.
+document.querySelectorAll("form[data-submit-once]").forEach((form) => {
+  form.addEventListener("submit", () => {
+    form.querySelectorAll("button").forEach((button) => { button.disabled = true; });
+  });
+});
+// A page brought back with the Back button gets its buttons back.
+window.addEventListener("pageshow", () => {
+  document.querySelectorAll("form[data-submit-once] button").forEach((button) => { button.disabled = false; });
+});

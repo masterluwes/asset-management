@@ -59,6 +59,8 @@ td.location-actions {padding:8px}
 .register-preview .preview-table tbody {display:table-row-group}
 .register-preview .preview-table tr {display:table-row}
 .register-preview .preview-table th,.register-preview .preview-table td {display:table-cell;width:auto;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+/* A room's tags wrap onto more lines, so a long list fits a phone screen. */
+.register-preview .preview-table td + td {white-space:normal}
 .tag-preview {display:grid;gap:2px;padding:12px;background:var(--canvas);border:1px dashed var(--line);border-radius:6px}
 .tag-preview span {font-size:13px;color:var(--muted)}
 .tag-preview strong {font-size:18px;font-variant-numeric:tabular-nums}
