@@ -27,7 +27,7 @@
                 </label>
                 <dl class="account-facts">
                     <div><dt>{{ trans('hams/account.email') }}</dt><dd>{{ $user->email }}</dd></div>
-                    <div><dt>{{ trans('hams/account.role') }}</dt><dd>{{ $role }}</dd></div>
+                    <div><dt>{{ trans('hams/account.role') }}</dt><dd><x-hams-role :user="$user" /></dd></div>
                     <div><dt>{{ trans('hams/account.property') }}</dt><dd>{{ $property ? $property->name.' · '.$property->property_code : trans('hams/account.no_property') }}</dd></div>
                 </dl>
                 <small>{{ trans('hams/account.managed_by_admin') }}</small>

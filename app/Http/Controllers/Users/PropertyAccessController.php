@@ -148,6 +148,7 @@ class PropertyAccessController extends Controller
     {
         $user = $this->account($userId);
         $role = $request->input('role');
+        $extra = $user->hamsExtraWork();
 
         // The checks run inside the transaction so the last-Property-Admin check holds its row locks.
         $error = DB::transaction(function () use ($user, $role, $request) {
@@ -163,7 +164,7 @@ class PropertyAccessController extends Controller
             return redirect()->route('hams.access.index')->with('error', $error);
         }
 
-        return redirect()->route('hams.access.index')->with('success', trans('hams.role_changed', ['name' => $user->full_name, 'role' => trans('hams.roles.'.$role)]));
+        return redirect()->route('hams.access.index')->with('success', $this->roleChangedMessage($user, $role, $extra));
     }
 
     /**

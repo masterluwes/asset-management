@@ -122,7 +122,7 @@
                             {{-- A Super Admin moves people up to Property Admin or a Property Admin down to Staff, only within a property. --}}
                             @if ($account->hamsRole() !== 'system' && $account->companies->isNotEmpty())
                                 @php($fromPropertyAdmin = $account->hamsRole() === 'property')
-                                <x-hams-role-change :for="$account->id"
+                                <x-hams-role-change :for="$account->id" :extra="$account->hamsExtraWork()"
                                     :role="$fromPropertyAdmin ? 'staff' : 'property'"
                                     :action="route('hams.access.role', $account)"
                                     :effect="trans($fromPropertyAdmin ? 'hams.role_effects.property_to_staff' : 'hams.role_effects.to_property', ['name' => $account->full_name, 'property' => $account->companies->pluck('name')->join(', ')])" />
