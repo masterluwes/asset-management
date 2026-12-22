@@ -272,7 +272,8 @@ class HamsLocationController extends Controller
             $old = $this->room($property, $room, true);
             $name = $data['name'] ?: $old->hams_room_number;
             $outOfService = $data['status'] === 'out_of_service';
-            $class = ($data['room_class_id'] ?? null) ? (int) $data['room_class_id'] : null;
+            // A form without the class field (such as a quick status change) keeps the room's class.
+            $class = ! array_key_exists('room_class_id', $data) ? $old->hams_room_class_id : (($data['room_class_id'] ?? null) ? (int) $data['room_class_id'] : null);
             $before = ['name' => $old->name, 'out_of_service' => (bool) $old->hams_out_of_service, 'class' => self::className($old->hams_room_class_id)];
             $after = ['name' => $name, 'out_of_service' => $outOfService, 'class' => self::className($class)];
             if ($before === $after) {

@@ -222,29 +222,42 @@ class HamsAssetController extends Controller
         // Each room gets every model the class holds, as many as its quantity, in room order.
         $plan = $rooms->flatMap(fn ($room) => $items->flatMap(fn ($item) => array_fill(0, (int) $item->quantity, ['room' => $room, 'model' => (int) $item->model_id])));
         $tagged = fn (bool $lock) => $this->tagPlan($property, $plan, $prefixes, $lock);
+        // Everything the preview showed: each room, model and tag, plus the department and purchase details.
+        $fingerprint = fn ($rows) => hash('sha256', json_encode([Arr::only($data, ['room_class_id', 'department_id', 'purchase_date', 'supplier', 'order_number']),
+            $rows->map(fn ($row) => [$row['room']->id, $row['model'], $row['tag']])->all()]));
+        $confirmed = $request->input('confirmed');
 
-        $token = $data['room_class_id'].':'.$rooms->pluck('id')->implode(',');
-        if ($request->input('confirmed') !== $token) {
-            return back()->withInput()->with('classPreview', [
-                'token' => $token,
-                'rooms' => $rooms->count(),
-                'assets' => $plan->count(),
-                'floors' => $tagged(false)->groupBy(fn ($row) => $row['room']->floor)
-                    ->map(fn ($rows) => $rows->groupBy(fn ($row) => $row['room']->hams_room_number)->map(fn ($roomRows) => $roomRows->pluck('tag')->all())->all())->all(),
-            ]);
-        }
-
-        DB::transaction(function () use ($property, $data, $tagged) {
+        // Checked again inside the save, with the tags locked: anything different from the preview (another press of
+        // Register, a changed class or field) saves nothing and shows a new preview.
+        $saved = is_string($confirmed) && DB::transaction(function () use ($property, $data, $tagged, $fingerprint, $confirmed) {
+            $rows = $tagged(true);
+            if (! hash_equals($fingerprint($rows), $confirmed)) {
+                return false;
+            }
             $status = self::inUseStatus();
             $details = [];
-            foreach ($tagged(true) as $row) {
+            foreach ($rows as $row) {
                 $details[$row['model']] ??= self::detailColumns($property, ['model_id' => $row['model']] + $data);
                 $this->createAsset($property, [
                     'asset_tag' => $row['tag'], 'model_id' => $row['model'], 'status_id' => $status, 'hams_department_id' => $data['department_id'],
                     'location_id' => $row['room']->id, 'rtd_location_id' => $row['room']->id,
                 ] + $details[$row['model']]);
             }
+
+            return true;
         });
+        if (! $saved) {
+            $rows = $tagged(false);
+
+            return back()->withInput()->with('classPreview', [
+                'token' => $fingerprint($rows),
+                'changed' => is_string($confirmed),
+                'rooms' => $rooms->count(),
+                'assets' => $plan->count(),
+                'floors' => $rows->groupBy(fn ($row) => $row['room']->floor)
+                    ->map(fn ($floorRows) => $floorRows->groupBy(fn ($row) => $row['room']->hams_room_number)->map(fn ($roomRows) => $roomRows->pluck('tag')->all())->all())->all(),
+            ]);
+        }
 
         return to_route('hams.assets.index')->with('success', trans('hams/room-classes.registered', self::classCounts($plan->count(), $rooms->count())));
     }
@@ -260,8 +273,8 @@ class HamsAssetController extends Controller
             'rooms' => trans_choice('hams/room-classes.room_count', $rooms, ['count' => $rooms])];
     }
 
-    /** Most assets one registration by room class may create. */
-    private const MAX_CLASS_ASSETS = 1000;
+    /** Most assets one registration by room class may create; about 500 save in 10 seconds, well inside a request's time limit. */
+    private const MAX_CLASS_ASSETS = 500;
 
     /** The property's rooms of a class, with their floor's name, in floor and room order. */
     private function classRooms(int $property, int $class): \Illuminate\Support\Collection

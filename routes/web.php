@@ -1132,6 +1132,7 @@ Route::middleware(['auth'])->prefix('floors-and-rooms/room-classes')->name('hams
         Route::post('/', 'store')->name('store');
         Route::post('starter', 'starter')->name('starter');
         Route::patch('{roomClass}', 'update')->where('roomClass', '[0-9]{1,18}')->name('update');
+        Route::delete('{roomClass}', 'destroy')->where('roomClass', '[0-9]{1,18}')->name('destroy');
         Route::post('{roomClass}/items', 'setItem')->where('roomClass', '[0-9]{1,18}')->name('items');
     });
 // Departments of the signed-in Property Admin's property (TI2-180); Snipe-IT's own pages keep /departments.

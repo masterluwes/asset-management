@@ -70,10 +70,28 @@ class HamsRoomClassController extends Controller
     {
         $property = $this->propertyId(['property']);
         $this->roomClass($property, $roomClass);
-        $name = $this->validName($request, $property, $roomClass);
+        // Its own error bag, so a taken name shows beside this class's rename field and not on the Add field.
+        $name = $this->validName($request, $property, $roomClass, 'rename');
         DB::table('hams_room_classes')->where('id', $roomClass)->update(['name' => $name, 'updated_at' => now()]);
 
         return back()->with('success', trans('hams/room-classes.saved', ['name' => $name]));
+    }
+
+    /** Removes a class no room uses, with its list of models. */
+    public function destroy(int $roomClass): RedirectResponse
+    {
+        $property = $this->propertyId(['property']);
+        $class = $this->roomClass($property, $roomClass);
+        DB::transaction(function () use ($property, $class) {
+            if (DB::table('locations')->where('company_id', $property)->where('hams_type', 'room')->whereNull('deleted_at')
+                ->where('hams_room_class_id', $class->id)->lockForUpdate()->exists()) {
+                throw ValidationException::withMessages(['class' => trans('hams/room-classes.in_use', ['name' => $class->name])]);
+            }
+            DB::table('hams_room_class_items')->where('room_class_id', $class->id)->delete();
+            DB::table('hams_room_classes')->where('id', $class->id)->delete();
+        });
+
+        return back()->with('success', trans('hams/room-classes.removed', ['name' => $class->name]));
     }
 
     /** Sets how many of a model the class holds; 0 takes the model off the list. */
@@ -136,12 +154,12 @@ class HamsRoomClassController extends Controller
         return self::classes($property)->where('id', $id)->first(['id', 'name']) ?? abort(404);
     }
 
-    private function validName(Request $request, int $property, ?int $except = null): string
+    private function validName(Request $request, int $property, ?int $except = null, string $bag = 'default'): string
     {
         $request->merge(['name' => is_string($request->input('name')) ? preg_replace('/\s+/', ' ', trim($request->input('name'))) : $request->input('name')]);
-        $name = $request->validate(['name' => ['required', 'string', 'max:50']])['name'];
+        $name = $request->validateWithBag($bag, ['name' => ['required', 'string', 'max:50']])['name'];
         if (self::classes($property)->whereRaw('lower(name) = ?', [mb_strtolower($name)])->when($except, fn ($q, $id) => $q->where('id', '!=', $id))->exists()) {
-            throw ValidationException::withMessages(['name' => trans('hams/room-classes.name_taken')]);
+            throw ValidationException::withMessages(['name' => trans('hams/room-classes.name_taken')])->errorBag($bag);
         }
 
         return $name;

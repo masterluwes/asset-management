@@ -1,12 +1,14 @@
 @extends('hams.assets.layout')
 @section('title', trans('hams/room-classes.register'))
+@push('head')<script defer src="{{ asset('hams/asset-form.js') }}"></script>@endpush
 @section('crumbs')<a href="{{ route('hams.assets.index') }}">{{ trans('hams/assets.title') }}</a> / @endsection
 @section('page')
     @php
         // Errors shown beside their field are not repeated in the banner.
         $elsewhere = collect($errors->keys())->diff(['room_class_id', 'floor_ids', 'department_id', 'purchase_date', 'supplier', 'order_number']);
         $preview = session('classPreview');
-        $ticked = old('floor_ids') !== null ? array_map('strval', array_filter((array) old('floor_ids'), 'is_scalar')) : null;
+        // After a submit, only the floors that were ticked stay ticked (none, if all were unticked).
+        $ticked = old('room_class_id') !== null ? array_map('strval', array_filter((array) old('floor_ids', []), 'is_scalar')) : null;
         $value = fn (string $field) => is_string(old($field)) ? old($field) : '';
     @endphp
     @if ($elsewhere->isNotEmpty())<p class="feedback error" role="alert">{{ $errors->first($elsewhere->first()) }}</p>@endif
@@ -19,7 +21,7 @@
             <div class="property-fields">
                 <p>{{ trans('hams/room-classes.register_intro') }}</p>
                 <form method="get" action="{{ route('hams.assets.create-by-class') }}" class="inline-fields">
-                    <label>{{ trans('hams/room-classes.room_class') }} *
+                    <label>{{ trans('hams/room-classes.room_class') }}
                         <select name="class" required @error('room_class_id') aria-invalid="true" @enderror>
                             <option value="">{{ trans('hams/room-classes.choose_class') }}</option>
                             @foreach ($classes as $choice)
@@ -33,7 +35,7 @@
                 </form>
             </div>
             @if ($class)
-                <form method="post" action="{{ route('hams.assets.store-by-class') }}" class="property-fields">
+                <form method="post" action="{{ route('hams.assets.store-by-class') }}" class="property-fields" data-submit-once>
                     @csrf
                     <input type="hidden" name="room_class_id" value="{{ $class->id }}">
                     <fieldset class="form-section">
@@ -88,6 +90,7 @@
                     @if ($preview)
                         <section class="register-preview" aria-labelledby="class-preview-title">
                             <h3 id="class-preview-title">{{ trans('hams/room-classes.preview_title') }}</h3>
+                            @if ($preview['changed'] ?? false)<p class="feedback error" role="alert">{{ trans('hams/room-classes.preview_changed') }}</p>@endif
                             <p>{{ trans('hams/room-classes.preview_intro') }}</p>
                             @foreach ($preview['floors'] as $floorName => $floorRooms)
                                 <table class="preview-table">
