@@ -108,6 +108,8 @@ return [
     'email_taken' => 'This email address is already used by another account. Each email can have only one account across all properties.',
     // Invites only reach real people (TI2-174).
     'email_no_mail_server' => 'No email can be delivered to :domain. Check the spelling after the @, for example name@gmail.com, not name@gmial.com.',
+    'email_check_failed' => 'We could not check :domain just now. Please try again in a minute.',
+    'invite_row_failed' => 'Something went wrong, so no account was made for this person. Please try again.',
     'email_disposable' => ':domain is a throwaway email service, so the invite would be lost. Use the person\'s own work or personal email.',
 
     // Property Admin users and permissions screen.
@@ -144,6 +146,9 @@ return [
     'save_department' => 'Save department',
     'department_moved' => ':name is now in :department.',
     'department_not_in_property' => 'Choose a department of this person\'s property from the list.',
+    'removed_department' => 'Removed department',
+    'department_removed' => 'Your department was removed, so you cannot see or invite anyone for now. Ask your Super Admin to give you a department or the whole property.',
+    'clear_department_hint' => 'Example: Housekeeping. Choose Whole property to let them manage every department.',
     'department_needs_property' => 'Only an account of exactly one property can have a department.',
 
     // Set-password page, used both for invites and for forgotten passwords.
