@@ -25,7 +25,6 @@
         @if ($canUpload)
             <section class="panel">
                 <header class="panel-head"><h2>{{ trans('hams/assets.files_add') }}</h2></header>
-                @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
                 <form method="post" action="{{ route('hams.assets.files.store', $asset->id) }}" enctype="multipart/form-data" class="property-fields">
                     @csrf
                     <label>{{ trans('hams/assets.files_choose_label') }}
@@ -36,6 +35,7 @@
                     <label>{{ trans('hams/assets.files_notes') }}
                         <input name="notes" maxlength="500" value="{{ (is_string(old('notes')) ? old('notes') : '') }}">
                         <small>{{ trans('hams/assets.files_notes_hint') }}</small>
+                        @error('notes')<span class="error">{{ $message }}</span>@enderror
                     </label>
                     <button class="button primary">{{ trans('hams/assets.files_submit') }}</button>
                 </form>

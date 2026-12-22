@@ -3,7 +3,7 @@
 @section('title', trans('hams/assets.edit'))
 @section('crumbs')<a href="{{ route('hams.assets.show', $asset->id) }}">{{ $asset->asset_tag }}</a> / @endsection
 @section('page')
-    @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+    @if ($errors->any() && ! $errors->hasAny(['serial', 'status_id', 'category_id', 'model_id', 'department_id', 'purchase_date', 'installed_on', 'purchase_cost', 'order_number', 'supplier', 'warranty_months', 'photo']))<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
     <section class="panel register-panel">
         <header class="panel-head"><h2>{{ trans('hams/assets.details') }}</h2></header>
         <form method="post" action="{{ route('hams.assets.update', $asset->id) }}" class="property-fields" enctype="multipart/form-data">

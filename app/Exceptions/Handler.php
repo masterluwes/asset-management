@@ -31,6 +31,7 @@ use Livewire\Exceptions\PublicPropertyNotFoundException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -236,6 +237,11 @@ class Handler extends ExceptionHandler
         // This is traaaaash but it handles models that are not found while using route model binding :(
         // The only alternative is to set that at *each* route, which is crazypants
         if ($e instanceof ModelNotFoundException) {
+            // HAMS: these accounts can't open Snipe-IT's lists, so the redirect below would say "no access".
+            if (in_array($request->user()?->hamsRole(), ['property', 'staff', 'maintenance'], true)) {
+                return $this->render($request, new NotFoundHttpException('', $e));
+            }
+
             $ids = $e->getIds();
 
             if (in_array('bulkedit', $ids, true)) {

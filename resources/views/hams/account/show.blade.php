@@ -2,7 +2,7 @@
 @section('title', trans('hams/account.title'))
 @section('crumbs')@endsection
 @section('page')
-    @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+    @if ($errors->any() && ! $errors->hasAny(['first_name', 'mobile', 'current_password', 'password', 'email', 'email_password']))<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
     <p class="location-intro">{{ trans('hams/account.intro') }}</p>
 
     <div class="account-grid">

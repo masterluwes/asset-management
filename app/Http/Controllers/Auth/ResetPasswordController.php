@@ -51,7 +51,7 @@ class ResetPasswordController extends Controller
         return [
             'token' => 'required',
             'username' => 'required',
-            'password' => 'confirmed|'.Setting::passwordComplexityRulesSaving('store'),
+            'password' => 'confirmed|'.Setting::newPasswordRules(),
         ];
     }
 

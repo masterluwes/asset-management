@@ -100,7 +100,7 @@ class HamsLocationController extends Controller
     public function storeFloor(Request $request): RedirectResponse
     {
         $property = $this->propertyId(self::MANAGERS);
-        $data = $this->floorFields($request);
+        $data = $this->floorFields($request, $property);
         DB::transaction(function () use ($property, $data) {
             $id = DB::table('locations')->insertGetId([
                 'name' => $data['name'], 'hams_type' => 'floor', 'hams_sort_order' => $data['sort_order'],
@@ -115,7 +115,7 @@ class HamsLocationController extends Controller
     public function updateFloor(Request $request, int $floor): RedirectResponse
     {
         $property = $this->propertyId(self::MANAGERS);
-        $data = $this->floorFields($request);
+        $data = $this->floorFields($request, $property, $floor);
         DB::transaction(function () use ($property, $floor, $data) {
             $old = $this->floor($property, $floor, true);
             $before = ['name' => $old->name, 'sort_order' => (int) $old->hams_sort_order];
@@ -148,13 +148,19 @@ class HamsLocationController extends Controller
     /**
      * @return array{name: string, sort_order: int}
      */
-    private function floorFields(Request $request): array
+    private function floorFields(Request $request, int $property, ?int $ignore = null): array
     {
         $request->merge(['name' => is_string($request->name) ? trim($request->name) : $request->name]);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:50'],
             'sort_order' => ['required', 'integer', 'min:0', 'max:999'],
         ]);
+        // Two floors with one name would make every room and asset list ambiguous.
+        $taken = DB::table('locations')->where('company_id', $property)->where('hams_type', 'floor')->whereNull('deleted_at')
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($data['name'])])->when($ignore, fn ($query) => $query->where('id', '!=', $ignore))->exists();
+        if ($taken) {
+            throw ValidationException::withMessages(['name' => trans('hams/locations.floor_exists', ['name' => $data['name']])]);
+        }
 
         return ['name' => $data['name'], 'sort_order' => (int) $data['sort_order']];
     }
@@ -168,11 +174,11 @@ class HamsLocationController extends Controller
         ]);
         $data = $request->validate([
             'floor_id' => ['required', 'integer'],
-            'number' => ['required', 'string', 'max:20', 'regex:/^[A-Za-z0-9 -]+$/D'],
+            'number' => ['required', 'string', 'max:20', 'regex:/^[A-Za-z0-9 -]+$/D', 'not_regex:/^[0 -]+$/D'],
             'name' => ['nullable', 'string', 'max:100'],
             'type' => ['required', Rule::in(self::ROOM_TYPES)],
             'room_class_id' => HamsRoomClassController::rule($property),
-        ], ['number.regex' => trans('hams/locations.number_format'), 'room_class_id.*' => trans('hams/room-classes.class_invalid')]);
+        ], ['number.regex' => trans('hams/locations.number_format'), 'number.not_regex' => trans('hams/locations.room_zero'), 'room_class_id.*' => trans('hams/room-classes.class_invalid')]);
 
         DB::transaction(function () use ($property, $data) {
             $floor = $this->floor($property, (int) $data['floor_id'], true);
@@ -193,12 +199,12 @@ class HamsLocationController extends Controller
         $property = $this->propertyId(self::MANAGERS);
         $data = $request->validate([
             'floor_id' => ['required', 'integer'],
-            'from' => ['required', 'integer', 'min:0', 'max:99999'],
-            'to' => ['required', 'integer', 'min:0', 'max:99999', 'gte:from', 'lte:'.((int) $request->from + self::RANGE_LIMIT - 1)],
+            'from' => ['required', 'integer', 'min:1', 'max:99999'],
+            'to' => ['required', 'integer', 'min:1', 'max:99999', 'gte:from', 'lte:'.((int) $request->from + self::RANGE_LIMIT - 1)],
             'type' => ['required', Rule::in(self::ROOM_TYPES)],
             'room_class_id' => HamsRoomClassController::rule($property),
             'confirm' => ['sometimes', 'boolean'],
-        ], ['to.lte' => trans('hams/locations.range_limit', ['count' => self::RANGE_LIMIT]), 'room_class_id.*' => trans('hams/room-classes.class_invalid')]);
+        ], ['to.lte' => trans('hams/locations.range_limit', ['count' => self::RANGE_LIMIT]), 'from.min' => trans('hams/locations.room_zero'), 'to.min' => trans('hams/locations.room_zero'), 'room_class_id.*' => trans('hams/room-classes.class_invalid')]);
         $floor = $this->floor($property, (int) $data['floor_id']);
         $numbers = array_map('strval', range((int) $data['from'], (int) $data['to']));
 

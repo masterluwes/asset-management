@@ -2,7 +2,7 @@
 @section('title', trans('hams/assets.request_model'))
 @section('crumbs')<a href="{{ route('hams.assets.create') }}">{{ trans('hams/assets.register') }}</a> / @endsection
 @section('page')
-    @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+    @if ($errors->any() && ! $errors->hasAny(['model']))<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
     <section class="panel register-panel">
         <header class="panel-head"><h2>{{ trans('hams/assets.request_model') }}</h2></header>
         <form method="post" action="{{ route('hams.assets.request-model.send') }}" class="property-fields">
