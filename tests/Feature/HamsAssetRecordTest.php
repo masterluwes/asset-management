@@ -93,7 +93,10 @@ class HamsAssetRecordTest extends TestCase
 
     private function edit(array $changes = []): array
     {
-        return $changes + ['model_id' => $this->television, 'status_id' => $this->storage, 'serial' => 'SN-1', 'version' => $this->version()];
+        $data = $changes + ['model_id' => $this->television, 'status_id' => $this->storage, 'serial' => 'SN-1', 'version' => $this->version()];
+
+        // The model is picked from its category (TI2-181).
+        return $data + ['category_id' => is_numeric($data['model_id']) ? DB::table('models')->where('id', $data['model_id'])->value('category_id') : null];
     }
 
     public function test_page_renders()

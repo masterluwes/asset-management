@@ -16,15 +16,23 @@
                     <div><dt>{{ trans('hams/assets.asset') }}</dt><dd>{{ $asset->name ?: $asset->model }}</dd></div>
                     <div><dt>{{ trans('hams/assets.model') }}</dt><dd>{{ $asset->model }}</dd></div>
                     <div><dt>{{ trans('hams/assets.type') }}</dt><dd>{{ $asset->type }}</dd></div>
-                    <div><dt>{{ trans('hams/departments.department') }}</dt><dd>{{ $asset->department ?: '—' }}</dd></div>
+                    @include('hams.assets.department-row', ['department' => $asset->department])
                     <div><dt>{{ trans('hams/assets.location') }}</dt><dd>{{ $asset->room ? $asset->floor.' · '.$asset->room : trans('hams/assets.not_placed') }}@if ($asset->room && $asset->room_name !== $asset->room)<small class="room-name">{{ $asset->room_name }}</small>@endif</dd></div>
                     <div><dt>{{ trans('hams/assets.serial') }}</dt><dd>{{ $asset->serial ?: '—' }}</dd></div>
                     <div><dt>{{ trans('hams/assets.old_label') }}</dt><dd>{{ $asset->hams_old_label ?: '—' }}</dd></div>
+                    @foreach ($specs as $specName => $specValue)
+                        <div><dt>{{ $specName }}</dt><dd>{{ ($specValue ?? '') !== '' ? $specValue : '—' }}</dd></div>
+                    @endforeach
                     <div><dt>{{ trans('hams/assets.purchase_date') }}</dt><dd>{{ $asset->purchase_date ? substr($asset->purchase_date, 0, 10) : '—' }}</dd></div>
                     <div><dt>{{ trans('hams/assets.cost') }}</dt><dd>{{ $asset->purchase_cost !== null ? $snipeSettings->default_currency.' '.number_format((float) $asset->purchase_cost, 2) : '—' }}</dd></div>
                     <div><dt>{{ trans('hams/assets.supplier') }}</dt><dd>{{ $asset->supplier ?: '—' }}</dd></div>
                     <div><dt>{{ trans('hams/assets.warranty') }}</dt><dd>{{ $asset->warranty_months !== null ? trans_choice('hams/assets.warranty_value', $asset->warranty_months, ['count' => $asset->warranty_months]) : '—' }}</dd></div>
+                    <div><dt>{{ trans('hams/assets.order_number') }}</dt><dd>{{ $asset->order_number ?: '—' }}</dd></div>
+                    <div><dt>{{ trans('hams/assets.installed_on') }}</dt><dd>{{ $asset->hams_installed_on ? substr($asset->hams_installed_on, 0, 10) : '—' }}</dd></div>
                     <div><dt>{{ trans('hams/assets.notes') }}</dt><dd>{{ $asset->notes ?: '—' }}</dd></div>
+                    @if ($asset->image)
+                        <div><dt>{{ trans('hams/assets.photo') }}</dt><dd><img src="{{ Storage::disk('public')->url(\App\Enums\FileStorage::Assets->publicPath().$asset->image) }}" alt="{{ trans('hams/assets.photo_alt', ['tag' => $asset->asset_tag]) }}" width="240" style="max-width:100%;height:auto"></dd></div>
+                    @endif
                 </dl>
                 @unless ($asset->retired)
                     <div class="filter-actions pad">

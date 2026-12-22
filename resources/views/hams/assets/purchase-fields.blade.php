@@ -1,18 +1,30 @@
-{{-- TI2-181: purchase details, as on Snipe-IT's asset form. $asset is set when editing. --}}
+{{-- TI2-181: the Purchase group of the asset forms, as on Snipe-IT's asset form. $asset is set when editing. --}}
 @php
     $value = fn (string $field, $current = null) => is_string(old($field)) ? old($field) : $current;
     $current = $asset ?? null;
+    // Registering needs a purchase date; an edit keeps it required once the asset has one.
+    $dateRequired = ! $current || $current->purchase_date;
 @endphp
-<fieldset class="purchase-fields">
-    <legend>{{ trans('hams/assets.purchase') }}</legend>
+<fieldset class="form-section">
+    <legend>{{ trans('hams/assets.group_purchase') }}</legend>
+    <small>{{ trans('hams/assets.group_purchase_hint') }}</small>
     <div class="formgrid">
         <label>{{ trans('hams/assets.purchase_date') }}
-            <input type="date" name="purchase_date" max="{{ now()->toDateString() }}" value="{{ $value('purchase_date', $current?->purchase_date ? substr($current->purchase_date, 0, 10) : null) }}" @error('purchase_date') aria-invalid="true" @enderror>
+            <input type="date" name="purchase_date" max="{{ now()->toDateString() }}" @required($dateRequired) value="{{ $value('purchase_date', $current?->purchase_date ? substr($current->purchase_date, 0, 10) : null) }}" @error('purchase_date') aria-invalid="true" @enderror>
+            <small>{{ trans('hams/assets.purchase_date_hint') }}</small>
             @error('purchase_date')<span class="error">{{ $message }}</span>@enderror
+        </label>
+        <label>{{ trans('hams/assets.installed_on') }}
+            <input type="date" name="installed_on" max="{{ now()->toDateString() }}" value="{{ $value('installed_on', $current?->hams_installed_on ? substr($current->hams_installed_on, 0, 10) : null) }}" @error('installed_on') aria-invalid="true" @enderror>
+            @error('installed_on')<span class="error">{{ $message }}</span>@enderror
         </label>
         <label>{{ trans('hams/assets.purchase_cost', ['currency' => $snipeSettings->default_currency]) }}
             <input type="number" name="purchase_cost" min="0" step="0.01" inputmode="decimal" value="{{ $value('purchase_cost', $current?->purchase_cost) }}" @error('purchase_cost') aria-invalid="true" @enderror>
             @error('purchase_cost')<span class="error">{{ $message }}</span>@enderror
+        </label>
+        <label>{{ trans('hams/assets.order_number') }}
+            <input name="order_number" maxlength="191" autocomplete="off" value="{{ $value('order_number', $current?->order_number) }}" @error('order_number') aria-invalid="true" @enderror>
+            @error('order_number')<span class="error">{{ $message }}</span>@enderror
         </label>
         <label>{{ trans('hams/assets.supplier') }}
             <input name="supplier" maxlength="255" list="hams-suppliers" autocomplete="off" value="{{ $value('supplier', $current?->supplier) }}" @error('supplier') aria-invalid="true" @enderror>
@@ -25,4 +37,10 @@
             @error('warranty_months')<span class="error">{{ $message }}</span>@enderror
         </label>
     </div>
+    <label>{{ trans('hams/assets.photo') }}
+        <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" @error('photo') aria-invalid="true" @enderror>
+        <small>{{ trans($current?->image ? 'hams/assets.photo_replace_hint' : 'hams/assets.photo_hint') }}</small>
+        @if (session('preview.photo'))<small>{{ trans('hams/assets.photo_kept') }}</small>@endif
+        @error('photo')<span class="error">{{ $message }}</span>@enderror
+    </label>
 </fieldset>

@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\FileStorage;
 use App\Http\Traits\ResolvesHamsProperty;
 use App\Models\Asset;
+use App\Models\CustomFieldset;
 use App\Models\Statuslabel;
 use App\Models\User;
 use App\Notifications\HamsModelRequestNotification;
@@ -11,6 +13,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -42,15 +46,36 @@ class HamsAssetController extends Controller
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
             'nextNumbers' => $this->lastNumbers($property),
             'suppliers' => self::supplierNames($property),
-            'models' => self::models()->leftJoin('manufacturers', 'manufacturers.id', '=', 'models.manufacturer_id')
-                ->orderBy('categories.name')->orderBy('models.name')
-                ->get(['models.id', 'models.name', 'categories.name as type', 'categories.hams_code as type_code', 'manufacturers.name as maker']),
+            ...self::modelChoices(),
             'floors' => (clone $rooms)->where('hams_type', 'floor')->orderBy('hams_sort_order')->orderBy('name')->get(['id', 'name']),
             'rooms' => $rooms->where('hams_type', 'room')->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key')
                 ->get(['id', 'parent_id', 'hams_room_number', 'name', 'hams_out_of_service']),
             'departments' => HamsDepartmentController::choices($property)->orderBy('name')->get(['id', 'name', 'hams_code', 'hams_active']),
             'listRoute' => $this->listRoute(),
         ]);
+    }
+
+    /**
+     * Categories, their models and the models' spec fields, for the asset forms' model picker (TI2-181).
+     *
+     * @return array{categories: \Illuminate\Support\Collection, models: \Illuminate\Support\Collection, specSets: array<int, \Illuminate\Support\Collection>}
+     */
+    public static function modelChoices(): array
+    {
+        $models = self::models()->leftJoin('manufacturers', 'manufacturers.id', '=', 'models.manufacturer_id')
+            ->orderBy('categories.name')->orderBy('models.name')
+            ->get(['models.id', 'models.name', 'models.category_id', 'models.fieldset_id', 'categories.name as type',
+                'categories.hams_code as type_code', 'manufacturers.name as maker']);
+        $specSets = [];
+        foreach ($models->pluck('id', 'fieldset_id')->filter() as $fieldset => $model) {
+            $specSets[$fieldset] = self::specFields($model);
+        }
+
+        return [
+            'categories' => $models->unique('category_id')->map(fn ($model) => (object) ['id' => $model->category_id, 'name' => $model->type])->values(),
+            'models' => $models,
+            'specSets' => $specSets,
+        ];
     }
 
     /**
@@ -61,9 +86,9 @@ class HamsAssetController extends Controller
     {
         $property = $this->managedProperty();
         $request->merge(array_map(fn ($value) => is_string($value) ? trim($value) : $value,
-            $request->only('name', 'serial', 'old_label', 'notes', 'supplier', 'purchase_cost')));
+            $request->only('name', 'serial', 'old_label', 'notes', 'supplier', 'purchase_cost', 'order_number')));
+        [$details, $specNames] = self::detailRules($request, true);
         $data = $request->validate([
-            'model_id' => self::modelRule(),
             // Required: the tag contains the department code (TI2-182).
             'department_id' => ['required', ...array_slice(HamsDepartmentController::rule($property, $request->input('department_id')), 1)],
             'room_ids' => ['required', 'array', 'max:'.self::MAX_ROOMS],
@@ -71,8 +96,8 @@ class HamsAssetController extends Controller
             'serial' => ['nullable', 'string', 'max:191'],
             'old_label' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:2000'],
-            ...self::purchaseRules(),
-        ], array_map('trans', self::MESSAGES + ['room_ids.*' => 'hams/assets.room_invalid', 'department_id.*' => 'hams/departments.invalid']));
+            ...$details,
+        ], array_map('trans', self::MESSAGES + ['room_ids.*' => 'hams/assets.room_invalid', 'department_id.*' => 'hams/departments.invalid']), $specNames);
         $rooms = $this->chosenRooms($property, $data['room_ids']);
         if (count($rooms) > 1 && (($data['serial'] ?? '') !== '' || ($data['old_label'] ?? '') !== '')) {
             throw ValidationException::withMessages(['serial' => trans('hams/assets.serial_one_room')]);
@@ -81,19 +106,33 @@ class HamsAssetController extends Controller
         $prefix = $this->tagPrefix($property, (int) $data['department_id'], (int) $data['model_id']);
 
         $roomIds = $rooms->keys()->sort()->implode(',');
+        // A photo held from a preview is used only to confirm that preview; a new photo replaces it.
+        $photo = $request->session()->pull(self::HELD_PHOTO);
+        if ($photo && ($request->hasFile('photo') || $request->input('confirmed') !== $roomIds)) {
+            Storage::disk('local')->delete($photo['path']);
+            $photo = null;
+        }
+        if ($request->hasFile('photo')) {
+            $photo = ['path' => $request->file('photo')->store('app/hams-photos', 'local'), 'extension' => $request->file('photo')->extension()];
+        }
         if (count($rooms) > 1 && $request->input('confirmed') !== $roomIds) {
+            if ($photo) {
+                $request->session()->put(self::HELD_PHOTO, $photo);
+            }
             $tags = $this->nextTags($property, $prefix, count($rooms));
 
             return back()->withInput()->with('preview', [
                 'rooms' => $roomIds,
                 'rows' => $rooms->values()->map(fn ($room, $i) => ['room' => $room, 'tag' => $tags[$i]])->all(),
+                'photo' => (bool) $photo,
             ]);
         }
 
-        $tags = DB::transaction(function () use ($property, $data, $rooms, $prefix) {
+        $photoContents = $photo && Storage::disk('local')->exists($photo['path']) ? Storage::disk('local')->get($photo['path']) : null;
+        $tags = DB::transaction(function () use ($property, $data, $rooms, $prefix, $photo, $photoContents) {
             $tags = $this->nextTags($property, $prefix, count($rooms), true);
             $status = self::inUseStatus();
-            $purchase = self::purchaseColumns($property, $data);
+            $details = self::detailColumns($property, $data);
             foreach ($rooms->keys()->values() as $i => $room) {
                 $asset = new Asset;
                 $asset->forceFill([
@@ -103,7 +142,9 @@ class HamsAssetController extends Controller
                     'name' => ($data['name'] ?? null) ?: null, 'serial' => ($data['serial'] ?? null) ?: null,
                     'hams_old_label' => ($data['old_label'] ?? null) ?: null, 'notes' => ($data['notes'] ?? null) ?: null,
                     'created_by' => auth()->id(),
-                ] + $purchase);
+                    // Each asset gets its own copy, so replacing one asset's photo never removes another's.
+                    'image' => $photoContents !== null ? self::savePhoto($photoContents, $photo['extension']) : null,
+                ] + $details);
                 if (! $asset->save()) {
                     throw ValidationException::withMessages($asset->getErrors()->toArray());
                 }
@@ -112,11 +153,20 @@ class HamsAssetController extends Controller
 
             return $tags;
         });
+        if ($photo) {
+            Storage::disk('local')->delete($photo['path']);
+        }
 
         return to_route($this->listRoute(), count($tags) === 1 ? ['q' => $tags[0]] : [])->with('success', count($tags) === 1
             ? trans('hams/assets.registered', ['tag' => $tags[0]])
             : trans('hams/assets.registered_many', ['count' => count($tags), 'first' => $tags[0], 'last' => end($tags)]));
     }
+
+    /**
+     * Session key of the photo chosen on the register form, kept from the preview of several rooms to its confirmation.
+     * shortcut: a preview that is never confirmed leaves its photo in storage/app/hams-photos; clear that folder if it grows.
+     */
+    private const HELD_PHOTO = 'hams_register_photo';
 
     /** Most rooms one registration may cover, so one request cannot create an unbounded number of assets. */
     private const MAX_ROOMS = 200;
@@ -266,6 +316,9 @@ class HamsAssetController extends Controller
     /** Validation messages shared by registration and editing; none of them names another property. */
     public const MESSAGES = [
         'model_id.*' => 'hams/assets.model_invalid',
+        'category_id.*' => 'hams/assets.category_invalid',
+        'purchase_date.required' => 'hams/assets.purchase_date_required',
+        'photo.*' => 'hams/assets.photo_invalid',
         'status_id.*' => 'hams/assets.status_invalid',
         'room_id.*' => 'hams/assets.room_invalid',
     ];
@@ -283,29 +336,72 @@ class HamsAssetController extends Controller
     }
 
     /**
-     * Purchase details shared by registration and editing (TI2-181), within Snipe-IT's own limits for assets.
+     * The asset form's details shared by registration and editing (TI2-181): the category the model is picked from,
+     * purchase details within Snipe-IT's own limits for assets, a photo, and the chosen model's spec fields.
      *
-     * @return array<string, array<int, string>>
+     * @return array{0: array<string, mixed>, 1: array<string, string>} the rules, and the spec fields' names for messages
      */
-    public static function purchaseRules(): array
+    public static function detailRules(Request $request, bool $purchaseDateRequired): array
     {
-        return [
-            'purchase_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+        $category = is_numeric($request->input('category_id')) ? (int) $request->input('category_id') : 0;
+        $rules = [
+            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where(fn ($q) => $q->where('category_type', 'asset')->whereNull('deleted_at'))],
+            // The model must be one of the chosen category's.
+            'model_id' => [...self::modelRule(), Rule::exists('models', 'id')->where('category_id', $category)],
+            'purchase_date' => [$purchaseDateRequired ? 'required' : 'nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'purchase_cost' => ['nullable', 'numeric', 'gte:0', 'max:99999999999999999.99'],
             'supplier' => ['nullable', 'string', 'max:255'],
             'warranty_months' => ['nullable', 'integer', 'between:0,240'],
+            'order_number' => ['nullable', 'string', 'max:191'],
+            'installed_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::PHOTO_KB],
         ];
+        $names = [];
+        $fieldset = self::specFieldset($request->input('model_id'));
+        $specRules = $fieldset?->validation_rules() ?? [];
+        foreach (self::specFields($request->input('model_id')) as $field) {
+            // Uniqueness needs the saved asset, so Snipe-IT checks it when the asset is saved.
+            $rules[$field->db_column] = array_values(array_filter($specRules[$field->db_column] ?? ['nullable'], fn ($rule) => $rule !== 'unique_undeleted'));
+            if ($field->element === 'listbox') {
+                // Snipe-IT does not check that a list value is one of the field's own options.
+                $rules[$field->db_column][] = Rule::in(array_keys($field->formatFieldValuesAsArray()));
+            }
+            $names[$field->db_column] = $field->name;
+        }
+
+        return [$rules, $names];
+    }
+
+    /** Largest photo, in kilobytes. */
+    private const PHOTO_KB = 5120;
+
+    /** The chosen model's Snipe-IT custom fieldset, if it has one. */
+    private static function specFieldset(mixed $model): ?CustomFieldset
+    {
+        $fieldset = is_numeric($model) ? DB::table('models')->where('id', (int) $model)->value('fieldset_id') : null;
+
+        return $fieldset ? CustomFieldset::with('fields')->find($fieldset) : null;
     }
 
     /**
-     * The asset columns for validated purchase details. A supplier name not used before is added for this property only.
+     * The model's spec fields (Snipe-IT custom fields). Encrypted ones are left out: Snipe-IT shows them to admins only.
+     *
+     * @return \Illuminate\Support\Collection<int, \App\Models\CustomField>
+     */
+    public static function specFields(mixed $model): \Illuminate\Support\Collection
+    {
+        return collect(self::specFieldset($model)?->fields)->reject(fn ($field) => (bool) $field->field_encrypted)->values();
+    }
+
+    /**
+     * The asset columns for validated details. A supplier name not used before is added for this property only.
      *
      * @param  array<string, mixed>  $data
-     * @return array{purchase_date: ?string, purchase_cost: mixed, warranty_months: ?int, supplier_id: ?int}
+     * @return array<string, mixed>
      */
-    public static function purchaseColumns(int $property, array $data): array
+    public static function detailColumns(int $property, array $data): array
     {
-        $blank = fn (string $field) => ($data[$field] ?? '') === '';
+        $blank = fn (string $field) => ($data[$field] ?? '') === '' || ($data[$field] ?? []) === [];
         $supplier = $blank('supplier') ? null : DB::table('suppliers')->where('hams_company_id', $property)->whereNull('deleted_at')
             ->whereRaw('lower(name) = ?', [mb_strtolower($data['supplier'])])->value('id');
         if (! $blank('supplier') && ! $supplier) {
@@ -313,13 +409,30 @@ class HamsAssetController extends Controller
             $supplier = DB::table('suppliers')->insertGetId(['name' => $data['supplier'], 'hams_company_id' => $property,
                 'created_by' => auth()->id(), 'created_at' => now(), 'updated_at' => now()]);
         }
-
-        return [
+        $columns = [
             'purchase_date' => $blank('purchase_date') ? null : $data['purchase_date'],
             'purchase_cost' => $blank('purchase_cost') ? null : $data['purchase_cost'],
             'warranty_months' => $blank('warranty_months') ? null : (int) $data['warranty_months'],
             'supplier_id' => $supplier ? (int) $supplier : null,
+            'order_number' => $blank('order_number') ? null : $data['order_number'],
+            'hams_installed_on' => $blank('installed_on') ? null : $data['installed_on'],
         ];
+        foreach (self::specFields($data['model_id']) as $field) {
+            $value = $data[$field->db_column] ?? null;
+            // Checkbox fields send a list; Snipe-IT keeps it as one comma-separated value.
+            $columns[$field->db_column] = $blank($field->db_column) ? null : (is_array($value) ? implode(', ', $value) : $value);
+        }
+
+        return $columns;
+    }
+
+    /** Saves a photo where Snipe-IT keeps asset images, so its own pages show it too, and returns the file name. */
+    public static function savePhoto(string $contents, string $extension): string
+    {
+        $name = 'hams-'.Str::random(24).'.'.$extension;
+        Storage::disk('public')->put(FileStorage::Assets->publicPath().$name, $contents);
+
+        return $name;
     }
 
     /** The property's supplier names, suggested on the asset forms. */
