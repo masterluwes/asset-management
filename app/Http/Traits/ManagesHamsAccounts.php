@@ -137,7 +137,8 @@ trait ManagesHamsAccounts
 
     private function sendInvite(User $user): void
     {
-        $user->notify(new WelcomeNotification($user));
+        // Sent now, even with a real queue: a failed email must undo the account in the caller's transaction.
+        $user->notifyNow(new WelcomeNotification($user));
         $this->log($user, ActionType::Invited);
     }
 
