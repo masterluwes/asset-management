@@ -120,12 +120,25 @@ class HamsLocationTest extends TestCase
         $this->patch("/floors-and-rooms/floors/$ground", ['name' => 'Ground', 'sort_order' => 1])->assertSessionHasNoErrors();
         $this->assertSame(1, DB::table('locations')->where('hams_type', 'floor')->where('name', 'Ground')->count());
 
+        // The message sits beside the field of the form that was sent, once, so it's seen on a phone too.
+        $page = $this->from('/floors-and-rooms')->followingRedirects()->post('/floors-and-rooms/floors', ['_form' => 'add-floor', 'name' => 'Ground', 'sort_order' => 5])->getContent();
+        $this->assertSame(1, substr_count($page, 'already a floor called Ground'));
+        $this->assertMatchesRegularExpression('/name="_form" value="add-floor".*already a floor called Ground/s', $page);
+        // A refused rename stays in its own row, which opens; the Add floor form stays empty.
+        $page = $this->from('/floors-and-rooms')->followingRedirects()->patch("/floors-and-rooms/floors/$upper", ['_form' => "floor-$upper", 'name' => 'Ground', 'sort_order' => 2])->getContent();
+        $this->assertSame(1, substr_count($page, 'already a floor called Ground'));
+        $this->assertMatchesRegularExpression('/<details\s+open\s*>.*value="floor-'.$upper.'".*value="Ground".*already a floor called Ground/s', $page);
+        $this->assertMatchesRegularExpression('/value="add-floor">\s*<label>[^<]*<input name="name" required maxlength="50" value=""/', $page);
+
         foreach (['0', '00', '0-0'] as $number) {
             $this->post('/floors-and-rooms/rooms', ['floor_id' => $ground, 'number' => $number, 'type' => 'guest_room'])
                 ->assertSessionHasErrors(['number' => 'Room numbers start at 1, so 0 can\'t be used.']);
         }
         $this->post('/floors-and-rooms/rooms/range', ['floor_id' => $ground, 'from' => 0, 'to' => 5, 'type' => 'guest_room'])
             ->assertSessionHasErrors(['from' => 'Room numbers start at 1, so 0 can\'t be used.']);
+        $page = $this->get('/floors-and-rooms')->getContent();
+        $this->assertSame(1, substr_count($page, 'Room numbers start at 1'));
+        $this->assertMatchesRegularExpression('/name="from".*Room numbers start at 1/s', $page);
         $page = $this->from('/floors-and-rooms')->followingRedirects()->post('/floors-and-rooms/rooms', ['floor_id' => $ground, 'number' => '0', 'type' => 'guest_room'])->getContent();
         $this->assertSame(1, substr_count($page, 'Room numbers start at 1'));
         $this->room($ground, '10');

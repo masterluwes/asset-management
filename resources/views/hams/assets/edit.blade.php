@@ -3,7 +3,7 @@
 @section('title', trans('hams/assets.edit'))
 @section('crumbs')<a href="{{ route('hams.assets.show', $asset->id) }}">{{ $asset->asset_tag }}</a> / @endsection
 @section('page')
-    @if ($errors->any() && ! $errors->hasAny(['serial', 'status_id', 'category_id', 'model_id', 'department_id', 'purchase_date', 'installed_on', 'purchase_cost', 'order_number', 'supplier', 'warranty_months', 'photo']))<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+    @include('hams.partials.top-error', ['beside' => ['category_id', 'model_id', '_snipeit_*', 'name', 'status_id', 'serial', 'old_label', 'notes', 'department_id', 'purchase_date', 'installed_on', 'purchase_cost', 'order_number', 'supplier', 'warranty_months', 'photo']])
     <section class="panel register-panel">
         <header class="panel-head"><h2>{{ trans('hams/assets.details') }}</h2></header>
         <form method="post" action="{{ route('hams.assets.update', $asset->id) }}" class="property-fields" enctype="multipart/form-data">
@@ -20,7 +20,8 @@
                 <small>{{ trans('hams/assets.group_what_hint') }}</small>
                 @include('hams.assets.model-picker', ['current' => $asset])
                 <label>{{ trans('hams/assets.name') }}
-                    <input name="name" maxlength="255" value="{{ (is_string(old('name')) ? old('name') : $asset->name) }}">
+                    <input name="name" maxlength="255" value="{{ (is_string(old('name')) ? old('name') : $asset->name) }}" @error('name') aria-invalid="true" @enderror>
+                    @error('name')<span class="error">{{ $message }}</span>@enderror
                 </label>
                 <label>{{ trans('hams/assets.status') }}
                     <select name="status_id" required @error('status_id') aria-invalid="true" @enderror>
@@ -37,11 +38,13 @@
                         @error('serial')<span class="error">{{ $message }}</span>@enderror
                     </label>
                     <label>{{ trans('hams/assets.old_label') }}
-                        <input name="old_label" id="old_label" maxlength="100" value="{{ (is_string(old('old_label')) ? old('old_label') : $asset->hams_old_label) }}" autocomplete="off">
+                        <input name="old_label" id="old_label" maxlength="100" value="{{ (is_string(old('old_label')) ? old('old_label') : $asset->hams_old_label) }}" autocomplete="off" @error('old_label') aria-invalid="true" @enderror>
+                        @error('old_label')<span class="error">{{ $message }}</span>@enderror
                     </label>
                 </div>
                 <label>{{ trans('hams/assets.notes') }}
-                    <textarea name="notes" id="notes" maxlength="2000" rows="3">{{ (is_string(old('notes')) ? old('notes') : $asset->notes) }}</textarea>
+                    <textarea name="notes" id="notes" maxlength="2000" rows="3" @error('notes') aria-invalid="true" @enderror>{{ (is_string(old('notes')) ? old('notes') : $asset->notes) }}</textarea>
+                    @error('notes')<span class="error">{{ $message }}</span>@enderror
                 </label>
             </fieldset>
             <fieldset class="form-section">
