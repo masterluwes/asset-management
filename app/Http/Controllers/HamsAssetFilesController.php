@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The Files tab of an asset (TI2-185): manuals, receipts and photos. Everyone of the property may see and download
- * them; the Property Admin and Staff may add them. Files are never deleted here: each one stays with who added it and when.
+ * them; roles with that right may add them. Files are never deleted here: each one stays with who added it and when.
  * They are stored the way Snipe-IT stores asset files, so they also show in Snipe-IT's own Files tab.
  */
 class HamsAssetFilesController extends Controller
@@ -37,14 +37,14 @@ class HamsAssetFilesController extends Controller
             'originalNames' => DB::table('hams_asset_history')->where('asset_id', $record->id)->where('action', 'file_added')->pluck('changes')
                 ->map(fn ($changes) => json_decode($changes, true))
                 ->mapWithKeys(fn ($changes) => [$changes['meta']['filename'] ?? '' => $changes['File']['new'] ?? null]),
-            'canUpload' => auth()->user()->hasHamsAccess(['property', 'staff']),
+            'canUpload' => auth()->user()->hamsCan('add_files'),
             'maxSize' => \App\Helpers\Helper::file_upload_max_size_readable(),
         ]);
     }
 
     public function store(HamsAssetFileRequest $request, int $asset): RedirectResponse
     {
-        $property = $this->propertyId(['property', 'staff']);
+        $property = $this->propertyFor('add_files');
         $record = HamsAssetRecordController::asset($property, $asset);
 
         $names = [];

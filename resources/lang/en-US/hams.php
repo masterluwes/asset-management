@@ -121,7 +121,7 @@ return [
     'permissions_title' => 'Permissions',
     'extra_permissions' => 'Extra permissions',
     'base_rights' => [
-        'staff' => 'Inspect rooms',
+        'staff' => 'See the assets in each room',
         'maintenance' => 'See and update their work list',
     ],
     'permissions' => [

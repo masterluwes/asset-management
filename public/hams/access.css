@@ -53,3 +53,12 @@
 .access .row-actions .button.revoke:hover, .access .row-actions .role-change[open] > summary.revoke { background: var(--red-soft); border-color: var(--red); color: var(--red); }
 @media (min-width: 900px) { .access .sample-table td:last-child { min-width: 340px; } }
 .access .button.danger, .access .button.danger:hover { color: #fff; }
+/* What each role can do (TI2-179): one tappable row per right, with its explanation below the name. */
+.access .role-rights { display: grid; gap: 4px; }
+.access .role-rights p, .access .role-changes h3 { margin: 0 0 8px; }
+.access .role-rights label { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; padding: 8px 0; font-weight: 400; cursor: pointer; }
+.access .role-rights input[type="checkbox"] { flex: none; width: 20px; height: 20px; min-height: 0; margin: 1px 0 0; }
+.access .role-rights .hint { display: block; margin-top: 2px; }
+.access .role-rights-actions { display: flex; justify-content: flex-end; margin: 0 0 24px; }
+.access .role-changes h3 { font-size: 14px; }
+.access .role-changes ul { margin: 0 0 14px; padding-left: 20px; }

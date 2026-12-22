@@ -15,6 +15,7 @@
             <h1>{{ trans('hams.user_access') }}</h1>
             <p>{{ trans('hams.user_access_intro') }}</p>
         </div>
+        <a class="button" href="{{ route('hams.access.rights.index') }}">{{ trans('hams/role-rights.open') }}</a>
         @if (auth()->user()->hamsRole())
             <a class="button" href="{{ route('hams.workspace') }}">{{ trans('hams.back_to_workspace') }}</a>
         @else

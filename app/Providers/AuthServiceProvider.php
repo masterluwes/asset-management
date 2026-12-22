@@ -234,7 +234,7 @@ class AuthServiceProvider extends ServiceProvider
         Gate::define('manage-property-access', fn ($user) => $user->hamsRole() === 'system');
 
         // HAMS users and permissions screen: a Property Admin manages their own property's Staff and Maintenance Personnel.
-        Gate::define('manage-property-users', fn ($user) => $user->hamsRole() === 'property');
+        Gate::define('manage-property-users', fn ($user) => $user->hamsRole() === 'property' && $user->hamsCan('give_access'));
 
         // Can the user import CSVs?
         Gate::define('import', function ($user) {

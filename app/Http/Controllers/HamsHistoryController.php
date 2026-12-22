@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ActionType;
 use App\Helpers\SecurityLog;
 use App\Models\Asset;
+use App\Models\Group;
 use App\Models\Location;
 use App\Models\User;
 use Carbon\Carbon;
@@ -105,7 +106,7 @@ class HamsHistoryController extends Controller
     private function visible(string $role, ?int $property): ?Builder
     {
         $sources = match ($role) {
-            'system' => [$this->propertySetup(), $this->accounts()],
+            'system' => [$this->propertySetup(), $this->accounts(), $this->roleRights()],
             'property' => [$this->assets(), $this->locations(), $this->checklists(), $this->inspections(), $this->accounts()],
             'staff' => [$this->assets(), $this->locations(), $this->checklists(), $this->inspections()],
             default => [],
@@ -213,6 +214,20 @@ class HamsHistoryController extends Controller
             ->whereRaw('h.action_type in ('.implode(',', $types).')'), [
                 'source' => "'account'", 'entry_id' => 'h.id', 'company_id' => 'h.company_id', 'actor_id' => 'h.created_by',
                 'role' => 'h.hams_role', 'action' => 'h.action_type', 'record' => 'u.first_name', 'record_note' => 'u.last_name',
+                'changes' => 'h.log_meta', 'reason' => 'h.note', 'created_at' => 'h.created_at',
+            ]);
+    }
+
+    /**
+     * Changes to what a role can do (TI2-179). They reach every property, so only the Super Admin sees them.
+     */
+    private function roleRights(): Builder
+    {
+        return $this->source(DB::table('action_logs as h')->leftJoin('permission_groups as g', 'g.id', '=', 'h.item_id')
+            ->where('h.item_type', Group::class)->whereNull('h.deleted_at')
+            ->where('h.action_type', ActionType::RoleRightsChanged->value), [
+                'source' => "'account'", 'entry_id' => 'h.id', 'company_id' => 'h.company_id', 'actor_id' => 'h.created_by',
+                'role' => 'h.hams_role', 'action' => 'h.action_type', 'record' => 'g.name',
                 'changes' => 'h.log_meta', 'reason' => 'h.note', 'created_at' => 'h.created_at',
             ]);
     }

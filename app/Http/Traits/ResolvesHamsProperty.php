@@ -24,21 +24,30 @@ trait ResolvesHamsProperty
     }
 
     /**
-     * Property of a user who may manage assets: a Property Admin, or Staff with "Manage assets" (assets.edit).
+     * The property of a user whose role has this right (TI2-179), see User::HAMS_ROLE_RIGHTS.
+     */
+    private function propertyFor(string $right): int
+    {
+        abort_unless(auth()->user()->hamsCan($right), 403);
+
+        return $this->propertyId();
+    }
+
+    /**
+     * Property of a user who may manage assets: their role may, or they are Staff with their own "Manage assets" (assets.edit).
      */
     private function managedProperty(): int
     {
-        $property = $this->propertyId(['property', 'staff']);
         abort_unless($this->canManageAssets(), 403);
 
-        return $property;
+        return $this->propertyId();
     }
 
     private function canManageAssets(): bool
     {
         $user = auth()->user();
 
-        return $user->hamsRole() === 'property' || ($user->hasHamsAccess(['staff']) && $user->hasAccess('assets.edit'));
+        return $user->hamsCan('manage_assets') || ($user->hasHamsAccess(['staff']) && $user->hasAccess('assets.edit'));
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Helpers\PermanentRecords;
 use App\Models\Actionlog;
+use App\Models\CompanyableScope;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 
@@ -28,7 +29,8 @@ class HamsActionlogObserver
         if (! self::$hasColumn || $log->hams_role !== null) {
             return;
         }
-        $actor = $log->created_by ? User::withTrashed()->find($log->created_by) : null;
+        // Without property isolation: it hides a Super Admin, who has no property, and the entry would say "System".
+        $actor = $log->created_by ? User::withoutGlobalScope(CompanyableScope::class)->withTrashed()->find($log->created_by) : null;
         $log->hams_role = $actor ? self::roleOf($actor) : trans('hams.history.system');
     }
 
