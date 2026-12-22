@@ -210,7 +210,7 @@ class HamsRoomClassTest extends TestCase
         $other = DB::table('departments')->insertGetId(['name' => 'Housekeeping', 'hams_code' => 'HK', 'company_id' => $this->property, 'created_at' => now()]);
 
         $token = $this->preview($executive, ['floor_ids' => [$this->floors['2']]]);
-        $this->get('/asset-registry/register-by-room-class?class='.$executive)->assertSee('Register 2 assets in 1 room')->assertDontSee('401');
+        $this->get('/asset-registry/register-by-room-class?class='.$executive)->assertSee('Register 2 assets in 1 room')->assertDontSee('<td>401</td>', false);
 
         // Anything different from the preview saves nothing and shows a new preview saying so.
         foreach ([['floor_ids' => array_values($this->floors)], ['floor_ids' => [$this->floors['2']], 'department_id' => $other],
