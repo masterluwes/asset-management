@@ -84,6 +84,10 @@ td.location-actions {padding:8px}
 .asset-photo-current {max-height:120px;margin:6px 0}
 .asset-qr {display:grid;justify-items:start;gap:8px}
 .asset-qr img {image-rendering:pixelated;background:#fff;padding:6px;border:1px solid var(--line)}
+/* Phone: the four asset tabs stay on one line each, and small links are big enough to tap (44px). */
+.asset-tabs .button {white-space:nowrap}
+@media(max-width:650px){.asset-tabs {gap:6px}.asset-tabs .button {padding:8px 10px;font-size:13px}}
+.asset-facts dd a,.asset-photo a,.event strong a {display:inline-flex;align-items:center;min-height:44px}
 /* My profile (TI2-23) */
 .account-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px;align-items:start}
 .account-grid .register-panel {max-width:none}

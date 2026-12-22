@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\StorageHelper;
-use App\Http\Requests\UploadFileRequest;
+use App\Http\Requests\HamsAssetFileRequest;
 use App\Http\Traits\ResolvesHamsProperty;
 use App\Models\Asset;
 use Illuminate\Http\RedirectResponse;
@@ -33,24 +33,28 @@ class HamsAssetFilesController extends Controller
                 ->orderByDesc('action_logs.id')
                 ->get(['action_logs.id', 'action_logs.filename', 'action_logs.note', 'action_logs.created_at',
                     'users.first_name', 'users.last_name']),
+            // The name the file had when it was added; files added in Snipe-IT itself only have the stored name.
+            'originalNames' => DB::table('hams_asset_history')->where('asset_id', $record->id)->where('action', 'file_added')->pluck('changes')
+                ->map(fn ($changes) => json_decode($changes, true))
+                ->mapWithKeys(fn ($changes) => [$changes['meta']['filename'] ?? '' => $changes['File']['new'] ?? null]),
             'canUpload' => in_array(auth()->user()->hamsRole(), ['property', 'staff'], true),
             'maxSize' => \App\Helpers\Helper::file_upload_max_size_readable(),
         ]);
     }
 
-    public function store(UploadFileRequest $request, int $asset): RedirectResponse
+    public function store(HamsAssetFileRequest $request, int $asset): RedirectResponse
     {
         $property = $this->propertyId(['property', 'staff']);
         $record = HamsAssetRecordController::asset($property, $asset);
-        $request->validate(['file' => ['required', 'array', 'max:10'], 'notes' => ['nullable', 'string', 'max:500']],
-            ['file.required' => trans('hams/assets.files_choose')]);
 
         $names = [];
         foreach ($request->file('file') as $file) {
             $name = $request->handleFile(self::getMapStoragePath()['assets'], self::getMapFilePrefix()['assets'].'-'.$record->id, $file);
             $record->logUpload($name, $request->input('notes'));
-            HamsAssetRecordController::record($property, $record->id, 'file_added', ['File' => ['old' => null, 'new' => $file->getClientOriginalName()]],
-                null, $request->input('notes') ?: null);
+            HamsAssetRecordController::record($property, $record->id, 'file_added', [
+                'File' => ['old' => null, 'new' => $file->getClientOriginalName()],
+                'meta' => ['filename' => $name],
+            ], null, $request->input('notes') ?: null);
             $names[] = $file->getClientOriginalName();
         }
 

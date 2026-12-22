@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\FileStorage;
 use App\Helpers\Helper;
 use App\Helpers\SecurityLog;
 use App\Http\Requests\ImageUploadRequest;
@@ -15,6 +16,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -49,7 +51,7 @@ class HamsAssetRecordController extends Controller
             'property' => $company,
             'tagParts' => HamsAssetController::tagParts($company->property_code.'-', $record->asset_tag),
             'asset' => $details,
-            'photo' => $record->getImageUrl(),
+            'photo' => self::photoUrl($record),
             'warrantyEnds' => $warrantyEnds,
             'version' => $this->version($record),
             'canEdit' => $this->canManageAssets(),
@@ -163,7 +165,7 @@ class HamsAssetRecordController extends Controller
             'departments' => HamsDepartmentController::choices($property, $record->hams_department_id)->orderBy('name')->get(['id', 'name', 'hams_code', 'hams_active']),
             // Suppliers are shared by every property and kept by the Super Admin, like models.
             'suppliers' => DB::table('suppliers')->whereNull('deleted_at')->orderBy('name')->get(['id', 'name']),
-            'photo' => $record->image ? $record->getImageUrl() : null,
+            'photo' => self::photoUrl($record, false),
         ]);
     }
 
@@ -421,6 +423,26 @@ class HamsAssetRecordController extends Controller
     private function version(Asset $asset): string
     {
         return $asset->updated_at?->format('Y-m-d H:i:s').'#'.DB::table('hams_asset_history')->where('asset_id', $asset->id)->max('id');
+    }
+
+    /**
+     * The asset's own photo, else (on the Details tab) its model's or type's, like Snipe-IT; only a file that is
+     * really there, so a missing picture shows "No photo yet" instead of a broken image.
+     */
+    private static function photoUrl(Asset $asset, bool $withFallback = true): ?string
+    {
+        $candidates = [[FileStorage::Assets, $asset->image]];
+        if ($withFallback) {
+            $candidates[] = [FileStorage::Models, $asset->model?->image];
+            $candidates[] = [FileStorage::Categories, $asset->model?->category?->image];
+        }
+        foreach ($candidates as [$storage, $file]) {
+            if ($file && Storage::disk('public')->exists($storage->publicPath().$file)) {
+                return Storage::disk('public')->url($storage->publicPath().$file);
+            }
+        }
+
+        return null;
     }
 
     private function isRetired(Asset $asset): bool

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Helpers\Helper;
 use App\Models\AssetModel;
 use App\Models\Category;
 use App\Models\Group;
@@ -75,6 +76,13 @@ class HamsAssetPageTest extends TestCase
         $this->get("/asset-registry/$this->asset/label")->assertOk()->assertSee('MNL-01-00001');
     }
 
+    public function test_a_photo_whose_file_is_missing_shows_no_photo_instead_of_a_broken_image()
+    {
+        DB::table('models')->where('id', DB::table('assets')->where('id', $this->asset)->value('model_id'))->update(['image' => 'gone.jpg']);
+        $this->member();
+        $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('No photo yet')->assertDontSee('gone.jpg');
+    }
+
     public function test_requires_permission()
     {
         // Maintenance Personnel read everything but change nothing: no Add it links, no label, no upload.
@@ -134,11 +142,21 @@ class HamsAssetPageTest extends TestCase
 
     public function test_scanning_the_qr_code_opens_the_asset_page_after_sign_in()
     {
-        $this->get("/hardware/$this->asset")->assertRedirect('/login');
-        $this->assertSame(url("/hardware/$this->asset"), session('url.intended'));
+        $user = User::factory()->withoutCompany()->create(['username' => 'tech@hams.test', 'permissions' => '{}']);
+        $user->groups()->attach(Group::firstOrCreate(['name' => 'Maintenance Personnel'], ['permissions' => '{}']));
+        $user->companies()->attach($this->property);
 
-        $this->member('Maintenance Personnel');
+        $this->get("/hardware/$this->asset")->assertRedirect('/login');
+        $this->post('/login', ['username' => 'tech@hams.test', 'password' => 'password'])->assertRedirect(url("/hardware/$this->asset"));
         $this->get("/hardware/$this->asset")->assertRedirect(route('hams.assets.show', $this->asset));
+        $this->get(route('hams.assets.show', $this->asset))->assertOk()->assertSee('MNL-01-00001');
+
+        // Any other page, or another site, still lands on the workspace.
+        foreach (['/workspace/users', 'https://evil.example.test/hardware/1'] as $intended) {
+            $this->post('/logout');
+            $this->withSession(['url.intended' => $intended])
+                ->post('/login', ['username' => 'tech@hams.test', 'password' => 'password'])->assertRedirect(route('hams.workspace'));
+        }
     }
 
     public function test_staff_add_files_that_everyone_can_download_and_nobody_can_remove()
@@ -156,8 +174,21 @@ class HamsAssetPageTest extends TestCase
         $this->assertSame('TV manual', $log->note);
         $this->assertDatabaseHas('hams_asset_history', ['asset_id' => $this->asset, 'action' => 'file_added', 'actor_id' => $staff->id, 'reason' => 'TV manual']);
 
+        // Empty, wrong-type and too-big files are refused in plain words.
+        $tooBig = (int) ceil(Helper::file_upload_max_size() / 1024) + 1;
+        foreach ([
+            [UploadedFile::fake()->create('blank.pdf', 0), 'blank.pdf is empty.'],
+            [UploadedFile::fake()->create('setup.exe', 5), 'setup.exe is a type of file that can\'t be added.'],
+            [UploadedFile::fake()->create('scan.pdf', $tooBig), 'One of the files is too big.'],
+        ] as [$file, $message]) {
+            $this->post("/asset-registry/$this->asset/files", ['file' => [$file]])->assertSessionHasErrors('file.0');
+            $this->assertStringStartsWith($message, session('errors')->first('file.0'));
+        }
+        $this->assertSame(1, DB::table('action_logs')->where('item_id', $this->asset)->where('action_type', 'uploaded')->count());
+
         $this->member('Maintenance Personnel');
-        $this->get("/asset-registry/$this->asset/files")->assertSee($log->filename)->assertSee('TV manual');
+        // The list shows the name the file had, not the stored one.
+        $this->get("/asset-registry/$this->asset/files")->assertSee('manual.pdf')->assertDontSee('>'.$log->filename.'<', false)->assertSee('TV manual');
         $this->get("/asset-registry/$this->asset/files/$log->id")->assertOk()->assertDownload();
         $this->get("/asset-registry/$this->asset/files/999999")->assertNotFound();
 

@@ -32,7 +32,8 @@
                             @if ($supportUrl)<small class="room-name"><a href="{{ $supportUrl }}" target="_blank" rel="noopener noreferrer">{{ trans('hams/assets.support_site') }}</a></small>@endif
                         </dd>
                     </div>
-                    @include('hams.assets.fact', ['label' => trans('hams/departments.department'), 'value' => $asset->department, 'field' => 'department_id'])
+                    {{-- Wesley's department row (TI2-180) is used as soon as hams/assets/department-row.blade.php lands; until then the plain row. --}}
+                    @includeFirst(['hams.assets.department-row', 'hams.assets.fact'], ['label' => trans('hams/departments.department'), 'value' => $asset->department, 'field' => 'department_id'])
                     <div><dt>{{ trans('hams/assets.location') }}</dt><dd>{{ $asset->room ? $asset->floor.' · '.$asset->room : trans('hams/assets.not_placed') }}@if ($asset->room && $asset->room_name !== $asset->room)<small class="room-name">{{ $asset->room_name }}</small>@endif</dd></div>
                     @include('hams.assets.fact', ['label' => trans('hams/assets.old_label'), 'value' => $asset->hams_old_label, 'field' => 'old_label'])
                     @include('hams.assets.fact', ['label' => trans('hams/assets.notes'), 'value' => $asset->notes, 'field' => 'notes'])
