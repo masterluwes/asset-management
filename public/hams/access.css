@@ -37,3 +37,19 @@
 .access .role-change-form label { display: grid; gap: 4px; }
 /* Row buttons are at least 44px tall so they are easy to tap and click. */
 .access .row-actions .button { min-height: 44px; }
+/* Row actions: one tidy row of equal buttons; an opened action drops below them as a card, so nothing jumps sideways. */
+.access .row-actions { gap: 8px; align-items: flex-start; min-width: 0; }
+.access .row-actions > .button, .access .row-actions > form > .button, .access .row-actions > details > summary.button { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; white-space: nowrap; background: var(--paper); }
+.access .row-actions .role-change > form .button { min-height: 44px; }
+.access .row-actions .role-change { display: block; }
+.access .row-actions .role-change[open] { order: 10; flex-basis: 100%; }
+.access .row-actions .role-change[open] > summary { background: var(--lavender); border-color: var(--purple); color: var(--purple); }
+.access .row-actions .role-change > form { width: 100%; margin: 8px 0 0; padding: 14px 16px; background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--control-radius); box-shadow: var(--shadow); }
+.access .row-actions .role-change > form.inline { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.access .row-actions .role-change > form .button { white-space: normal; }
+.access .row-actions .role-change input[type="text"], .access .row-actions .role-change select { width: 100%; min-height: 44px; }
+.access .row-actions .role-change > form.inline input[type="text"] { flex: 1 1 220px; }
+.access .row-actions .button.revoke { color: var(--red); border-color: #f3c7c2; }
+.access .row-actions .button.revoke:hover, .access .row-actions .role-change[open] > summary.revoke { background: var(--red-soft); border-color: var(--red); color: var(--red); }
+@media (min-width: 900px) { .access .sample-table td:last-child { min-width: 340px; } }
+.access .button.danger, .access .button.danger:hover { color: #fff; }
