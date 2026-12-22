@@ -22,6 +22,10 @@
 
     <section class="panel">
         <header class="panel-head"><h2>{{ trans('hams.invite_person') }}</h2></header>
+        {{-- A Property Admin whose department was removed reaches nobody until a Super Admin gives them one again. --}}
+        @if ($department?->id === 0)
+            <p class="pad">{{ trans('hams.department_removed') }}</p>
+        @else
         <form method="POST" action="{{ route('hams.users.store') }}">
             @csrf
             @if ($department)
@@ -44,6 +48,7 @@
                 <button type="submit" class="button primary" data-invite-send>{{ trans('hams.send_invite') }}</button>
             </div>
         </form>
+        @endif
     </section>
 
     <section class="panel">
@@ -113,7 +118,7 @@
                                 </form>
                             @endif
                             <details class="role-change">
-                                <summary class="button">{{ trans('hams.revoke') }}</summary>
+                                <summary class="button revoke">{{ trans('hams.revoke') }}</summary>
                                 <form method="POST" action="{{ route('hams.users.revoke', $account) }}" class="inline">
                                     @csrf
                                     <input type="text" name="reason" required maxlength="1000" placeholder="{{ trans('hams.revoke_reason') }}" aria-label="{{ trans('hams.revoke_reason') }}">

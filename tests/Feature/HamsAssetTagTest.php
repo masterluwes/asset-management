@@ -49,7 +49,13 @@ class HamsAssetTagTest extends TestCase
 
     private function register(int $model, int $department, array $rooms = [])
     {
-        return $this->post('/asset-registry', ['model_id' => $model, 'department_id' => $department, 'room_ids' => $rooms ?: [$this->room]]);
+        return $this->post('/asset-registry', ['model_id' => $model, ...$this->kind($model), 'department_id' => $department, 'room_ids' => $rooms ?: [$this->room]]);
+    }
+
+    /** The model's category and a purchase date, which registering needs (TI2-181). */
+    private function kind(int $model): array
+    {
+        return ['category_id' => DB::table('models')->where('id', $model)->value('category_id'), 'purchase_date' => '2026-01-15'];
     }
 
     public function test_numbers_count_separately_per_department_and_type()
@@ -66,7 +72,7 @@ class HamsAssetTagTest extends TestCase
 
     public function test_department_and_type_code_are_required()
     {
-        $this->post('/asset-registry', ['model_id' => $this->aircon, 'room_ids' => [$this->room]])->assertSessionHasErrors('department_id');
+        $this->post('/asset-registry', ['model_id' => $this->aircon, ...$this->kind($this->aircon), 'room_ids' => [$this->room]])->assertSessionHasErrors('department_id');
 
         $heater = AssetModel::factory()->create([
             'category_id' => Category::factory()->create(['name' => 'Heater', 'category_type' => 'asset'])->id])->id;
@@ -92,7 +98,7 @@ class HamsAssetTagTest extends TestCase
         $asset = (int) DB::table('assets')->value('id');
         preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$asset")->getContent(), $version);
 
-        $this->patch("/asset-registry/$asset", ['model_id' => $this->television, 'department_id' => $this->housekeeping,
+        $this->patch("/asset-registry/$asset", ['model_id' => $this->television, ...$this->kind($this->television), 'department_id' => $this->housekeeping,
             'status_id' => DB::table('assets')->value('status_id'), 'version' => html_entity_decode($version[1])])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('assets', ['id' => $asset, 'asset_tag' => 'HBR-ENG-AC-0001', 'hams_department_id' => $this->housekeeping]);
     }
@@ -103,7 +109,7 @@ class HamsAssetTagTest extends TestCase
         $second = DB::table('locations')->insertGetId(['name' => '102', 'company_id' => $this->property, 'parent_id' => $floor,
             'hams_type' => 'room', 'hams_room_number' => '102', 'hams_room_key' => '102', 'hams_room_type' => 'guest_room']);
 
-        $rooms = ['model_id' => $this->television, 'department_id' => $this->housekeeping, 'room_ids' => [$this->room, $second]];
+        $rooms = ['model_id' => $this->television, ...$this->kind($this->television), 'department_id' => $this->housekeeping, 'room_ids' => [$this->room, $second]];
         $this->post('/asset-registry', $rooms)->assertSessionHas('preview');
         $this->get('/asset-registry/register')->assertSeeInOrder(['HBR-HK-TV-0001', 'HBR-HK-TV-0002']);
         $this->post('/asset-registry', $rooms + ['confirmed' => "$this->room,$second"])

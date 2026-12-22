@@ -37,7 +37,7 @@
                                         <span class="inventory-condition" data-working="{{ $department->hams_active ? 'true' : 'false' }}">{{ trans('hams/departments.'.($department->hams_active ? 'active' : 'inactive')) }}</span>
                                     </td>
                                     <td data-label="{{ trans('hams/departments.assets') }}">{{ $assetCounts[$department->id] ?? 0 }}</td>
-                                    <td class="location-actions">
+                                    <td class="location-actions-cell"><div class="location-actions">
                                         <details>
                                             <summary>{{ trans('hams/departments.edit') }}</summary>
                                             <form method="post" action="{{ route('hams.departments.update', $department->id) }}" class="inline-fields">
@@ -56,7 +56,7 @@
                                                 <button class="button {{ $department->hams_active ? 'danger' : 'primary' }}">{{ trans('hams/departments.'.($department->hams_active ? 'deactivate' : 'reactivate')) }}</button>
                                             </form>
                                         </details>
-                                    </td>
+                                    </div></td>
                                 </tr>
                             @endforeach
                             </tbody>

@@ -49,6 +49,12 @@ class HamsAssetTest extends TestCase
             ?? DB::table('departments')->insertGetId(['name' => 'Engineering', 'hams_code' => 'ENG', 'company_id' => $property, 'created_at' => now()]);
     }
 
+    /** The model's category and a purchase date, which registering needs (TI2-181). */
+    private function kind(int $model): array
+    {
+        return ['category_id' => DB::table('models')->where('id', $model)->value('category_id'), 'purchase_date' => '2026-01-15'];
+    }
+
     private function member(int $property, string $role = 'Property Admin', string $permissions = '{}'): User
     {
         $user = User::factory()->withoutCompany()->create(['permissions' => $permissions]);
@@ -159,10 +165,10 @@ class HamsAssetTest extends TestCase
         $this->get('/asset-registry/register')->assertOk()->assertSee('data-property="MNL-01"', false)->assertSee('data-code="ENG"', false);
 
         // A typed tag and a chosen status are ignored: the system assigns the tag and every new asset starts "In use".
-        $this->post('/asset-registry', ['asset_tag' => 'TYPED-TAG', 'model_id' => $this->television, 'status_id' => $this->retired,
+        $this->post('/asset-registry', ['asset_tag' => 'TYPED-TAG', 'model_id' => $this->television, ...$this->kind($this->television), 'status_id' => $this->retired,
             'room_ids' => [$room], 'name' => ' Lobby TV ', 'serial' => 'SN-1', 'old_label' => 'OLD 9', 'notes' => ' Wall mounted ', 'department_id' => $this->department($property)])
             ->assertRedirect('/asset-registry?q=MNL-01-ENG-TV-0001')->assertSessionHas('success', 'Asset MNL-01-ENG-TV-0001 registered.');
-        $this->post('/asset-registry', ['model_id' => $this->minibar, 'room_ids' => [$room], 'department_id' => $this->department($property)])->assertSessionHasNoErrors();
+        $this->post('/asset-registry', ['model_id' => $this->minibar, ...$this->kind($this->minibar), 'room_ids' => [$room], 'department_id' => $this->department($property)])->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('assets', ['asset_tag' => 'MNL-01-ENG-TV-0001', 'company_id' => $property, 'location_id' => $room,
             'status_id' => $this->ready, 'name' => 'Lobby TV', 'serial' => 'SN-1', 'hams_old_label' => 'OLD 9',
@@ -185,7 +191,7 @@ class HamsAssetTest extends TestCase
         $theirRoom = $this->room($theirs, $this->floor($theirs, '1', 1), '101');
         $this->asset($property, $myRoom, 'OLD-1', ['serial' => 'SN-TV-1']);
         $this->asset($theirs, $theirRoom, 'CEB-1', ['serial' => 'SN-OTHER']);
-        $valid = ['model_id' => $this->television, 'room_ids' => [$myRoom], 'department_id' => $this->department($property)];
+        $valid = ['model_id' => $this->television, ...$this->kind($this->television), 'room_ids' => [$myRoom], 'department_id' => $this->department($property)];
         $this->member($property);
 
         $this->post('/asset-registry', ['room_ids' => [$myRoom]])->assertSessionHasErrors(['model_id' => 'Choose an asset model.']);
@@ -231,7 +237,7 @@ class HamsAssetTest extends TestCase
         $floor = $this->floor($property, '3', 3);
         [$room301, $room302, $room303] = [$this->room($property, $floor, '301'), $this->room($property, $floor, '302'), $this->room($property, $floor, '303')];
         $this->member($property);
-        $rooms = ['model_id' => $this->minibar, 'room_ids' => [$room303, $room301, $room302, $room301], 'department_id' => $this->department($property)];
+        $rooms = ['model_id' => $this->minibar, ...$this->kind($this->minibar), 'room_ids' => [$room303, $room301, $room302, $room301], 'department_id' => $this->department($property)];
 
         // The first submit saves nothing and shows each room with the tag it will get.
         $this->from('/asset-registry/register')->post('/asset-registry', $rooms)->assertRedirect('/asset-registry/register')
@@ -312,7 +318,7 @@ class HamsAssetTest extends TestCase
         $theirs = $this->property('CEB-01');
         $theirRoom = $this->room($theirs, $this->floor($theirs, '1', 1), '101');
         $admin = $this->member($property);
-        $valid = ['model_id' => $this->television, 'department_id' => $this->department($property)];
+        $valid = ['model_id' => $this->television, ...$this->kind($this->television), 'department_id' => $this->department($property)];
 
         $this->post('/asset-registry', ['room_ids' => [999999]] + $valid)->assertSessionHasErrors('room_ids');
         $this->assertCount(0, $securityLog->getRecords());

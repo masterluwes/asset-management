@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class HamsInviteTest extends TestCase
@@ -44,6 +45,20 @@ class HamsInviteTest extends TestCase
         $this->post(route('hams.access.resend', $invited->id))->assertSessionHas('success');
 
         $this->assertCount(2, app('mail.manager')->mailer('array')->getSymfonyTransport()->messages());
+    }
+
+    public function test_a_failed_invite_email_leaves_no_account_behind_even_with_a_real_queue()
+    {
+        // A queued email would fail after the account was saved; the invite is sent at once instead.
+        Queue::fake();
+        $this->breakTheMailServer();
+
+        $this->actingAs($this->member('Property Admin', $this->property()))->post(route('hams.users.store'), [
+            'first_name' => 'Mia', 'email' => 'mia@harborhouse.test', 'role' => 'staff',
+        ])->assertSessionHasErrors(['people.0.email' => trans('hams.invite_failed')]);
+
+        $this->assertDatabaseMissing('users', ['email' => 'mia@harborhouse.test']);
+        Queue::assertNothingPushed();
     }
 
     public function test_a_failed_invite_email_leaves_no_account_behind()

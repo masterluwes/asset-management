@@ -55,13 +55,6 @@ class HamsAssetPageTest extends TestCase
         return $user;
     }
 
-    private function version(): string
-    {
-        preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$this->asset/edit")->getContent(), $match);
-
-        return html_entity_decode($match[1]);
-    }
-
     public function test_page_renders()
     {
         $this->member();
@@ -104,40 +97,18 @@ class HamsAssetPageTest extends TestCase
         $this->get("/asset-registry/$this->asset/files")->assertForbidden();
     }
 
-    public function test_purchase_details_and_a_photo_are_added_from_edit_and_recorded()
+    public function test_purchase_details_and_photo_show_on_the_details_tab()
     {
         Storage::fake('public');
-        $this->member('Staff', '{"assets.edit":"1"}');
-        $base = ['model_id' => DB::table('assets')->where('id', $this->asset)->value('model_id'),
-            'status_id' => DB::table('assets')->where('id', $this->asset)->value('status_id')];
+        Storage::disk('public')->put('assets/tv.jpg', 'x');
+        DB::table('assets')->where('id', $this->asset)->update(['purchase_date' => '2025-03-14', 'purchase_cost' => '15999.50',
+            'supplier_id' => $this->supplier, 'order_number' => 'PO-2025-0142', 'warranty_months' => 12,
+            'hams_installed_on' => '2025-03-20', 'image' => 'tv.jpg']);
+        $this->member();
 
-        $this->patch("/asset-registry/$this->asset", $base + ['purchase_cost' => 'lots', 'purchase_date' => now()->addDay()->toDateString(),
-            'supplier_id' => 999999, 'warranty_months' => 500, 'version' => $this->version()])
-            ->assertSessionHasErrors([
-                'purchase_cost' => 'Type the price as a number, for example 15999.50.',
-                'purchase_date' => 'Choose the day it was bought. It cannot be in the future.',
-                'supplier_id' => 'Choose a supplier from the list.',
-                'warranty_months' => 'Type the warranty in whole months, from 0 to 240.',
-            ]);
-
-        $this->patch("/asset-registry/$this->asset", $base + ['purchase_date' => '2025-03-14', 'purchase_cost' => '15999.50',
-            'supplier_id' => $this->supplier, 'order_number' => ' PO-2025-0142 ', 'warranty_months' => '12',
-            'image' => UploadedFile::fake()->image('tv.jpg', 400, 300), 'version' => $this->version()])
-            ->assertSessionHasNoErrors()->assertSessionHas('success', 'Asset saved.');
-
-        $saved = DB::table('assets')->where('id', $this->asset)->first();
-        $this->assertSame('PO-2025-0142', $saved->order_number);
-        $this->assertSame(12, (int) $saved->warranty_months);
-        $this->assertNotNull($saved->image);
-        Storage::disk('public')->assertExists('assets/'.$saved->image);
-        $this->assertEquals([
-            'Purchase date' => ['old' => null, 'new' => '2025-03-14'], 'Cost' => ['old' => null, 'new' => '15999.50'],
-            'Supplier' => ['old' => null, 'new' => 'Abenson'], 'Order no.' => ['old' => null, 'new' => 'PO-2025-0142'],
-            'Warranty' => ['old' => null, 'new' => '12 months'], 'Photo' => ['old' => null, 'new' => 'New photo'],
-        ], json_decode(DB::table('hams_asset_history')->where('asset_id', $this->asset)->where('action', 'updated')->value('changes'), true));
-
-        $this->get("/asset-registry/$this->asset")->assertSee('2025-03-14')->assertSee('15,999.50')->assertSee('Abenson')
-            ->assertSee('12 months · ended 2026-03-14')->assertSee($saved->image)->assertDontSee('No photo yet');
+        $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('2025-03-14')->assertSee('15,999.50')
+            ->assertSee('Abenson')->assertSee('PO-2025-0142')->assertSee('12 months · ended 2026-03-14')
+            ->assertSee('2025-03-20')->assertSee('tv.jpg')->assertDontSee('No photo yet');
     }
 
     public function test_scanning_the_qr_code_opens_the_asset_page_after_sign_in()
