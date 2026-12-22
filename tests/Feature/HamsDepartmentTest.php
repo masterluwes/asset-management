@@ -41,6 +41,12 @@ class HamsDepartmentTest extends TestCase
         return DB::table('companies')->insertGetId(['name' => 'Hotel '.$code, 'property_code' => $code, 'created_at' => now()]);
     }
 
+    /** The model's category and a purchase date, which registering needs (TI2-181). */
+    private function kind(int $model): array
+    {
+        return ['category_id' => DB::table('models')->where('id', $model)->value('category_id'), 'purchase_date' => '2026-01-15'];
+    }
+
     private function member(string $role = 'Property Admin', ?int $property = null): User
     {
         $user = User::factory()->withoutCompany()->create(['permissions' => '{}']);
@@ -120,7 +126,7 @@ class HamsDepartmentTest extends TestCase
         $intruder = $this->member();
 
         $this->patch("/property-departments/$theirs", ['name' => 'Taken over'])->assertNotFound();
-        $this->post('/asset-registry', ['model_id' => $this->model, 'room_ids' => [$this->room], 'department_id' => $theirs])
+        $this->post('/asset-registry', ['model_id' => $this->model, ...$this->kind($this->model), 'room_ids' => [$this->room], 'department_id' => $theirs])
             ->assertSessionHasErrors(['department_id' => 'Choose one of this property\'s active departments.']);
 
         $this->assertDatabaseHas('departments', ['id' => $theirs, 'name' => 'Engineering']);
@@ -136,7 +142,7 @@ class HamsDepartmentTest extends TestCase
         $this->member();
 
         $this->get('/asset-registry/register')->assertOk()->assertSee('Engineering (ENG)')->assertSee('Housekeeping (HK)');
-        $this->post('/asset-registry', ['model_id' => $this->model, 'room_ids' => [$this->room], 'department_id' => $engineering])
+        $this->post('/asset-registry', ['model_id' => $this->model, ...$this->kind($this->model), 'room_ids' => [$this->room], 'department_id' => $engineering])
             ->assertSessionHasNoErrors();
         $asset = (int) DB::table('assets')->value('id');
         $this->assertDatabaseHas('assets', ['id' => $asset, 'hams_department_id' => $engineering]);
@@ -144,7 +150,7 @@ class HamsDepartmentTest extends TestCase
         $this->get('/property-departments')->assertOk();
 
         preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$asset")->getContent(), $version);
-        $this->patch("/asset-registry/$asset", ['model_id' => $this->model, 'status_id' => $this->status,
+        $this->patch("/asset-registry/$asset", ['model_id' => $this->model, ...$this->kind($this->model), 'status_id' => $this->status,
             'department_id' => $housekeeping, 'version' => html_entity_decode($version[1])])->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('assets', ['id' => $asset, 'hams_department_id' => $housekeeping]);
@@ -177,19 +183,19 @@ class HamsDepartmentTest extends TestCase
     {
         $engineering = $this->department($this->property, 'Engineering', 'ENG');
         $this->member();
-        $this->post('/asset-registry', ['model_id' => $this->model, 'room_ids' => [$this->room], 'department_id' => $engineering])->assertSessionHasNoErrors();
+        $this->post('/asset-registry', ['model_id' => $this->model, ...$this->kind($this->model), 'room_ids' => [$this->room], 'department_id' => $engineering])->assertSessionHasNoErrors();
         $asset = (int) DB::table('assets')->value('id');
 
         $this->patch("/property-departments/$engineering/active", ['active' => 0])->assertSessionHas('success', 'Department Engineering deactivated.');
         $this->get('/property-departments')->assertSee('Inactive')->assertSee('Reactivate');
         $this->get('/asset-registry/register')->assertDontSee('Engineering (ENG)');
-        $this->post('/asset-registry', ['model_id' => $this->model, 'room_ids' => [$this->room], 'department_id' => $engineering])
+        $this->post('/asset-registry', ['model_id' => $this->model, ...$this->kind($this->model), 'room_ids' => [$this->room], 'department_id' => $engineering])
             ->assertSessionHasErrors('department_id');
 
         // The asset keeps it, and can still be saved with it.
         $this->get("/asset-registry/$asset/edit")->assertSee('Engineering (ENG) · Inactive');
         preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$asset")->getContent(), $version);
-        $this->patch("/asset-registry/$asset", ['model_id' => $this->model, 'status_id' => $this->status, 'name' => 'Lobby aircon',
+        $this->patch("/asset-registry/$asset", ['model_id' => $this->model, ...$this->kind($this->model), 'status_id' => $this->status, 'name' => 'Lobby aircon',
             'department_id' => $engineering, 'version' => html_entity_decode($version[1])])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('assets', ['id' => $asset, 'hams_department_id' => $engineering, 'name' => 'Lobby aircon']);
 
