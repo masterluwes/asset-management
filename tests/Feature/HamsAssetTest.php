@@ -290,6 +290,13 @@ class HamsAssetTest extends TestCase
         $superAdmin->groups()->attach(Group::factory()->create(['name' => 'Super Admin', 'permissions' => '{}']));
         $this->get('/asset-registry/request-model')->assertOk()->assertSee('Request a model');
         $this->post('/asset-registry/request-model', ['maker' => 'LG'])->assertSessionHasErrors('model');
+        // With two problems, both show, each once beside its field.
+        $this->post('/asset-registry/request-model', ['maker' => str_repeat('x', 101), 'details' => str_repeat('x', 1001)])->assertSessionHasErrors(['model', 'maker', 'details']);
+        $errors = session('errors');
+        $page = $this->get('/asset-registry/request-model')->getContent();
+        foreach (['model', 'maker', 'details'] as $field) {
+            $this->assertSame(1, substr_count($page, e($errors->first($field))), $field);
+        }
         $this->post('/asset-registry/request-model', ['model' => 'LG 55in Hotel TV', 'maker' => 'LG', 'details' => 'Suites'])
             ->assertRedirect('/asset-registry/register')->assertSessionHas('success', 'Your request was sent to the Super Admin.');
         \Illuminate\Support\Facades\Notification::assertSentTo($superAdmin, \App\Notifications\HamsModelRequestNotification::class,

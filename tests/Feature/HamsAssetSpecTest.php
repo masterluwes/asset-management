@@ -112,6 +112,16 @@ class HamsAssetSpecTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertEquals(['Horsepower' => ['old' => '1.5', 'new' => '2']],
             json_decode(DB::table('hams_asset_history')->where('action', 'updated')->value('changes'), true));
+
+        // Two problems at once: each shows once, beside its own field, none hidden by the other.
+        $this->patch("/asset-registry/$asset", ['model_id' => $this->aircon, 'category_id' => $this->aircons, 'status_id' => DB::table('assets')->value('status_id'),
+            'department_id' => $this->department, $this->horsepower => 'strong', 'name' => str_repeat('x', 256), 'version' => 'any'])
+            ->assertSessionHasErrors([$this->horsepower, 'name']);
+        $errors = session('errors');
+        $page = $this->get("/asset-registry/$asset/edit")->getContent();
+        foreach ([$this->horsepower, 'name'] as $field) {
+            $this->assertSame(1, substr_count($page, e($errors->first($field))), $field);
+        }
     }
 
     public function test_the_department_row_can_be_shown_on_any_asset_page()

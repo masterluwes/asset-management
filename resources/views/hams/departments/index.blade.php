@@ -5,7 +5,7 @@
         <main id="main" class="property-main">
             @if (session('success'))<p class="feedback" role="status">{{ session('success') }}</p>@endif
             @php($addSent = array_key_exists('code', session()->getOldInput())) {{-- only the Add form sends a code --}}
-            @if ($errors->any() && ! ($addSent && $errors->hasAny(['name', 'code'])))<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+            @include('hams.partials.top-error', ['beside' => $addSent ? ['name', 'code'] : []])
             <div class="page-head"><h1>{{ trans('hams/departments.title') }}</h1><span>{{ $property->name }} &middot; {{ $property->property_code }}</span></div>
             <p class="location-intro">{{ trans('hams/departments.intro', ['property' => $property->name]) }}</p>
 
