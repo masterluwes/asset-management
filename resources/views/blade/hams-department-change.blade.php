@@ -1,4 +1,4 @@
-@props(['action', 'departments', 'current' => null, 'noDepartment', 'for'])
+@props(['action', 'departments', 'current' => null, 'noDepartment', 'for', 'hint' => null])
 {{-- Department of one person (TI2-177): the property's active departments, plus the current one if it was switched off.
      After a refused send, this person's form opens again with the problem next to the field. --}}
 @php($returned = (string) old('for') === (string) $for && old('department_id', false) !== false)
@@ -17,7 +17,7 @@
                     <option value="{{ $department->id }}" @selected($current?->id == $department->id)>{{ $department->name }}</option>
                 @endforeach
             </select>
-            <small class="hint">{{ trans('hams.department_hint') }}</small>
+            <small class="hint">{{ $hint ?? trans('hams.department_hint') }}</small>
             @if ($returned)
                 @error('department_id')<span class="error">{{ $message }}</span>@enderror
             @endif

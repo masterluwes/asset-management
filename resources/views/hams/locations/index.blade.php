@@ -62,7 +62,7 @@
                                             </td>
                                             <td data-label="{{ trans('hams/locations.assets') }}">{{ $assetCounts[$room->id] ?? 0 }}</td>
                                             @if ($canManage)
-                                                <td class="location-actions">
+                                                <td class="location-actions-cell"><div class="location-actions">
                                                     <details>
                                                         <summary>{{ trans('hams/locations.edit') }}</summary>
                                                         <form method="post" action="{{ route('hams.locations.rooms.update', $room->id) }}" class="inline-fields">
@@ -88,7 +88,7 @@
                                                             </form>
                                                         </details>
                                                     @endunless
-                                                </td>
+                                                </div></td>
                                             @endif
                                         </tr>
                                     @endforeach

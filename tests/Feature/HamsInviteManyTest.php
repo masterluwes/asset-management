@@ -104,6 +104,26 @@ class HamsInviteManyTest extends TestCase
             ->assertSee(trans('hams.email_twice', ['row' => 1]));
     }
 
+    public function test_an_unexpected_failure_for_one_person_holds_back_only_that_person()
+    {
+        // Any error while making one account, not only a mail error, must not stop the rest of the batch.
+        User::saving(function (User $user): void {
+            if ($user->email === 'odd@harborhouse.test') {
+                throw new \RuntimeException('Unexpected failure');
+            }
+        });
+
+        $this->actingAs($this->member('Property Admin', $this->property))->post(route('hams.users.store'), ['people' => [
+            ['first_name' => 'Odd', 'email' => 'odd@harborhouse.test', 'role' => 'staff'],
+            ['first_name' => 'Ana', 'email' => 'ana@harborhouse.test', 'role' => 'staff'],
+        ]])->assertRedirect(route('hams.users.index'))
+            ->assertSessionHasErrors(['people.0.email' => trans('hams.invite_row_failed')])
+            ->assertSessionHas('success', trans_choice('hams.invites_sent', 1, ['emails' => 'ana@harborhouse.test']));
+
+        $this->assertNull($this->invited('odd@harborhouse.test'));
+        $this->assertNotNull($this->invited('ana@harborhouse.test'));
+    }
+
     public function test_a_super_admin_invites_property_admins_for_different_properties_at_once()
     {
         $other = Company::factory()->create(['property_code' => 'AEON', 'property_active' => 1]);

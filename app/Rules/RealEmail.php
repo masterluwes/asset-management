@@ -34,22 +34,43 @@ class RealEmail implements ValidationRule
             }
         }
 
-        if (config('hams.check_email_domains') && ! $this->receivesMail($domain)) {
+        if (! config('hams.check_email_domains')) {
+            return;
+        }
+        $receivesMail = $this->receivesMail($domain);
+        if ($receivesMail === null) {
+            // The lookup itself failed (a DNS hiccup), which says nothing about the address.
+            $fail(trans('hams.email_check_failed', ['domain' => $domain]));
+        } elseif (! $receivesMail) {
             $fail(trans('hams.email_no_mail_server', ['domain' => $domain]));
         }
     }
 
     /**
      * A domain receives mail when it has an MX record that is not the "no mail" record (RFC 7505),
-     * or, without MX records, an address record (RFC 5321).
+     * or, without MX records, an address record (RFC 5321). Null when the lookup could not be done:
+     * dns_get_record() gives an empty list for a domain without records and false only when DNS fails.
      */
-    protected function receivesMail(string $domain): bool
+    protected function receivesMail(string $domain): ?bool
     {
-        $mx = @dns_get_record($domain.'.', DNS_MX) ?: [];
+        $mx = @dns_get_record($domain.'.', DNS_MX);
+        if ($mx === false) {
+            return null;
+        }
         if ($mx !== []) {
             return collect($mx)->contains(fn (array $record) => ! in_array($record['target'] ?? '', ['', '.'], true));
         }
 
-        return (bool) (@dns_get_record($domain.'.', DNS_A) ?: @dns_get_record($domain.'.', DNS_AAAA));
+        foreach ([DNS_A, DNS_AAAA] as $type) {
+            $records = @dns_get_record($domain.'.', $type);
+            if ($records === false) {
+                return null;
+            }
+            if ($records !== []) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

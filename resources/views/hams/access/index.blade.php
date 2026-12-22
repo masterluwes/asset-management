@@ -100,7 +100,7 @@
                     <td data-label="{{ trans('hams.email') }}">{{ $account->email }}</td>
                     <td data-label="{{ trans('hams.role') }}"><x-hams-role :user="$account" /></td>
                     <td data-label="{{ trans('hams.property') }}">{{ $account->companies->pluck('name')->join(', ') ?: trans('hams.no_property') }}
-                        @if ($account->department)<small class="base-right">{{ $account->department->name }}</small>@endif
+                        @if ($account->department)<small class="base-right">{{ $account->department->name }}</small>@elseif ($account->department_id)<small class="base-right">{{ trans('hams.removed_department') }}</small>@endif
                     </td>
                     <td data-label="{{ trans('hams.status') }}"><span class="status-badge {{ $status }}">{{ trans('hams.statuses.'.$status) }}</span></td>
                     <td data-label="{{ trans('hams.last_sign_in') }}">{{ $account->last_login ? Helper::getFormattedDateObject($account->last_login, 'datetime', false) : trans('hams.never') }}</td>
@@ -118,7 +118,7 @@
                                     <button type="submit" class="button">{{ trans('hams.resend_invite') }}</button>
                                 </form>
                             @endif
-                            <a class="button" href="{{ route('hams.access.revoke.confirm', $account) }}">{{ trans('hams.revoke') }}</a>
+                            <a class="button revoke" href="{{ route('hams.access.revoke.confirm', $account) }}">{{ trans('hams.revoke') }}</a>
                             {{-- A Super Admin moves people up to Property Admin or a Property Admin down to Staff, only within a property. --}}
                             @if ($account->hamsRole() !== 'system' && $account->companies->isNotEmpty())
                                 @php($fromPropertyAdmin = $account->hamsRole() === 'property')
@@ -129,11 +129,12 @@
                             @endif
                             {{-- A Property Admin with a department manages only its people; without one, the whole property. --}}
                             @php($accountDepartments = $account->companies->count() === 1 ? $departments->where('company_id', $account->companies->first()->id) : collect())
-                            @if ($account->hamsRole() !== 'system' && ($accountDepartments->isNotEmpty() || $account->department))
+                            @if ($account->hamsRole() !== 'system' && ($accountDepartments->isNotEmpty() || $account->department_id))
                                 <x-hams-department-change :for="$account->id" :action="route('hams.access.department', $account)"
                                     :departments="$accountDepartments"
                                     :current="$account->department"
-                                    :no-department="trans($account->hamsRole() === 'property' ? 'hams.whole_property' : 'hams.no_department')" />
+                                    :no-department="trans($account->hamsRole() === 'property' ? 'hams.whole_property' : 'hams.no_department')"
+                                    :hint="$account->hamsRole() === 'property' ? trans('hams.clear_department_hint') : null" />
                             @endif
                         @endif
                     </div></td>

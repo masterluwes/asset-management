@@ -50,15 +50,15 @@ class HamsInviteEmailTest extends TestCase
         ])->assertSessionHasErrors(['people.0.email' => $message]);
     }
 
-    /** Pretends only gmail.com takes mail, so no test needs the internet. */
+    /** Pretends only gmail.com takes mail and the DNS lookup of dns-down.test fails, so no test needs the internet. */
     private function fakeMailServers(): void
     {
         config(['hams.check_email_domains' => true]);
         $this->app->instance(RealEmail::class, new class extends RealEmail
         {
-            protected function receivesMail(string $domain): bool
+            protected function receivesMail(string $domain): ?bool
             {
-                return $domain === 'gmail.com';
+                return $domain === 'dns-down.test' ? null : $domain === 'gmail.com';
             }
         });
     }
@@ -79,6 +79,14 @@ class HamsInviteEmailTest extends TestCase
 
         $this->assertEveryFormRefuses('ana@gmial.com', trans('hams.email_no_mail_server', ['domain' => 'gmial.com']));
         $this->assertDatabaseMissing('users', ['email' => 'ana@gmial.com']);
+    }
+
+    public function test_a_failed_dns_lookup_asks_to_try_again_instead_of_calling_the_email_wrong()
+    {
+        $this->fakeMailServers();
+
+        $this->assertEveryFormRefuses('ana@dns-down.test', trans('hams.email_check_failed', ['domain' => 'dns-down.test']));
+        $this->assertDatabaseMissing('users', ['email' => 'ana@dns-down.test']);
     }
 
     public function test_an_email_whose_domain_takes_mail_is_invited()

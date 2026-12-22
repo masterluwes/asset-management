@@ -89,3 +89,12 @@ td.location-actions {padding:8px}
 .device-list li > div {display:grid;gap:2px;min-width:0}
 .device-list small {color:var(--muted);overflow-wrap:anywhere}
 .device-list .badge {justify-self:start;font-size:12px;padding:1px 8px;border-radius:999px;background:#daf4ed;color:#135448}
+/* Row actions (floors, rooms, departments): links stay in one row; an opened form drops below them as a card. */
+td.location-actions-cell {padding:8px;vertical-align:top}
+td.location-actions-cell .location-actions {padding:0}
+.location-actions summary {min-height:44px;display:inline-flex;align-items:center;font-weight:600}
+.location-actions details[open] {order:10;flex-basis:100%}
+.location-actions details > form {margin-top:4px;padding:12px 14px;max-width:none;background:var(--paper);border:1px solid var(--line-strong);border-radius:var(--control-radius);box-shadow:var(--shadow)}
+.location-actions .inline-fields .button {min-height:44px}
+/* Short headers and status badges never break inside a word. */
+.property-main .sample-table th, .property-main .inventory-condition {overflow-wrap:normal;white-space:nowrap}

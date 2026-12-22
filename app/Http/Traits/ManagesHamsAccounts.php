@@ -13,6 +13,7 @@ use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Throwable;
 
 /**
  * Invite, revoke, restore and history logging shared by the HAMS user screens
@@ -62,9 +63,10 @@ trait ManagesHamsAccounts
 
                     return true;
                 });
-            } catch (TransportExceptionInterface $e) {
+            } catch (Throwable $e) {
+                // Any failure holds back only this person: the transaction left nothing of them behind.
                 report($e);
-                $problems->add("people.$row.email", trans('hams.invite_failed'));
+                $problems->add("people.$row.email", trans($e instanceof TransportExceptionInterface ? 'hams.invite_failed' : 'hams.invite_row_failed'));
 
                 continue;
             }
@@ -135,7 +137,8 @@ trait ManagesHamsAccounts
 
     private function sendInvite(User $user): void
     {
-        $user->notify(new WelcomeNotification($user));
+        // Sent now, even with a real queue: a failed email must undo the account in the caller's transaction.
+        $user->notifyNow(new WelcomeNotification($user));
         $this->log($user, ActionType::Invited);
     }
 
