@@ -153,6 +153,31 @@ class HamsDepartmentAccessTest extends TestCase
             ->assertDontSee('Ana Reyes');
     }
 
+    public function test_a_property_admin_whose_department_was_removed_reaches_nobody()
+    {
+        $admin = $this->member('Property Admin', $this->property, ['first_name' => 'Gia', 'last_name' => 'Tan', 'department_id' => $this->housekeeping]);
+        $ana = $this->member('Staff', $this->property, ['first_name' => 'Ana', 'last_name' => 'Reyes', 'department_id' => $this->housekeeping]);
+        $this->member('Staff', $this->property, ['first_name' => 'Ben', 'last_name' => 'Cruz']);
+        DB::table('departments')->where('id', $this->housekeeping)->update(['deleted_at' => now()]);
+
+        // Not the whole property: nobody, until a Super Admin gives them a department again.
+        $this->actingAs($admin)->get(route('hams.users.index'))
+            ->assertOk()
+            ->assertSee(trans('hams.department_removed'))
+            ->assertDontSee('Ana Reyes')
+            ->assertDontSee('Ben Cruz')
+            ->assertDontSee(route('hams.users.store'));
+        $this->post(route('hams.users.revoke', $ana), ['reason' => 'x'])->assertNotFound();
+        $this->post(route('hams.users.store'), ['people' => [['first_name' => 'Dina', 'email' => 'dina@harborhouse.test', 'role' => 'staff']]])
+            ->assertSessionHas('error', trans('hams.department_removed'));
+        $this->assertNull(User::withoutGlobalScopes()->where('email', 'dina@harborhouse.test')->first());
+
+        // The Super Admin sees it and is told what clearing the department does.
+        $this->actingAs($this->member('Super Admin'))->get(route('hams.access.index'))
+            ->assertSee(trans('hams.removed_department'))
+            ->assertSee(trans('hams.clear_department_hint'));
+    }
+
     public function test_a_property_without_departments_shows_no_department_choices()
     {
         DB::table('departments')->delete();
