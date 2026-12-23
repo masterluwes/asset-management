@@ -56,7 +56,7 @@
 .access .invite-panel > summary { width: fit-content; min-height: 44px; list-style: none; cursor: pointer; }
 .access .invite-panel > .panel { margin: 12px 0 0; }
 .access .invite-panel .required-note { padding: 12px 21px 0; }
-@media (min-width: 851px) {
+@media (min-width: 768px) {
   /* The menu stays in view while the other columns scroll under it. */
   .access .sample-table td:has(> .actions-button), .access .sample-table:has(.actions-button) th:last-child { position: sticky; right: 0; box-shadow: inset 1px 0 var(--line); }
   .access .sample-table td:has(> .actions-button) { background: var(--paper); }
@@ -67,6 +67,8 @@
   .access .filters:not(.people-search) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .access .filters:not(.people-search) > :is(label:has([type="search"]), .filter-actions) { grid-column: 1 / -1; }
   .access .people-search > .filter-actions { margin-top: 0; }
+}
+@media (max-width: 767px) {
   .access .sample-table td:has(> .actions-button), .access .sample-table td:has(> .role-change) { grid-column: 1 / -1; }
   /* What changed in History: the field on its own line, then Before and After next to each other. */
   .access .sample-table td:has(> :is(.role-change, .actions-button))::before { display: none; }

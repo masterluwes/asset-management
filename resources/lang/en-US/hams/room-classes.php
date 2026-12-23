@@ -50,7 +50,7 @@ return [
     'preview_changed' => 'Something changed since the preview, so nothing was saved. Check the new list and register again.',
     'remove' => 'Remove this class',
     'removed' => ':name removed.',
-    'remove_hint' => 'Only a class no room uses can be removed.',
+    'remove_confirm' => 'Remove :name and its list of models? This cannot be undone.',
     'in_use' => 'Rooms still use :name. Give those rooms another class first.',
     'too_many' => 'That is :count assets; one registration can make at most :max. Tick fewer floors.',
     'preview_button' => 'Show the assets and tags',
