@@ -71,11 +71,14 @@
                                     </form>
                                 </details>
                                 @if ($rooms === 0)
-                                    <form method="post" action="{{ route('hams.locations.classes.destroy', $class->id) }}">
-                                        @csrf @method('DELETE')
-                                        <button class="button">{{ trans('hams/room-classes.remove') }}</button>
-                                        <small>{{ trans('hams/room-classes.remove_hint') }}</small>
-                                    </form>
+                                    <details>
+                                        <summary>{{ trans('hams/room-classes.remove') }}</summary>
+                                        <form method="post" action="{{ route('hams.locations.classes.destroy', $class->id) }}" class="inline-fields">
+                                            @csrf @method('DELETE')
+                                            <p>{{ trans('hams/room-classes.remove_confirm', ['name' => $class->name]) }}</p>
+                                            <button class="button danger">{{ trans('hams/room-classes.remove') }}</button>
+                                        </form>
+                                    </details>
                                 @endif
                             </div>
                         </section>

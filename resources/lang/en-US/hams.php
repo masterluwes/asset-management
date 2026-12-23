@@ -43,6 +43,7 @@ return [
     'actions_for' => 'Actions for :name',
     'invite_people' => 'Invite people',
     'search' => 'Search',
+    'find_page' => 'Find a page',
     'find_person' => 'Find a person',
     'search_hint' => 'Name or work email. Part of it is enough.',
     'clear_search' => 'Clear search',

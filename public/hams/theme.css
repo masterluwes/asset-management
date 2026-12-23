@@ -106,7 +106,12 @@ td { border-color: var(--line); font-variant-numeric: tabular-nums; }
 tbody tr:hover { background: #f6fbfa; }
 .sample-table th { background: #f8fbfb; letter-spacing: .05em; }
 /* A panel hides what is wider than itself, so a wide table scrolls sideways in its own box. */
-.table-scroll { overflow-x: auto; }
+.table-scroll, .panel:has(> .sample-table) { position: relative; overflow-x: auto; }
+.panel:has(> .sample-table) > :not(.sample-table) { position: sticky; left: 0; }
+@media (min-width: 768px) {
+  .sample-table { overflow-wrap: normal; }
+  .asset-table td:first-child > a { white-space: nowrap; }
+}
 
 /* Controls */
 input, select, textarea { border: 1px solid var(--line-strong); border-radius: var(--control-radius); background: white; }

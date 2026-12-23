@@ -125,6 +125,8 @@ class HamsRoomClassTest extends TestCase
         $this->delete("/floors-and-rooms/room-classes/$executive")->assertSessionHasErrors(['class' => 'Rooms still use Executive king. Give those rooms another class first.']);
         $junior = (int) DB::table('hams_room_classes')->where('name', 'Junior suite')->value('id');
         $this->post("/floors-and-rooms/room-classes/$junior/items", ['model_id' => $this->aircon, 'quantity' => 1]);
+        // Removing asks first, and only where no room uses the class.
+        $this->get('/floors-and-rooms/room-classes')->assertSee('Remove Junior suite and its list of models? This cannot be undone.')->assertDontSee('Remove Executive king and its list');
         $this->delete("/floors-and-rooms/room-classes/$junior")->assertSessionHas('success', 'Junior suite removed.');
         $this->assertDatabaseMissing('hams_room_classes', ['id' => $junior]);
         $this->assertDatabaseMissing('hams_room_class_items', ['room_class_id' => $junior]);

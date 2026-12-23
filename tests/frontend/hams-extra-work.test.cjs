@@ -9,7 +9,7 @@ function maintenanceHome(links) {
   const home = { dataset: { workflow: "shift" }, innerHTML: "" };
   const context = vm.createContext({
     window: { hamsSession: { role: "maintenance", home: "/workspace", links } },
-    document: { getElementById: () => null },
+    document: { getElementById: () => null, addEventListener: () => {} },
     AbortController,
     home: { querySelectorAll: () => [home] },
   });

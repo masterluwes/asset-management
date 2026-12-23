@@ -49,4 +49,14 @@ class HamsNavigationTest extends TestCase
         $this->assertSame(['profile', 'locations'], $this->menuLinks($this->member('Maintenance Personnel', $property)));
         $this->assertSame(['profile', 'properties', 'provisioning', 'admins', 'assetTypes', 'audit'], $this->menuLinks($this->member('Super Admin')));
     }
+
+    public function test_every_role_can_find_a_page_from_a_server_rendered_page()
+    {
+        $property = Company::factory()->create(['property_code' => 'HBH']);
+
+        foreach (['Property Admin', 'Staff', 'Maintenance Personnel', 'Super Admin'] as $role) {
+            $this->actingAs($this->member($role, $role === 'Super Admin' ? null : $property))->get(route('hams.account.show'))->assertOk()
+                ->assertSee(['class="search-trigger" aria-keyshortcuts="Control+K"', '<dialog id="dialog"'], false)->assertSee('Find a page');
+        }
+    }
 }

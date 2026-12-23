@@ -41,7 +41,8 @@ filterToggle?.addEventListener("click", () => {
 });
 function togglePropertyMenu() {
   const mobile = matchMedia("(max-width:850px)").matches;
-  document.body.classList.toggle(mobile ? "drawer" : "collapsed");
+  const on = document.body.classList.toggle(mobile ? "drawer" : "collapsed");
+  if (!mobile) try { localStorage.setItem("hamsMenu", on ? "icons" : "full"); } catch {}
 }
 document.querySelectorAll("[data-menu]").forEach(button => button.addEventListener("click", togglePropertyMenu));
 document.addEventListener("keydown", event => {

@@ -24,6 +24,8 @@
 
 @media (max-width: 850px) {
   .history-details summary { min-height: 44px; }
+}
+@media (max-width: 767px) {
   /* What changed runs the full card width, the field on its own line, then Before and After side by side. */
   .history-table td.history-details-cell { grid-column: 1 / -1; }
   .history-table td.history-details-cell::before { display: none; }

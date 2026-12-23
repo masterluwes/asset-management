@@ -317,6 +317,49 @@ function checkboxes(names) {
   );
 }
 
+function dialog(titleText, body) {
+  const modal = document.getElementById("dialog");
+  modal.innerHTML =
+    '<div class="dialog-head"><h2 id="dialog-title">' +
+    titleText +
+    '</h2><button data-action="close" aria-label="Close dialog" class="icon-button">' +
+    icon("times") +
+    '</button></div><div class="dialog-content">' +
+    body +
+    "</div>";
+  if (!modal.open) modal.showModal();
+}
+function searchResults(query) {
+  const ids = menu().filter((id) =>
+    title(id).toLowerCase().includes(query.trim().toLowerCase())
+  );
+  return ids.length
+    ? ids.map((id) => link(id, title(id), pages[id][1])).join("")
+    : empty("No matching pages", "Try another page name.", "search");
+}
+// "Find a page" works the same on the workspace home and on server-rendered pages.
+document.addEventListener("click", (event) => {
+  if (event.target.closest('#dialog :is([data-action="close"], a)')) document.getElementById("dialog").close();
+  if (!event.target.closest(".search-trigger")) return;
+  dialog(
+    "Find a page",
+    '<label>Page name<input id="page-search" type="search"></label><div class="search-results" id="matches">' +
+      searchResults("") +
+      "</div>"
+  );
+  document.getElementById("page-search").focus();
+});
+document.addEventListener("input", (event) => {
+  if (event.target.id === "page-search")
+    document.getElementById("matches").innerHTML = searchResults(event.target.value);
+});
+document.addEventListener("keydown", (event) => {
+  const trigger = document.querySelector(".search-trigger");
+  if (!trigger || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k") return;
+  event.preventDefault();
+  if (!document.querySelector("dialog[open]")) trigger.click();
+});
+
 // Also loaded as an isolated ES module on server-rendered inventory and account pages.
 function workspaceNavigation() {
   return menu().map(id => ({ id, label: title(id), icon: pages[id][1], group: pages[id][2], href: url(id) }));
@@ -336,7 +379,12 @@ if (nativeNav && hamsSession) {
     currentPage: active?.id,
     activeItem: active?.id,
     expandSidebar() {
-      if (!document.body.matches(".sidebar-collapse, .collapsed") || innerWidth < 768) return false;
+      // On HAMS pages the menu opens for this page only; the size chosen with the menu button is kept.
+      if (document.body.matches(".collapsed") && innerWidth > 850) {
+        document.body.classList.remove("collapsed");
+        return true;
+      }
+      if (!document.body.matches(".sidebar-collapse") || innerWidth < 768) return false;
       document.querySelector(".sidebar-toggle").click();
       return true;
     }
