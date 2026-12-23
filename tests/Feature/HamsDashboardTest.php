@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\HamsAssetRecordController;
 use App\Models\Statuslabel;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\BuildsHamsRooms;
@@ -50,6 +51,16 @@ class HamsDashboardTest extends TestCase
         $this->assertSame([2, 1, 1, 1, 1], [$dashboard['assetCount'], $dashboard['dueCount'], $dashboard['overdueCount'],
             $dashboard['defectCount'], $dashboard['inRepairCount']]);
         $this->assertSame(['302'], $dashboard['dueRooms']->pluck('hams_room_number')->all());
+    }
+
+    public function test_a_file_added_to_an_asset_reads_as_a_sentence_and_has_a_plain_name_in_history(): void
+    {
+        $asset = $this->asset($this->room('301'), 'TV-1');
+        $this->member($this->property, 'Property Admin', 'Mara');
+        HamsAssetRecordController::record($this->property, $asset, 'file_added', ['File' => ['old' => null, 'new' => 'manual.pdf']], null, null);
+
+        $this->get(route('hams.workspace'))->assertOk()->assertSee('added a file to TV-1')->assertDontSee('file_added');
+        $this->get(route('hams.history.index'))->assertOk()->assertSee('File added')->assertDontSee('File_added');
     }
 
     public function test_staff_keep_their_assigned_assets_home(): void

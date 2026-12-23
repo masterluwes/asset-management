@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Company;
 use App\Models\Group;
 use App\Models\User;
+use App\Notifications\HamsInviteNotification;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -78,6 +79,43 @@ class HamsInviteTest extends TestCase
 
         $this->assertDatabaseMissing('users', ['email' => 'ana@harborhouse.test']);
         $this->assertDatabaseMissing('users', ['email' => 'mia@harborhouse.test']);
+    }
+
+    public function test_the_invite_email_names_the_hotel_and_hams_from_every_form()
+    {
+        Notification::fake();
+        $property = $this->property();
+        $this->actingAs($this->member('Super Admin'));
+        $this->post(route('hams.access.store'), ['first_name' => 'Ana', 'email' => 'access@harborhouse.test', 'company_id' => $property->id])->assertSessionHasNoErrors();
+        $this->post(route('hams.properties.invite', $property->id), ['first_name' => 'Ana', 'last_name' => 'Reyes', 'email' => 'property@harborhouse.test'])
+            ->assertSessionHas('success', 'Invite sent to property@harborhouse.test.');
+        $this->actingAs($this->member('Property Admin', $property));
+        $this->post(route('hams.users.store'), ['first_name' => 'Ana', 'email' => 'staff@harborhouse.test', 'role' => 'staff'])->assertSessionHasNoErrors();
+
+        foreach (['access', 'property', 'staff'] as $form) {
+            $invited = User::withoutGlobalScopes()->where('email', $form.'@harborhouse.test')->firstOrFail();
+            Notification::assertSentTo($invited, HamsInviteNotification::class, function (HamsInviteNotification $notification) use ($property, $invited) {
+                $mail = $notification->toMail();
+                $body = (string) $mail->render();
+                $this->assertSame('You are invited to HAMS at '.$property->name, $mail->subject);
+                $this->assertStringContainsString('Hospitality Asset Management System) for '.e($property->name), $body);
+                $this->assertStringContainsString($invited->email, $body);
+                $this->assertStringContainsString('expires after 48 hours', $body);
+                $this->assertStringNotContainsString('Snipe', $mail->subject.$body);
+
+                return true;
+            });
+        }
+    }
+
+    public function test_a_super_admin_invite_names_hams_only()
+    {
+        $superAdmin = $this->member('Super Admin');
+
+        $mail = (new HamsInviteNotification($superAdmin))->toMail();
+
+        $this->assertSame('You are invited to HAMS', $mail->subject);
+        $this->assertStringNotContainsString(' for .', (string) $mail->render());
     }
 
     public function test_invite_emails_are_trimmed_and_lowercased_before_the_uniqueness_check()

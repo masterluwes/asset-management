@@ -36,5 +36,6 @@ return [
         'moved' => ':name moved :subject',
         'retired' => ':name retired :subject',
         'reinstated' => ':name reinstated :subject',
+        'file_added' => ':name added a file to :subject',
     ],
 ];

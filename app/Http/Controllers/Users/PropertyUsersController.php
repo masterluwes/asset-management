@@ -38,9 +38,9 @@ class PropertyUsersController extends Controller
             ->filter(fn (User $user) => $this->isManageable($user))->values();
 
         return view('hams.users.index', [
-            // What each role can do right now (TI2-179), shown under the role name.
+            // What each role can always do, then what it can do right now (TI2-179), shown under the role name.
             'roleRights' => collect(self::ROLE_GROUPS)->keys()->mapWithKeys(fn (string $role) => [$role => collect(User::hamsRoleRights($role))->filter()->keys()
-                ->map(fn (string $right) => trans('hams/role-rights.rights.'.$right))->join(', ')]),
+                ->map(fn (string $right) => trans('hams/role-rights.rights.'.$right))->prepend(trans('hams.base_rights.'.$role))->join(', ')]),
             'property' => $property,
             'users' => $users,
             'granted' => $users->mapWithKeys(fn (User $user) => [$user->id => $this->grantedPermissions($user)]),

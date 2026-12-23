@@ -92,7 +92,11 @@
                                     <thead><tr><th>{{ trans('hams.history.field') }}</th><th>{{ trans('hams.history.old') }}</th><th>{{ trans('hams.history.new') }}</th></tr></thead>
                                     <tbody>
                                     @foreach ($row['changes'] as [$field, $old, $new])
-                                        <tr><td>{{ $field }}</td><td>{{ $old }}</td><td>{{ $new }}</td></tr>
+                                        <tr>
+                                            <td>{{ $field }}</td>
+                                            <td data-label="{{ trans('hams.history.old') }}">{{ $old }}</td>
+                                            <td data-label="{{ trans('hams.history.new') }}">{{ $new }}</td>
+                                        </tr>
                                     @endforeach
                                     </tbody>
                                 </table>

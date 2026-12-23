@@ -7,7 +7,7 @@ use App\Models\Actionlog;
 use App\Models\Company;
 use App\Models\Group;
 use App\Models\User;
-use App\Notifications\WelcomeNotification;
+use App\Notifications\HamsInviteNotification;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Monolog\Handler\TestHandler;
@@ -93,7 +93,7 @@ class PropertyUsersTest extends TestCase
         $this->assertTrue($invited->hasAccess('hams.export_records'));
         $this->assertFalse($invited->hasAccess('hams.verify_repairs'));
         $this->assertSame($invited->noPassword(), $invited->password);
-        Notification::assertSentTo($invited, WelcomeNotification::class);
+        Notification::assertSentTo($invited, HamsInviteNotification::class);
         $this->assertDatabaseHas('action_logs', ['item_id' => $invited->id, 'action_type' => ActionType::Invited->value, 'created_by' => $this->propertyAdmin->id]);
     }
 
@@ -113,7 +113,7 @@ class PropertyUsersTest extends TestCase
         foreach (User::HAMS_PERMISSIONS as $permission) {
             $this->assertFalse($invited->hasAccess($permission));
         }
-        Notification::assertSentTo($invited, WelcomeNotification::class);
+        Notification::assertSentTo($invited, HamsInviteNotification::class);
     }
 
     /**
@@ -346,7 +346,7 @@ class PropertyUsersTest extends TestCase
         $this->post(route('hams.users.resend', $invited))->assertSessionHas('success');
         $this->post(route('hams.users.resend', $active))->assertSessionHas('error', trans('hams.invite_not_pending'));
 
-        Notification::assertSentTo($invited, WelcomeNotification::class);
-        Notification::assertNotSentTo($active, WelcomeNotification::class);
+        Notification::assertSentTo($invited, HamsInviteNotification::class);
+        Notification::assertNotSentTo($active, HamsInviteNotification::class);
     }
 }

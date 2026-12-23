@@ -6,7 +6,7 @@ use App\Http\Requests\InvitePeopleRequest;
 use App\Models\Company;
 use App\Models\Group;
 use App\Models\User;
-use App\Notifications\WelcomeNotification;
+use App\Notifications\HamsInviteNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -65,7 +65,7 @@ class HamsInviteManyTest extends TestCase
             $this->assertSame([$this->property->id], $this->propertiesOf("$name@harborhouse.test"));
             // The ticked extra permission goes to everyone in the batch.
             $this->assertTrue($person->hasAccess('hams.export_records'));
-            Notification::assertSentTo($person, WelcomeNotification::class);
+            Notification::assertSentTo($person, HamsInviteNotification::class);
         }
     }
 

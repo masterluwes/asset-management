@@ -8,7 +8,7 @@ use App\Models\Asset;
 use App\Models\Company;
 use App\Models\Group;
 use App\Models\User;
-use App\Notifications\WelcomeNotification;
+use App\Notifications\HamsInviteNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -51,7 +51,7 @@ class PropertyAccessTest extends TestCase
     private function sentInviteToken(string $email): string
     {
         $token = null;
-        Notification::assertSentTo(User::where('email', $email)->first(), WelcomeNotification::class, function (WelcomeNotification $notification) use (&$token) {
+        Notification::assertSentTo(User::where('email', $email)->first(), HamsInviteNotification::class, function (HamsInviteNotification $notification) use (&$token) {
             $token = $notification->token;
 
             return true;
@@ -499,7 +499,7 @@ class PropertyAccessTest extends TestCase
         $this->assertSame('system', $invited->hamsRole());
         $this->assertFalse($invited->isSuperUser());
         $this->assertCount(0, $invited->companies);
-        Notification::assertSentTo($invited, WelcomeNotification::class);
+        Notification::assertSentTo($invited, HamsInviteNotification::class);
     }
 
     public function test_break_glass_account_cannot_be_revoked()

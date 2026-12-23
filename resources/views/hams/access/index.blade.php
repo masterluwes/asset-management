@@ -81,6 +81,7 @@
             </div>
         </form>
 
+        <div class="table-scroll">
         <table class="sample-table">
             <thead>
                 <tr>
@@ -145,11 +146,13 @@
             @endforelse
             </tbody>
         </table>
+        </div>
     </section>
 
     @if ($properties->isNotEmpty())
         <section class="panel">
             <header class="panel-head"><h2>{{ trans('hams.properties') }}</h2></header>
+            <div class="table-scroll">
             <table class="sample-table">
                 <thead><tr><th>{{ trans('hams.property') }}</th><th>{{ trans('hams.active_property_admins') }}</th></tr></thead>
                 <tbody>
@@ -167,6 +170,7 @@
                 @endforeach
                 </tbody>
             </table>
+            </div>
         </section>
     @endif
 </main>
