@@ -28,7 +28,7 @@ class HamsAssetFilesController extends Controller
 
         return view('hams.assets.files', [
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
-            'asset' => (object) ['id' => $record->id, 'asset_tag' => $record->asset_tag],
+            'asset' => HamsAssetRecordController::details($record),
             'files' => $this->files($record)->leftJoin('users', 'users.id', '=', 'action_logs.created_by')
                 ->orderByDesc('action_logs.id')
                 ->get(['action_logs.id', 'action_logs.filename', 'action_logs.note', 'action_logs.created_at',
