@@ -99,9 +99,9 @@ class HamsDashboardTest extends TestCase
         }
 
         $tv = $this->asset($this->room('301'), 'AUR-IT-TV-0002');
-        DB::table('hams_asset_history')->insert(['company_id' => $this->property, 'asset_id' => $tv, 'actor_name' => 'Ana Cruz', 'role' => 'Staff',
-            'action' => 'file_added', 'created_at' => now()]);
-        $this->member($this->property, 'Property Admin');
+        $admin = $this->member($this->property, 'Property Admin');
+        DB::table('hams_asset_history')->insert(['company_id' => $this->property, 'asset_id' => $tv, 'actor_id' => $admin->id, 'actor_name' => 'Ana Cruz',
+            'role' => 'Staff', 'action' => 'file_added', 'created_at' => now()]);
 
         $this->get(route('hams.workspace'))->assertSee('Ana Cruz added a file to AUR-IT-TV-0002')->assertDontSee('hams/dashboard.activity');
         $this->get(route('hams.history.index'))->assertOk()->assertSee('File added')->assertDontSee('File_added');
