@@ -1122,6 +1122,8 @@ Route::middleware(['auth'])->prefix('floors-and-rooms')->name('hams.locations.')
         Route::delete('floors/{floor}', 'destroyFloor')->where('floor', '[0-9]{1,18}')->name('floors.destroy');
         Route::post('rooms', 'storeRoom')->name('rooms.store');
         Route::post('rooms/range', 'storeRange')->name('rooms.range');
+        // The range preview is shown at this address, so a refused form there comes back here with its errors.
+        Route::get('rooms/range', 'index');
         Route::patch('rooms/{room}', 'updateRoom')->where('room', '[0-9]{1,18}')->name('rooms.update');
         Route::delete('rooms/{room}', 'destroyRoom')->where('room', '[0-9]{1,18}')->name('rooms.destroy');
     });
