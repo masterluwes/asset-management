@@ -7,7 +7,7 @@
     @php
         $months = $asset->warranty_months !== null ? trans_choice('hams/assets.warranty_value', $asset->warranty_months, ['count' => $asset->warranty_months]) : null;
         $warranty = $months && $warrantyEnds
-            ? trans($warrantyEnds->isPast() ? 'hams/assets.warranty_ended' : 'hams/assets.warranty_ends', ['months' => $months, 'date' => $warrantyEnds->toDateString()])
+            ? trans($warrantyEnds->toDateString() <= \App\Helpers\HamsTime::today() ? 'hams/assets.warranty_ended' : 'hams/assets.warranty_ends', ['months' => $months, 'date' => \App\Helpers\HamsTime::day($warrantyEnds->toDateString())])
             : $months;
         $supportUrl = preg_match('#^https?://#i', (string) $asset->support_url) ? $asset->support_url : null;
     @endphp
@@ -43,15 +43,15 @@
                 </dl>
                 <h3 class="pad facts-heading">{{ trans('hams/assets.purchase') }}</h3>
                 <dl class="facts asset-facts">
-                    @include('hams.assets.fact', ['label' => trans('hams/assets.purchase_date'), 'value' => $asset->purchase_date ? substr($asset->purchase_date, 0, 10) : null, 'field' => 'purchase_date'])
+                    @include('hams.assets.fact', ['label' => trans('hams/assets.purchase_date'), 'value' => $asset->purchase_date ? \App\Helpers\HamsTime::day($asset->purchase_date) : null, 'field' => 'purchase_date'])
                     @include('hams.assets.fact', ['label' => trans('hams/assets.cost'), 'field' => 'purchase_cost',
                         'value' => $asset->purchase_cost !== null ? trim(($snipeSettings->default_currency ?? '').' '.number_format((float) $asset->purchase_cost, 2)) : null])
                     @include('hams.assets.fact', ['label' => trans('hams/assets.supplier'), 'value' => $asset->supplier, 'field' => 'supplier'])
                     @include('hams.assets.fact', ['label' => trans('hams/assets.order_number'), 'value' => $asset->order_number, 'field' => 'order_number'])
                     @include('hams.assets.fact', ['label' => trans('hams/assets.warranty'), 'value' => $warranty, 'field' => 'warranty_months'])
-                    @include('hams.assets.fact', ['label' => trans('hams/assets.installed_on'), 'value' => $asset->hams_installed_on ? substr($asset->hams_installed_on, 0, 10) : null, 'field' => 'installed_on'])
-                    <div><dt>{{ trans('hams/assets.created') }}</dt><dd>{{ $asset->created_at }}</dd></div>
-                    <div><dt>{{ trans('hams/assets.updated') }}</dt><dd>{{ $asset->updated_at }}</dd></div>
+                    @include('hams.assets.fact', ['label' => trans('hams/assets.installed_on'), 'value' => $asset->hams_installed_on ? \App\Helpers\HamsTime::day($asset->hams_installed_on) : null, 'field' => 'installed_on'])
+                    <div><dt>{{ trans('hams/assets.created') }}</dt><dd>{{ \App\Helpers\HamsTime::dateTime($asset->created_at) }}</dd></div>
+                    <div><dt>{{ trans('hams/assets.updated') }}</dt><dd>{{ \App\Helpers\HamsTime::dateTime($asset->updated_at) }}</dd></div>
                 </dl>
                 @if (($canEdit || $canRetire) && ! $asset->retired)
                     <div class="filter-actions pad">

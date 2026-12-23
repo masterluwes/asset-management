@@ -2,6 +2,7 @@
 
 namespace App\Actions\Hams;
 
+use App\Helpers\HamsTime;
 use App\Http\Controllers\HamsInspectionController;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +41,7 @@ class BuildPropertyDashboardAction
         return [
             'property' => $company,
             'assetCount' => (clone $assets)->count(),
-            'assetsThisMonth' => (clone $assets)->where('assets.created_at', '>=', now()->startOfMonth())->count(),
+            'assetsThisMonth' => (clone $assets)->where('assets.created_at', '>=', HamsTime::startOfDay(substr(HamsTime::today(), 0, 8).'01'))->count(),
             'roomCount' => $rooms->count(),
             'dueCount' => $due->count(),
             'overdueCount' => $due->filter(fn ($room) => $room->last_inspected_at !== null)->count(),

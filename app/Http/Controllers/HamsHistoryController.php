@@ -3,12 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ActionType;
+use App\Helpers\HamsTime;
 use App\Helpers\SecurityLog;
 use App\Models\Asset;
 use App\Models\Group;
 use App\Models\Location;
 use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -58,7 +58,7 @@ class HamsHistoryController extends Controller
             'entries' => $entries,
             'rows' => $entries ? $this->present(collect($entries->items())) : collect(),
             'options' => $this->options($role, $property, $visible),
-            'zone' => now()->format('T'),
+            'zone' => HamsTime::ZONE_NAME,
         ]);
     }
 
@@ -131,8 +131,8 @@ class HamsHistoryController extends Controller
     private function filtered(Builder $query, array $filters): Builder
     {
         return $query
-            ->when($filters['from'] ?? null, fn ($q, $from) => $q->where('created_at', '>=', Carbon::parse($from)->startOfDay()))
-            ->when($filters['to'] ?? null, fn ($q, $to) => $q->where('created_at', '<=', Carbon::parse($to)->endOfDay()))
+            ->when($filters['from'] ?? null, fn ($q, $from) => $q->where('created_at', '>=', HamsTime::startOfDay($from)))
+            ->when($filters['to'] ?? null, fn ($q, $to) => $q->where('created_at', '<=', HamsTime::endOfDay($to)))
             // Numbers, not text: SQLite compares the union's untyped columns strictly.
             ->when($filters['floor'] ?? null, fn ($q, $id) => $q->where('floor_id', (int) $id))
             ->when($filters['room'] ?? null, fn ($q, $id) => $q->where('room_id', (int) $id))
@@ -255,8 +255,8 @@ class HamsHistoryController extends Controller
                 : trans('hams.history.role_not_recorded'),
             'action' => $this->actionLabel($entry->source, (string) $entry->action),
             'record' => $this->record($entry),
-            'date' => Carbon::parse($entry->created_at)->format('M j, Y'),
-            'time' => Carbon::parse($entry->created_at)->format('g:i A T'),
+            'date' => HamsTime::date($entry->created_at),
+            'time' => HamsTime::time($entry->created_at),
             'is_asset' => $entry->source === 'asset',
             // A summary that only repeats the record (the tag of a new asset) adds nothing.
             'summary' => $entry->summary === $entry->record ? null : $entry->summary,
@@ -363,7 +363,7 @@ class HamsHistoryController extends Controller
             $value === null || $value === '' => '—',
             is_bool($value) => trans($value ? 'general.yes' : 'general.no'),
             is_array($value) => implode(', ', array_map(fn ($item) => $this->plain($item), $value)),
-            is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 => Carbon::parse($value)->format('M j, Y'),
+            is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 => HamsTime::day($value),
             default => (string) $value,
         };
     }

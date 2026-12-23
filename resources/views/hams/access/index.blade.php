@@ -110,7 +110,7 @@
                         @if ($account->department)<small class="base-right">{{ $account->department->name }}</small>@elseif ($account->department_id)<small class="base-right">{{ trans('hams.removed_department') }}</small>@endif
                     </td>
                     <td data-label="{{ trans('hams.status') }}"><span class="status-badge {{ $status }}">{{ trans('hams.statuses.'.$status) }}</span></td>
-                    <td data-label="{{ trans('hams.last_sign_in') }}">{{ $account->last_login ? Helper::getFormattedDateObject($account->last_login, 'datetime', false) : trans('hams.never') }}</td>
+                    <td data-label="{{ trans('hams.last_sign_in') }}">{{ $account->last_login ? \App\Helpers\HamsTime::dateTime($account->last_login) : trans('hams.never') }}</td>
                     <td data-label="{{ trans('hams.actions') }}">
                         @if ($status === 'revoked')
                             <x-hams-actions-menu :user="$account">

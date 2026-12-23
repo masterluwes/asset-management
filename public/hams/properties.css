@@ -110,5 +110,25 @@ td.location-actions-cell .location-actions {padding:0}
 .location-actions details[open] {order:10;flex-basis:100%}
 .location-actions details > form {margin-top:4px;padding:12px 14px;max-width:none;background:var(--paper);border:1px solid var(--line-strong);border-radius:var(--control-radius);box-shadow:var(--shadow)}
 .location-actions .inline-fields .button {min-height:44px}
+/* Floors and rooms, one floor at a time (TI2-191). */
+.floor-picker {padding:16px var(--section-pad)}
+.go-to-room {display:flex;gap:12px;align-items:flex-start}
+.go-to-room > label {flex:0 1 300px;min-width:0}
+.go-to-room input,.go-to-room .button {min-height:44px}
+.go-to-room > .button {flex:none;margin-top:24px}
+.floor-picker nav p {margin:14px 0 8px;font-size:13px;font-weight:600}
+.floor-picker ul {display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
+.floor-picker li .button {min-height:44px}
+.floor-picker li small {color:var(--muted);font-weight:400}
+.floor-picker [aria-current] {background:var(--lavender);border-color:var(--purple);color:var(--purple)}
+/* The room that was just saved or searched for, clear of the fixed top bar. */
+.property-main tr[id^="room-"],.property-main section[id^="floor-"] {scroll-margin-top:84px}
+.property-main tr[id^="room-"]:target {background:var(--lavender)}
+.property-main tr[id^="room-"]:target > td {background:none}
+@media(max-width:850px){
+  .floor-picker ul {display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+  .floor-picker li .button {width:100%;height:100%;flex-direction:column;gap:0;padding:6px 8px;text-align:center}
+}
+.asset-count {display:inline-flex;align-items:center;min-width:44px;min-height:44px;font-weight:600}
 /* Short headers and status badges never break inside a word. */
 .property-main .sample-table th, .property-main .inventory-condition {overflow-wrap:normal;white-space:nowrap}

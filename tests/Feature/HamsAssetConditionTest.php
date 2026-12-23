@@ -16,6 +16,9 @@ class HamsAssetConditionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The times below are UTC, as on the real server, whatever zone the test environment uses.
+        config(['app.timezone' => 'UTC']);
+        date_default_timezone_set('UTC');
         $this->setUpHamsRooms();
     }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\FileStorage;
+use App\Helpers\HamsTime;
 use App\Helpers\Helper;
 use App\Helpers\SecurityLog;
 use App\Http\Traits\ResolvesHamsProperty;
@@ -275,7 +276,7 @@ class HamsAssetRecordController extends Controller
         $data = $request->validate([
             'reason' => ['required', Rule::in(self::RETIRE_REASONS)],
             'note' => ['nullable', 'required_if:reason,other', 'string', 'max:500'],
-            'retired_on' => ['required', 'date', 'before_or_equal:today'],
+            'retired_on' => ['required', 'date', 'before_or_equal:'.HamsTime::today()],
             'confirm' => ['accepted'],
             'version' => ['required', 'string'],
         ]);

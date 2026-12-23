@@ -52,7 +52,7 @@
                             @endif
                         </td>
                         <td data-label="{{ trans('general.name') }}">{{ $asset->name ?: $asset->model?->name }}</td>
-                        <td data-label="{{ trans('general.updated_at') }}">{{ $asset->updated_at?->format('M j, Y H:i') }}</td>
+                        <td data-label="{{ trans('general.updated_at') }}">{{ \App\Helpers\HamsTime::dateTime($asset->updated_at) }}</td>
                     </tr>
                 @endforeach
             </tbody>

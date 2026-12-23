@@ -2,11 +2,14 @@
 @section('title', trans('hams/locations.title'))
 @section('shell')
         <main id="main" class="property-main">
-            @if (session('success'))<p class="feedback" role="status">{{ session('success') }}</p>@endif
+            {{-- A change to one room is confirmed in its own row, where the page opens again. --}}
+            @if (session('success') && ! session('changed_room'))<p class="feedback" role="status">{{ session('success') }}</p>@endif
             @php($sentForm = is_string(old('_form')) ? old('_form') : '')
             @include('hams.partials.top-error', ['beside' => ['number', 'from', 'to', ...match (true) {
                 $sentForm === 'add-floor', str_starts_with($sentForm, 'floor-') => ['name', 'sort_order'],
-                $sentForm === 'add-room' => ['name'],
+                $sentForm === 'add-room' => ['name', 'room_class_id'],
+                $sentForm === 'range' => ['room_class_id'],
+                str_starts_with($sentForm, 'room-') => ['name', 'status', 'room_class_id'],
                 default => [],
             }]])
             <div class="page-head"><h1>{{ trans('hams/locations.title') }}</h1><span>{{ $property->name }} &middot; {{ $property->property_code }}</span></div>
@@ -14,12 +17,30 @@
 
             <div class="directory-grid">
                 <div>
-                    @forelse ($floors as $floor)
-                        @php($floorRooms = $rooms->get($floor->id, collect()))
+                    @if ($floors->isNotEmpty())
+                        <section class="panel floor-picker">
+                            <form method="get" action="{{ route('hams.locations.index') }}" class="go-to-room" role="search">
+                                <input type="hidden" name="floor" value="{{ $floor->id }}">
+                                <label>{{ trans('hams/locations.go_to_room') }}
+                                    <input name="go" maxlength="20" autocomplete="off" value="{{ $goTo }}" @if ($goTo !== '') aria-invalid="true" @endif>
+                                    <small>{{ trans('hams/locations.go_to_room_hint') }}</small>
+                                    @if ($goTo !== '')<span class="error">{{ trans('hams/locations.room_not_found', ['number' => $goTo]) }}</span>@endif
+                                </label>
+                                <button class="button">{{ trans('hams/locations.go') }}</button>
+                            </form>
+                            <nav aria-label="{{ trans('hams/locations.floors') }}">
+                                <p>{{ trans('hams/locations.choose_floor') }}</p>
+                                <ul>
+                                    @foreach ($floors as $choice)
+                                        <li><a class="button" href="{{ route('hams.locations.index', ['floor' => $choice->id]) }}#floor-{{ $choice->id }}" @if ($choice->id === $floor->id) aria-current="true" @endif>{{ $choice->name }} <small>{{ trans_choice('hams/locations.room_count', $roomCounts[$choice->id] ?? 0) }}</small></a></li>
+                                    @endforeach
+                                </ul>
+                            </nav>
+                        </section>
                         <section class="panel" id="floor-{{ $floor->id }}">
                             <header class="panel-head">
                                 <h2>{{ $floor->name }}</h2>
-                                <small>{{ trans('hams/locations.floor') }} &middot; {{ trans('hams/locations.display_order') }} {{ $floor->hams_sort_order }} &middot; {{ trans_choice('hams/locations.room_count', $floorRooms->count()) }}</small>
+                                <small>{{ trans('hams/locations.floor') }} &middot; {{ trans('hams/locations.display_order') }} {{ $floor->hams_sort_order }} &middot; {{ trans_choice('hams/locations.room_count', $rooms->count()) }}</small>
                             </header>
                             @if ($canManage)
                                 <div class="location-actions">
@@ -36,7 +57,7 @@
                                             <button class="button primary">{{ trans('hams/locations.save') }}</button>
                                         </form>
                                     </details>
-                                    @if ($floorRooms->isEmpty() && ! $floor->hams_used)
+                                    @if ($rooms->isEmpty() && ! $floor->hams_used)
                                         <details>
                                             <summary>{{ trans('hams/locations.remove') }}</summary>
                                             <form method="post" action="{{ route('hams.locations.floors.destroy', $floor->id) }}" class="inline-fields">
@@ -48,7 +69,7 @@
                                     @endif
                                 </div>
                             @endif
-                            @if ($floorRooms->isEmpty())
+                            @if ($rooms->isEmpty())
                                 <p class="pad">{{ trans('hams/locations.no_rooms') }}</p>
                             @else
                                 <table class="sample-table">
@@ -58,9 +79,11 @@
                                         @if ($canManage)<th><span class="sr-only">{{ trans('hams/locations.edit') }}</span></th>@endif
                                     </tr></thead>
                                     <tbody>
-                                    @foreach ($floorRooms as $room)
-                                        <tr>
+                                    @foreach ($rooms as $room)
+                                        @php($roomSent = $sentForm === 'room-'.$room->id && $errors->any())
+                                        <tr id="room-{{ $room->id }}">
                                             <td data-label="{{ trans('hams/locations.room_number') }}">
+                                                @if (session('success') && session('changed_room') === $room->id)<p class="feedback" role="status">{{ session('success') }}</p>@endif
                                                 <strong>{{ $room->hams_room_number }}</strong>
                                                 @if ($room->name !== $room->hams_room_number)<small class="room-name">{{ $room->name }}</small>@endif
                                                 <small><a href="{{ route('hams.history.index', ['room' => $room->id]) }}">{{ trans('hams.history.full_history') }}</a></small>
@@ -69,22 +92,32 @@
                                             <td data-label="{{ trans('hams/locations.status') }}">
                                                 <span class="inventory-condition" data-working="{{ $room->hams_out_of_service ? 'false' : 'true' }}">{{ trans('hams/locations.'.($room->hams_out_of_service ? 'out_of_service' : 'in_service')) }}</span>
                                             </td>
-                                            <td data-label="{{ trans('hams/locations.assets') }}">{{ $assetCounts[$room->id] ?? 0 }}</td>
+                                            <td data-label="{{ trans('hams/locations.assets') }}">
+                                                @if ($assetCount = $assetCounts[$room->id] ?? 0)
+                                                    <a class="asset-count" href="{{ route($assetsRoute, ['room' => $room->id]) }}" aria-label="{{ trans_choice('hams/locations.assets_of_room', $assetCount, ['number' => $room->hams_room_number]) }}">{{ $assetCount }}</a>
+                                                @else
+                                                    0
+                                                @endif
+                                            </td>
                                             @if ($canManage)
                                                 <td class="location-actions-cell"><div class="location-actions">
-                                                    <details>
+                                                    <details @if ($roomSent) open @endif>
                                                         <summary>{{ trans('hams/locations.edit') }}</summary>
                                                         <form method="post" action="{{ route('hams.locations.rooms.update', $room->id) }}" class="inline-fields">
                                                             @csrf @method('PATCH')
-                                                            <label>{{ trans('hams/locations.room_name') }}<input name="name" maxlength="100" value="{{ $room->name === $room->hams_room_number ? '' : $room->name }}"></label>
+                                                            <input type="hidden" name="_form" value="room-{{ $room->id }}">
+                                                            <input type="hidden" name="floor_id" value="{{ $floor->id }}">
+                                                            <label>{{ trans('hams/locations.room_name') }}<input name="name" maxlength="100" value="{{ $roomSent && is_string(old('name')) ? old('name') : ($room->name === $room->hams_room_number ? '' : $room->name) }}" @if ($roomSent && $errors->has('name')) aria-invalid="true" @endif>
+                                                                @if ($roomSent && $errors->has('name'))<span class="error">{{ $errors->first('name') }}</span>@endif</label>
                                                             <label>{{ trans('hams/locations.status') }}
                                                                 <select name="status">
                                                                     <option value="in_service">{{ trans('hams/locations.in_service') }}</option>
-                                                                    <option value="out_of_service" @selected($room->hams_out_of_service)>{{ trans('hams/locations.out_of_service') }}</option>
+                                                                    <option value="out_of_service" @selected($roomSent ? old('status') === 'out_of_service' : $room->hams_out_of_service)>{{ trans('hams/locations.out_of_service') }}</option>
                                                                 </select>
                                                                 <small>{{ trans('hams/locations.out_of_service_hint') }}</small>
+                                                                @if ($roomSent && $errors->has('status'))<span class="error">{{ $errors->first('status') }}</span>@endif
                                                             </label>
-                                                            @include('hams.locations.class-select', ['current' => $room->hams_room_class_id])
+                                                            @include('hams.locations.class-select', ['current' => $room->hams_room_class_id, 'sent' => $roomSent])
                                                             <button class="button primary">{{ trans('hams/locations.save') }}</button>
                                                         </form>
                                                     </details>
@@ -106,9 +139,9 @@
                                 </table>
                             @endif
                         </section>
-                    @empty
+                    @else
                         <section class="panel"><div class="empty"><strong>{{ trans('hams/locations.no_floors') }}</strong>@if ($canManage)<p>{{ trans('hams/locations.no_floors_hint') }}</p>@endif</div></section>
-                    @endforelse
+                    @endif
                 </div>
 
                 <div>
@@ -128,7 +161,7 @@
                                         <input type="hidden" name="{{ $name }}" value="{{ $value }}">
                                     @endforeach
                                     <button class="button primary" @disabled(! $preview['new'])>{{ trans('hams/locations.confirm_range', ['count' => count($preview['new'])]) }}</button>
-                                    <a class="button" href="{{ route('hams.locations.index') }}">{{ trans('hams/locations.cancel') }}</a>
+                                    <a class="button" href="{{ route('hams.locations.index', ['floor' => $floor->id]) }}">{{ trans('hams/locations.cancel') }}</a>
                                 </form>
                             </div>
                         </section>
@@ -168,7 +201,7 @@
                                     <label>{{ trans('hams/locations.room_name') }}<input name="name" maxlength="100" value="{{ $sentForm === 'add-room' && is_string(old('name')) ? old('name') : '' }}" @if ($sentForm === 'add-room' && $errors->has('name')) aria-invalid="true" @endif><small>{{ trans('hams/locations.room_name_hint') }}</small>
                                         @if ($sentForm === 'add-room' && $errors->has('name'))<span class="error">{{ $errors->first('name') }}</span>@endif</label>
                                     @include('hams.locations.type-select')
-                                    @include('hams.locations.class-select', ['current' => null])
+                                    @include('hams.locations.class-select', ['current' => null, 'sent' => $sentForm === 'add-room'])
                                     <button class="button primary">{{ trans('hams/locations.add_room') }}</button>
                                 </form>
                             </section>
@@ -186,7 +219,7 @@
                                             @error('to')<span class="error">{{ $message }}</span>@enderror</label>
                                     </div>
                                     @include('hams.locations.type-select')
-                                    @include('hams.locations.class-select', ['current' => null])
+                                    @include('hams.locations.class-select', ['current' => null, 'sent' => $sentForm === 'range'])
                                     <button class="button">{{ trans('hams/locations.preview') }}</button>
                                 </form>
                             </section>
@@ -198,7 +231,7 @@
                         @forelse ($history as $event)
                             <article class="event">
                                 <strong>{{ $event->action }}</strong>
-                                <small>{{ $event->actor_name }} &middot; {{ $event->role }} &middot; {{ $event->created_at }}</small>
+                                <small>{{ $event->actor_name }} &middot; {{ $event->role }} &middot; {{ \App\Helpers\HamsTime::dateTime($event->created_at) }}</small>
                                 @foreach (['Before' => $event->old_value, 'After' => $event->new_value] as $label => $value)
                                     @if ($value)
                                         <p>{{ $label }} &middot; {{ collect(json_decode($value, true))->map(fn ($v, $k) => str_replace('_', ' ', $k).': '.(is_bool($v) ? ($v ? 'yes' : 'no') : ($v ?? '—')))->implode(', ') }}</p>

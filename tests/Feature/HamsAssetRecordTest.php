@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Helpers\HamsTime;
 use App\Models\Asset;
 use App\Models\AssetModel;
 use App\Models\Category;
@@ -125,7 +126,7 @@ class HamsAssetRecordTest extends TestCase
         $this->get("/asset-registry/$this->asset")->assertOk()->assertDontSee('Retire asset');
         $this->patch("/asset-registry/$this->asset", $this->edit(['notes' => 'Checked']))->assertSessionHasNoErrors();
         $this->get("/asset-registry/$this->asset/retire")->assertForbidden();
-        $this->post("/asset-registry/$this->asset/retire", ['reason' => 'lost', 'retired_on' => now()->toDateString(), 'confirm' => 1, 'version' => 'x'])->assertForbidden();
+        $this->post("/asset-registry/$this->asset/retire", ['reason' => 'lost', 'retired_on' => HamsTime::today(), 'confirm' => 1, 'version' => 'x'])->assertForbidden();
 
         // Maintenance Personnel may open it read-only (TI2-185), even with "Manage assets".
         $this->member('Maintenance Personnel', '{"assets.edit":"1"}');
@@ -231,12 +232,12 @@ class HamsAssetRecordTest extends TestCase
     {
         $this->member();
         $retire = fn (array $data) => $this->post("/asset-registry/$this->asset/retire",
-            $data + ['reason' => 'broken', 'retired_on' => now()->toDateString(), 'confirm' => 1, 'version' => $this->version()]);
+            $data + ['reason' => 'broken', 'retired_on' => HamsTime::today(), 'confirm' => 1, 'version' => $this->version()]);
 
         $retire(['confirm' => null])->assertSessionHasErrors('confirm');
         $retire(['reason' => ''])->assertSessionHasErrors('reason');
         $retire(['reason' => 'other'])->assertSessionHasErrors('note');
-        $retire(['retired_on' => now()->addDay()->toDateString()])->assertSessionHasErrors('retired_on');
+        $retire(['retired_on' => HamsTime::local(now()->addDay())->toDateString()])->assertSessionHasErrors('retired_on');
         $retire(['reason' => 'other', 'note' => 'Flood damage'])->assertSessionHas('success', 'Asset retired.');
 
         $this->assertDatabaseHas('assets', ['id' => $this->asset, 'status_id' => $this->retired, 'asset_tag' => 'MNL-01-00001', 'deleted_at' => null]);

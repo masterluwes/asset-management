@@ -106,9 +106,9 @@ class HamsAssetPageTest extends TestCase
             'hams_installed_on' => '2025-03-20', 'image' => 'tv.jpg']);
         $this->member();
 
-        $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('2025-03-14')->assertSee('15,999.50')
-            ->assertSee('Abenson')->assertSee('PO-2025-0142')->assertSee('12 months · ended 2026-03-14')
-            ->assertSee('2025-03-20')->assertSee('tv.jpg')->assertDontSee('No photo yet');
+        $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('Mar 14, 2025')->assertSee('15,999.50')
+            ->assertSee('Abenson')->assertSee('PO-2025-0142')->assertSee('12 months · ended Mar 14, 2026')
+            ->assertSee('Mar 20, 2025')->assertSee('tv.jpg')->assertDontSee('No photo yet');
     }
 
     public function test_scanning_the_qr_code_opens_the_asset_page_after_sign_in()

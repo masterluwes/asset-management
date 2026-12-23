@@ -24,7 +24,7 @@
                 @error('note')<span class="error">{{ $message }}</span>@enderror
             </label>
             <label>{{ trans('hams/assets.retired_on') }}
-                <input type="date" name="retired_on" required max="{{ now()->toDateString() }}" value="{{ (is_string(old('retired_on')) ? old('retired_on') : now()->toDateString()) }}">
+                <input type="date" name="retired_on" required max="{{ \App\Helpers\HamsTime::today() }}" value="{{ (is_string(old('retired_on')) ? old('retired_on') : \App\Helpers\HamsTime::today()) }}">
                 @error('retired_on')<span class="error">{{ $message }}</span>@enderror
             </label>
             <label class="check"><input type="checkbox" name="confirm" value="1" required> {{ trans('hams/assets.retire_confirm') }}</label>

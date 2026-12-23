@@ -10,12 +10,12 @@
     <small>{{ trans('hams/assets.group_purchase_hint') }}</small>
     <div class="formgrid">
         <label>{{ trans('hams/assets.purchase_date') }}
-            <input type="date" name="purchase_date" id="purchase_date" max="{{ now()->toDateString() }}" @required($dateRequired) value="{{ $value('purchase_date', $current?->purchase_date ? substr($current->purchase_date, 0, 10) : null) }}" @error('purchase_date') aria-invalid="true" @enderror>
+            <input type="date" name="purchase_date" id="purchase_date" max="{{ \App\Helpers\HamsTime::today() }}" @required($dateRequired) value="{{ $value('purchase_date', $current?->purchase_date ? substr($current->purchase_date, 0, 10) : null) }}" @error('purchase_date') aria-invalid="true" @enderror>
             <small>{{ trans('hams/assets.purchase_date_hint') }}</small>
             @error('purchase_date')<span class="error">{{ $message }}</span>@enderror
         </label>
         <label>{{ trans('hams/assets.installed_on') }}
-            <input type="date" name="installed_on" id="installed_on" max="{{ now()->toDateString() }}" value="{{ $value('installed_on', $current?->hams_installed_on ? substr($current->hams_installed_on, 0, 10) : null) }}" @error('installed_on') aria-invalid="true" @enderror>
+            <input type="date" name="installed_on" id="installed_on" max="{{ \App\Helpers\HamsTime::today() }}" value="{{ $value('installed_on', $current?->hams_installed_on ? substr($current->hams_installed_on, 0, 10) : null) }}" @error('installed_on') aria-invalid="true" @enderror>
             @error('installed_on')<span class="error">{{ $message }}</span>@enderror
         </label>
         <label>{{ trans('hams/assets.purchase_cost', ['currency' => $snipeSettings->default_currency]) }}

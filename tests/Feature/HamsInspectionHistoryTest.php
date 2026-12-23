@@ -17,6 +17,9 @@ class HamsInspectionHistoryTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The times below are UTC, as on the real server, whatever zone the test environment uses.
+        config(['app.timezone' => 'UTC']);
+        date_default_timezone_set('UTC');
         $this->setUpHamsRooms();
     }
 
@@ -41,10 +44,10 @@ class HamsInspectionHistoryTest extends TestCase
         $tv = $this->asset($room, 'TV-1');
         $minibar = $this->asset($room, 'MB-1', ['model_id' => $this->minibar]);
         $this->member($this->property, 'Staff', 'Ben');
-        $this->travelTo(now()->setDate(2026, 11, 2)->setTime(9, 5));
+        $this->travelTo(now()->setDate(2026, 11, 2)->setTime(1, 5));
         $older = $this->inspect($room, [$tv => 'working', $minibar => 'working']);
         $this->member($this->property, 'Staff', 'Ana');
-        $this->travelTo(now()->setDate(2026, 12, 1)->setTime(14, 30));
+        $this->travelTo(now()->setDate(2026, 12, 1)->setTime(6, 30));
         $newer = $this->inspect($room, [$tv => 'defective', $minibar => 'missing']);
 
         $response = $this->get(route('hams.inspections.history', $room))->assertOk();

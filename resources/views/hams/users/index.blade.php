@@ -96,7 +96,7 @@
                         {{ collect($accountPermissions)->map(fn ($key) => trans('hams.permissions.'.$key))->join(', ') ?: trans('hams.no_extra_permissions') }}
                     </td>
                     <td data-label="{{ trans('hams.status') }}"><span class="status-badge {{ $status }}">{{ trans('hams.statuses.'.$status) }}</span></td>
-                    <td data-label="{{ trans('hams.last_sign_in') }}">{{ $account->last_login ? Helper::getFormattedDateObject($account->last_login, 'datetime', false) : trans('hams.never') }}</td>
+                    <td data-label="{{ trans('hams.last_sign_in') }}">{{ $account->last_login ? \App\Helpers\HamsTime::dateTime($account->last_login) : trans('hams.never') }}</td>
                     <td data-label="{{ trans('hams.actions') }}"><x-hams-actions-menu :user="$account">
                         @if ($status === 'revoked')
                             <x-hams-reason-action :for="$account->id" :label="trans('hams.restore')" :action="route('hams.users.restore', $account)" :reason-label="trans('hams.restore_reason')" />

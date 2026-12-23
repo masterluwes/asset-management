@@ -71,21 +71,39 @@ class HamsLocationController extends Controller
         return strtoupper(preg_replace('/\s+/', '', $number));
     }
 
-    public function index(?array $preview = null): View
+    /**
+     * The floors, with the rooms of one of them only (TI2-191): a big hotel has hundreds.
+     */
+    public function index(Request $request, ?array $preview = null): View|RedirectResponse
     {
         $property = $this->propertyId();
+        $goTo = is_string($request->query('go')) ? mb_substr(trim($request->query('go')), 0, 20) : '';
+        if ($goTo !== '' && $found = $this->locations($property)->where('hams_type', 'room')->where('hams_room_key', self::roomKey($goTo))->first(['id', 'parent_id'])) {
+            return $this->toFloor($found->parent_id, $found->id);
+        }
+
         $floors = $this->locations($property)->where('hams_type', 'floor')
             ->orderBy('hams_sort_order')->orderBy('name')->orderBy('id')->get();
-        $rooms = $this->locations($property)->where('hams_type', 'room')->get()
-            ->sortBy('hams_room_number', SORT_NATURAL | SORT_FLAG_CASE)->groupBy('parent_id');
+        // A refused form sent from a range preview comes back without ?floor=, so its own floor is used.
+        $asked = $preview['floor']->id ?? $request->query('floor') ?? $request->old('floor_id');
+        $asked = is_numeric($asked) ? (int) $asked : null;
+        $this->logOtherPropertyLocation($property, $asked);
+        $floor = $floors->firstWhere('id', $asked) ?? $floors->first();
+        $rooms = $floor ? $this->locations($property)->where('hams_type', 'room')->where('parent_id', $floor->id)->get()
+            ->sortBy('hams_room_number', SORT_NATURAL | SORT_FLAG_CASE) : collect();
         $assetCounts = DB::table('assets')->whereNull('deleted_at')
-            ->whereIn('location_id', $rooms->flatten()->pluck('id'))
+            ->whereIn('location_id', $rooms->pluck('id'))
             ->groupBy('location_id')->pluck(DB::raw('count(*)'), 'location_id');
 
         return view('hams.locations.index', [
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
             'floors' => $floors,
+            'floor' => $floor,
             'rooms' => $rooms,
+            'roomCounts' => $this->locations($property)->where('hams_type', 'room')->groupBy('parent_id')->pluck(DB::raw('count(*)'), 'parent_id'),
+            // Property Admins open the registry; the other roles their "Room assets" list.
+            'assetsRoute' => auth()->user()->hamsRole() === 'property' ? 'hams.assets.index' : 'hams.assets.rooms',
+            'goTo' => $goTo,
             'assetCounts' => $assetCounts,
             'canManage' => auth()->user()->hamsCan('manage_rooms'),
             'preview' => $preview,
@@ -95,19 +113,31 @@ class HamsLocationController extends Controller
         ]);
     }
 
+    /**
+     * Back to one floor and, after a change to a room, to that room instead of the top of the page.
+     */
+    private function toFloor(int $floor, ?int $room = null): RedirectResponse
+    {
+        $page = to_route('hams.locations.index', ['floor' => $floor]);
+
+        return $room ? $page->withFragment('room-'.$room)->with('changed_room', $room) : $page;
+    }
+
     public function storeFloor(Request $request): RedirectResponse
     {
         $property = $this->propertyFor('manage_rooms');
         $data = $this->floorFields($request, $property);
-        DB::transaction(function () use ($property, $data) {
+        $floor = DB::transaction(function () use ($property, $data): int {
             $id = DB::table('locations')->insertGetId([
                 'name' => $data['name'], 'hams_type' => 'floor', 'hams_sort_order' => $data['sort_order'],
                 'company_id' => $property, 'created_by' => auth()->id(), 'created_at' => now(), 'updated_at' => now(),
             ]);
             $this->record($property, $id, 'Floor created', null, $data);
+
+            return $id;
         });
 
-        return back()->with('success', trans('hams/locations.floor_created', ['name' => $data['name']]));
+        return $this->toFloor($floor)->with('success', trans('hams/locations.floor_created', ['name' => $data['name']]));
     }
 
     public function updateFloor(Request $request, int $floor): RedirectResponse
@@ -125,7 +155,7 @@ class HamsLocationController extends Controller
             $this->record($property, $floor, 'Floor updated', $before, $data);
         });
 
-        return back()->with('success', trans('hams/locations.floor_saved'));
+        return $this->toFloor($floor)->with('success', trans('hams/locations.floor_saved'));
     }
 
     public function destroyFloor(int $floor): RedirectResponse
@@ -140,7 +170,7 @@ class HamsLocationController extends Controller
             $this->record($property, $floor, 'Floor removed', ['name' => $old->name], null);
         });
 
-        return back()->with('success', trans('hams/locations.floor_removed'));
+        return to_route('hams.locations.index')->with('success', trans('hams/locations.floor_removed'));
     }
 
     /**
@@ -178,15 +208,16 @@ class HamsLocationController extends Controller
             'room_class_id' => HamsRoomClassController::rule($property),
         ], ['number.regex' => trans('hams/locations.number_format'), 'number.not_regex' => trans('hams/locations.room_zero'), 'room_class_id.*' => trans('hams/room-classes.class_invalid')]);
 
-        DB::transaction(function () use ($property, $data) {
+        $room = DB::transaction(function () use ($property, $data): int {
             $floor = $this->floor($property, (int) $data['floor_id'], true);
             if ($this->existingKeys($property, [$data['number']])->isNotEmpty()) {
                 throw ValidationException::withMessages(['number' => trans('hams/locations.room_exists', ['number' => $data['number']])]);
             }
-            $this->insertRoom($property, $floor, $data['number'], $data['name'] ?: null, $data['type'], $data['room_class_id'] ?? null);
+
+            return $this->insertRoom($property, $floor, $data['number'], $data['name'] ?: null, $data['type'], $data['room_class_id'] ?? null);
         });
 
-        return back()->with('success', trans('hams/locations.room_created', ['number' => $data['number']]));
+        return $this->toFloor((int) $data['floor_id'], $room)->with('success', trans('hams/locations.room_created', ['number' => $data['number']]));
     }
 
     /**
@@ -209,7 +240,7 @@ class HamsLocationController extends Controller
         if (! $request->boolean('confirm')) {
             $existing = $this->existingKeys($property, $numbers);
 
-            return $this->index([
+            return $this->index($request, [
                 'floor' => $floor, 'type' => $data['type'], 'from' => $data['from'], 'to' => $data['to'], 'room_class_id' => $data['room_class_id'] ?? null,
                 'new' => array_values(array_filter($numbers, fn ($number) => ! $existing->contains($number))),
                 'skipped' => $existing->all(),
@@ -230,7 +261,7 @@ class HamsLocationController extends Controller
 
         $created = count($numbers) - $skipped->count();
 
-        return to_route('hams.locations.index')->with('success', trans_choice('hams/locations.range_created', $created, [
+        return $this->toFloor((int) $data['floor_id'])->with('success', trans_choice('hams/locations.range_created', $created, [
             'count' => $created,
             'skipped' => $skipped->isEmpty() ? trans('hams/locations.none') : $skipped->implode(', '),
         ]));
@@ -246,7 +277,7 @@ class HamsLocationController extends Controller
             ->pluck('hams_room_key')->sort(SORT_NATURAL)->values();
     }
 
-    private function insertRoom(int $property, object $floor, string $number, ?string $name, string $type, mixed $class = null): void
+    private function insertRoom(int $property, object $floor, string $number, ?string $name, string $type, mixed $class = null): int
     {
         try {
             $id = DB::table('locations')->insertGetId([
@@ -261,6 +292,8 @@ class HamsLocationController extends Controller
         $this->record($property, $id, 'Room created', null,
             ['floor' => $floor->name, 'number' => $number, 'name' => $name, 'type' => $type]
             + ($class ? ['class' => self::className((int) $class)] : []));
+
+        return $id;
     }
 
     public function updateRoom(Request $request, int $room): RedirectResponse
@@ -272,7 +305,7 @@ class HamsLocationController extends Controller
             'status' => ['required', Rule::in(['in_service', 'out_of_service'])],
             'room_class_id' => HamsRoomClassController::rule($property),
         ], ['room_class_id.*' => trans('hams/room-classes.class_invalid')]);
-        DB::transaction(function () use ($property, $room, $data) {
+        $floor = DB::transaction(function () use ($property, $room, $data): int {
             $old = $this->room($property, $room, true);
             $name = $data['name'] ?: $old->hams_room_number;
             $outOfService = $data['status'] === 'out_of_service';
@@ -281,22 +314,24 @@ class HamsLocationController extends Controller
             $before = ['name' => $old->name, 'out_of_service' => (bool) $old->hams_out_of_service, 'class' => self::className($old->hams_room_class_id)];
             $after = ['name' => $name, 'out_of_service' => $outOfService, 'class' => self::className($class)];
             if ($before === $after) {
-                return;
+                return $old->parent_id;
             }
             DB::table('locations')->where('id', $room)
                 ->update(['name' => $name, 'hams_out_of_service' => $outOfService, 'hams_room_class_id' => $class, 'updated_at' => now()]);
             $action = $before['out_of_service'] !== $outOfService ? ($outOfService ? 'Room set out of service' : 'Room returned to service')
                 : ($before['name'] !== $name ? 'Room renamed' : 'Room class changed');
             $this->record($property, $room, $action, $before, $after);
+
+            return $old->parent_id;
         });
 
-        return back()->with('success', trans('hams/locations.room_saved'));
+        return $this->toFloor($floor, $room)->with('success', trans('hams/locations.room_saved'));
     }
 
     public function destroyRoom(int $room): RedirectResponse
     {
         $property = $this->propertyFor('manage_rooms');
-        DB::transaction(function () use ($property, $room) {
+        $floor = DB::transaction(function () use ($property, $room): int {
             $old = $this->room($property, $room, true);
             if ($this->hasBeenUsed($old)) {
                 throw ValidationException::withMessages(['room' => trans('hams/locations.room_not_removable')]);
@@ -304,9 +339,11 @@ class HamsLocationController extends Controller
             DB::table('locations')->where('id', $room)
                 ->update(['deleted_at' => now(), 'hams_room_key' => null, 'updated_at' => now()]);
             $this->record($property, $room, 'Room removed', ['number' => $old->hams_room_number, 'name' => $old->name], null);
+
+            return $old->parent_id;
         });
 
-        return back()->with('success', trans('hams/locations.room_removed'));
+        return $this->toFloor($floor)->with('success', trans('hams/locations.room_removed'));
     }
 
     /** A room class's name for the history, or null for no class. */
