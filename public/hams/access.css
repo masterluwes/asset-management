@@ -3,10 +3,8 @@
 .access .pad { padding: 18px 21px; }
 .access .formgrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 .access .footer { display: flex; gap: 16px; align-items: center; justify-content: space-between; }
-.access .filters { align-items: end; }
+.access .filters { align-items: start; }
 .access .filter-actions { display: flex; gap: 12px; align-items: center; }
-.access .row-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.access form.inline { display: flex; gap: 8px; margin: 0; }
 .access .status-badge.revoked, .access .status-badge.warn { background: #fdecec; color: #a01b1b; }
 .access .status-badge.invited { background: #fff1d9; color: #95621c; }
 .access .status-badge.active { background: #e4f4ed; color: #24735a; }
@@ -20,11 +18,10 @@
 .access .role-change summary { list-style: none; cursor: pointer; }
 .access .role-change summary::-webkit-details-marker { display: none; }
 .access .base-right { display: block; margin-top: 4px; color: #5b6470; }
-.access form.inline { flex-wrap: wrap; align-items: center; }
 .access input[type="checkbox"] { width: auto; padding: 0; }
 .access .formgrid .permission-list { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
 .access .permission-list legend { width: 100%; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: #435064; }
-.access .permission-list label, .access form.inline label { display: flex; gap: 6px; align-items: center; font-weight: 400; }
+.access .permission-list label { display: flex; gap: 6px; align-items: center; font-weight: 400; }
 /* Invite several people at once (TI2-175): one bordered block per person, buttons big enough to tap. */
 .access .invite-rows { display: grid; gap: 12px; padding: 18px 21px 0; }
 .access fieldset.invite-row { margin: 0; padding: 12px 16px 16px; border: 1px solid #dfe5ea; border-radius: 8px; }
@@ -35,34 +32,44 @@
 .access .role-change-form { display: grid; gap: 8px; width: min(100%, 360px); margin: 8px 0 0; }
 .access .role-effect { margin: 0; }
 .access .role-change-form label { display: grid; gap: 4px; }
-/* Row buttons are at least 44px tall so they are easy to tap and click. */
-.access .row-actions .button { min-height: 44px; }
-/* Row actions: one tidy row of equal buttons; an opened action drops below them as a card, so nothing jumps sideways. */
-.access .row-actions { gap: 8px; align-items: flex-start; min-width: 0; }
-.access .row-actions > .button, .access .row-actions > form > .button, .access .row-actions > details > summary.button { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; white-space: nowrap; background: var(--paper); }
-.access .row-actions .role-change > form .button { min-height: 44px; }
-.access .row-actions .role-change { display: block; }
-.access .row-actions .role-change[open] { order: 10; flex-basis: 100%; }
-.access .row-actions .role-change[open] > summary { background: var(--lavender); border-color: var(--purple); color: var(--purple); }
-.access .row-actions .role-change > form { width: 100%; margin: 8px 0 0; padding: 14px 16px; background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--control-radius); box-shadow: var(--shadow); }
-.access .row-actions .role-change > form.inline { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
-.access .row-actions .role-change > form .button { white-space: normal; }
-.access .row-actions .role-change input[type="text"], .access .row-actions .role-change select { width: 100%; min-height: 44px; }
-.access .row-actions .role-change > form.inline input[type="text"] { flex: 1 1 220px; }
-.access .row-actions .button.revoke { color: var(--red); border-color: #f3c7c2; }
-.access .row-actions .button.revoke:hover, .access .row-actions .role-change[open] > summary.revoke { background: var(--red-soft); border-color: var(--red); color: var(--red); }
-/* Wide enough for the longest button; the others wrap below it. On stacked rows the actions take the full width. */
+/* One Actions menu per person (TI2-190), in the browser's top layer so the table's scroll box can't cut it off. */
+.access .actions-button { min-height: 44px; white-space: nowrap; }
+.access .actions-menu { position: absolute; inset: auto; width: min(340px, calc(100vw - 24px)); margin: 0; padding: 8px; background: var(--paper); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--surface-radius); box-shadow: 0 12px 32px rgba(16, 40, 45, .18); font-weight: 400; text-align: left; }
+.access .actions-menu > strong { display: block; padding: 6px 12px 8px; overflow-wrap: anywhere; }
+.access .actions-menu > form { margin: 0; }
+.access .actions-menu > .button, .access .actions-menu > form > .button, .access .actions-menu summary.button { display: flex; justify-content: flex-start; width: 100%; min-height: 44px; padding: 0 12px; background: none; border-color: transparent; box-shadow: none; }
+.access .actions-menu > .button:hover, .access .actions-menu > form > .button:hover, .access .actions-menu summary.button:hover, .access .actions-menu details[open] > summary.button { background: var(--lavender); }
+.access .actions-menu .role-change { display: block; }
+.access .actions-menu .role-change > form { width: 100%; margin: 0; padding: 10px 12px 14px; }
+.access .actions-menu .role-change > form .button { min-height: 44px; }
+.access .actions-menu input[type="text"], .access .actions-menu select { width: 100%; min-height: 44px; }
+.access .actions-menu .permission-list label { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.access .actions-menu .permission-list input[type="checkbox"] { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; }
+.access .actions-menu .button.revoke { color: var(--red); }
+.access .actions-menu .button.revoke:hover, .access .actions-menu details[open] > summary.revoke { background: var(--red-soft); }
+/* Search and filters: the labels line up, and the search button sits next to its box. */
+.access .people-search { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.access .people-search > label { flex: 0 1 380px; }
+.access .people-search > .filter-actions { margin-top: 24px; }
+/* The invite form stays behind its button until it is needed. */
+.access .invite-panel { margin-bottom: 16px; }
+.access .invite-panel > summary { width: fit-content; min-height: 44px; list-style: none; cursor: pointer; }
+.access .invite-panel > .panel { margin: 12px 0 0; }
+.access .invite-panel .required-note { padding: 12px 21px 0; }
 @media (min-width: 851px) {
-  .access .sample-table td:has(.row-actions) { min-width: 250px; }
-  /* The actions stay in view while the other columns scroll under them. */
-  .access .sample-table td:has(.row-actions), .access .sample-table:has(.row-actions) th:last-child { position: sticky; right: 0; box-shadow: inset 1px 0 var(--line); }
-  .access .sample-table td:has(.row-actions) { background: var(--paper); }
-  .access .sample-table tr:is(:hover, :focus-within) td:has(.row-actions) { background: #f1faf7; }
+  /* The menu stays in view while the other columns scroll under it. */
+  .access .sample-table td:has(> .actions-button), .access .sample-table:has(.actions-button) th:last-child { position: sticky; right: 0; box-shadow: inset 1px 0 var(--line); }
+  .access .sample-table td:has(> .actions-button) { background: var(--paper); }
+  .access .sample-table tr:is(:hover, :focus-within) td:has(> .actions-button) { background: #f1faf7; }
 }
 @media (max-width: 850px) {
-  .access .sample-table td:has(.row-actions), .access .sample-table td:has(> .role-change) { grid-column: 1 / -1; }
+  /* Two filters per line, so the list of people starts sooner. */
+  .access .filters:not(.people-search) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .access .filters:not(.people-search) > :is(label:has([type="search"]), .filter-actions) { grid-column: 1 / -1; }
+  .access .people-search > .filter-actions { margin-top: 0; }
+  .access .sample-table td:has(> .actions-button), .access .sample-table td:has(> .role-change) { grid-column: 1 / -1; }
   /* What changed in History: the field on its own line, then Before and After next to each other. */
-  .access .sample-table td:has(> .role-change)::before { display: none; }
+  .access .sample-table td:has(> :is(.role-change, .actions-button))::before { display: none; }
   .access td > .role-change { display: block; }
   .access .role-change .sample-table tr { padding: 8px 0; }
   .access .role-change .sample-table td { padding: 4px 8px 4px 0; }

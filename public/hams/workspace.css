@@ -1140,7 +1140,7 @@ a.metric:hover { border-color: #bfa7cb; box-shadow: 0 3px 12px #45304d12; }
   .panel .sample-table tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); border-bottom:1px solid var(--line); padding:8px; }
   .panel .sample-table td { display:block; width:auto; border:0; padding:5px 8px; overflow-wrap:anywhere; }
   .sample-table td::before { content:attr(data-label); display:block; color:var(--muted); font-weight:400; font-size:12px; }
-  .sample-table td a { display:inline-flex; align-items:center; min-height:44px; }
+  .sample-table td a, .sample-table td .link-button { display:inline-flex; align-items:center; min-height:44px; }
 }
 
 .inventory-filters { grid-template-columns: minmax(190px,2fr) repeat(2,minmax(105px,1fr)); align-items:end; gap:12px; padding-bottom:12px; }

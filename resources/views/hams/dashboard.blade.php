@@ -43,7 +43,9 @@
                 <h2>{{ trans('hams/dashboard.due_title') }}</h2>
                 @if ($canInspect)<a href="{{ route('hams.inspections.index') }}">{{ trans('hams/dashboard.view_all') }}</a>@endif
             </header>
-            @if ($dashboard['dueRooms']->isEmpty())
+            @if ($dashboard['roomCount'] === 0)
+                <div class="empty"><strong>{{ trans('hams/dashboard.no_rooms') }}</strong>@if (auth()->user()->hamsCan('manage_rooms'))<a href="{{ route('hams.locations.index') }}">{{ trans('hams/dashboard.add_rooms') }}</a>@endif</div>
+            @elseif ($dashboard['dueRooms']->isEmpty())
                 <div class="empty"><strong>{{ trans('hams/dashboard.no_rooms_due') }}</strong></div>
             @else
                 <table class="sample-table">
@@ -61,7 +63,8 @@
                                 <td data-label="{{ trans('hams/dashboard.status') }}">
                                     <span class="dash-pill {{ $room->last_inspected_at ? 'red' : 'amber' }}">{{ $room->last_inspected_at ? trans('hams/dashboard.status_overdue') : trans('hams/dashboard.not_inspected') }}</span>
                                 </td>
-                                <td>@if ($canInspect)<a href="{{ route('hams.inspections.index', ['floor' => $room->parent_id]) }}">{{ trans('hams/dashboard.inspect') }}</a>@endif</td>
+                                {{-- Opening a checklist is a POST, as on the room list. --}}
+                                <td>@if ($canInspect)<form method="POST" action="{{ route('hams.inspections.open', $room->id) }}">@csrf<button class="link-button">{{ trans('hams/dashboard.inspect') }}</button></form>@endif</td>
                             </tr>
                         @endforeach
                     </tbody>

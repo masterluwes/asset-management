@@ -31,6 +31,9 @@
 }
 body { background: var(--canvas); }
 a { color: var(--purple); }
+/* A POST that reads like a link, e.g. Inspect on the dashboard. */
+.link-button { padding: 0; border: 0; background: none; color: var(--purple); font: inherit; cursor: pointer; }
+.link-button:hover, .link-button:focus-visible { text-decoration: underline; }
 :focus-visible { outline-color: #14908a; }
 
 /* Sidebar */

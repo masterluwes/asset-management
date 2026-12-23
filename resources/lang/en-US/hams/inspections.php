@@ -10,6 +10,9 @@ return [
     'never_inspected' => 'Never inspected',
     'last_inspected' => 'Last inspected :date',
     'due' => 'Due',
+    // TI2-189: assets in the room whose latest result is a problem.
+    'room_defective' => ':count defective',
+    'room_missing' => ':count missing',
     'interval' => 'Inspect each room every',
     'interval_days' => 'days',
     'interval_save' => 'Save',
