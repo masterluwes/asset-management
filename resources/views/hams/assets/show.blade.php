@@ -1,5 +1,17 @@
 @extends('hams.assets.layout')
-@section('title', $asset->asset_tag)
+{{-- The name people recognise first, with the tag, room and status under it. --}}
+@section('title', $asset->name ?: $asset->model)
+@section('subtitle')
+    <span class="asset-tag">{{ $asset->asset_tag }}</span>
+    <span>{{ $asset->room ? (ctype_digit((string) $asset->floor) ? trans('hams/assets.floor_label', ['floor' => $asset->floor]) : $asset->floor).' · '.trans('hams/assets.room_label', ['room' => $asset->room]) : trans('hams/assets.not_placed') }}</span>
+    <span class="inventory-condition" data-working="{{ $asset->retired ? 'false' : 'true' }}" @if ($tone = ['defective' => 'danger', 'for repair' => 'warning'][mb_strtolower(trim((string) $asset->status))] ?? null) data-tone="{{ $tone }}" @endif>{{ $asset->status }}</span>
+@endsection
+@if ($canEdit && ! $asset->retired)
+    @section('actions')
+        <a class="button primary" href="{{ route('hams.assets.edit', $asset->id) }}">{{ trans('hams/assets.edit') }}</a>
+        <a class="button" href="#move">{{ trans('hams/assets.move_short') }}</a>
+    @endsection
+@endif
 @section('crumbs')@if (auth()->user()->hamsRole() === 'property')<a href="{{ route('hams.assets.index') }}">{{ trans('hams/assets.title') }}</a> / @endif @endsection
 @section('page')
     @include('hams.assets.tabs', ['assetId' => $asset->id])
@@ -16,7 +28,6 @@
             <section class="panel">
                 <header class="panel-head">
                     <h2>{{ trans('hams/assets.details') }}</h2>
-                    <span class="inventory-condition" data-working="{{ $asset->retired ? 'false' : 'true' }}">{{ $asset->status }}</span>
                 </header>
                 <dl class="facts asset-facts">
                     <div><dt>{{ trans('hams/assets.tag') }}</dt><dd><span class="asset-tag">{{ $asset->asset_tag }}</span>@if ($tagParts)<small class="room-name">{{ trans('hams/departments.tag_parts', $tagParts) }}</small>@endif</dd></div>
@@ -53,9 +64,9 @@
                     <div><dt>{{ trans('hams/assets.created') }}</dt><dd>{{ \App\Helpers\HamsTime::dateTime($asset->created_at) }}</dd></div>
                     <div><dt>{{ trans('hams/assets.updated') }}</dt><dd>{{ \App\Helpers\HamsTime::dateTime($asset->updated_at) }}</dd></div>
                 </dl>
-                @if (($canEdit || $canRetire) && ! $asset->retired)
+                {{-- Edit and Move sit at the top of the page; retiring stays down here, away from everyday buttons. --}}
+                @if ($canRetire && ! $asset->retired)
                     <div class="filter-actions pad">
-                        @if ($canEdit)<a class="button primary" href="{{ route('hams.assets.edit', $asset->id) }}">{{ trans('hams/assets.edit') }}</a>@endif
                         @if ($canRetire)<a class="button danger" href="{{ route('hams.assets.retire.form', $asset->id) }}">{{ trans('hams/assets.retire') }}</a>@endif
                     </div>
                 @endif
@@ -87,7 +98,7 @@
             @endif
 
             @if ($canEdit && ! $asset->retired)
-                <section class="panel">
+                <section class="panel" id="move" tabindex="-1">
                     <header class="panel-head"><h2>{{ trans('hams/assets.move') }}</h2></header>
                     <form method="post" action="{{ route('hams.assets.move', $asset->id) }}" class="property-fields">
                         @csrf

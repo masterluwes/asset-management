@@ -45,3 +45,30 @@ document.querySelectorAll("form[data-submit-once]").forEach((form) => {
 window.addEventListener("pageshow", () => {
   document.querySelectorAll("form[data-submit-once] button").forEach((button) => { button.disabled = false; });
 });
+
+// Register asset rooms: one floor open at a time, and ticked rooms counted per floor and in total, so
+// rooms ticked on a closed floor are not forgotten. Closed floors keep their ticks and still send them.
+document.querySelectorAll("[data-rooms-total]").forEach((total) => {
+  const box = total.closest("fieldset");
+  const floors = box.querySelectorAll("[data-room-floor]");
+  const labels = JSON.parse(total.dataset.labels);
+
+  function count() {
+    let all = 0;
+    floors.forEach((floor) => {
+      const ticked = floor.querySelectorAll("input[type=checkbox]:checked").length;
+      const badge = floor.querySelector("[data-floor-ticked]");
+      badge.textContent = badge.dataset.label.replace(":count", ticked);
+      badge.hidden = ticked === 0;
+      all += ticked;
+    });
+    total.textContent = all === 0 ? labels.none : all === 1 ? labels.one : labels.many.replace(":count", all);
+  }
+
+  floors.forEach((floor) => floor.addEventListener("toggle", () => {
+    // Browsers without <details name> support still close the other floors.
+    if (floor.open) floors.forEach((other) => { if (other !== floor) other.open = false; });
+  }));
+  box.addEventListener("change", count);
+  count();
+});

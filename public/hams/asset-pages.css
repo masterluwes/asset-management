@@ -1,0 +1,28 @@
+/* Asset pages: name first with tag, room and status under it, the main actions at the top, clickable list
+   rows, and the register form's rooms one floor at a time. */
+.page-head:has(.page-actions) { justify-content: flex-start; gap: 10px 16px; }
+.page-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.page-actions .button { min-height: 44px; }
+.page-title { display: grid; gap: 6px; min-width: 0; }
+.page-head .page-subtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; color: var(--muted); font-size: 14px; }
+.page-subtitle .asset-tag { color: var(--ink); font-weight: 600; }
+#move { scroll-margin-top: 84px; }
+#move:focus { outline: 3px solid var(--purple); outline-offset: 2px; }
+
+.asset-table tr.row-link { cursor: pointer; }
+.asset-table tr.row-link:hover td, .asset-table tr.row-link:focus-within td { background: #f1faf7; }
+
+.rooms-ticked { margin: 0; font-weight: 600; }
+details.room-floor { max-height: none; overflow: visible; padding: 0; }
+details.room-floor > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; font-weight: 600; cursor: pointer; list-style: none; }
+details.room-floor > summary::-webkit-details-marker { display: none; }
+details.room-floor > summary::before { content: ""; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
+details.room-floor[open] > summary::before { transform: rotate(45deg); }
+details.room-floor > summary small { margin-left: auto; padding: 2px 9px; border-radius: 12px; background: var(--lavender); color: var(--purple); font-size: 12px; }
+details.room-floor > summary:focus-visible { outline: 3px solid var(--purple); outline-offset: -3px; }
+details.room-floor > .room-grid { max-height: 260px; overflow: auto; padding: 4px 12px 12px; }
+@media (max-width: 600px) {
+  .page-actions { margin-left: 0; width: 100%; }
+  .page-actions .button { flex: 1 1 0; justify-content: center; }
+}
+.asset-table [data-row-link] { white-space: nowrap; overflow-wrap: normal; }
