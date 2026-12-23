@@ -275,7 +275,7 @@ class HamsHistoryController extends Controller
 
     private function actionLabel(string $source, string $action): string
     {
-        return $source === 'account' ? trans('general.'.str_replace(' ', '_', $action)) : ucfirst($action);
+        return $source === 'account' ? trans('general.'.str_replace(' ', '_', $action)) : ucfirst(str_replace('_', ' ', $action));
     }
 
     private function record(object $entry): string

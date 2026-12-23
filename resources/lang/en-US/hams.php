@@ -133,7 +133,7 @@ return [
     'extra_permissions' => 'Extra permissions',
     'base_rights' => [
         'staff' => 'See the assets in each room',
-        'maintenance' => 'See and update their work list',
+        'maintenance' => 'See floors, rooms and asset details',
     ],
     'permissions' => [
         'manage_assets' => 'Manage assets',

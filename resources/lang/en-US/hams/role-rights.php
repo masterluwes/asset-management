@@ -19,7 +19,7 @@ return [
     'reason_required' => 'Write a short reason, for example: Staff now register new equipment themselves.',
     'saved' => 'Saved for :roles. The change applies on each person\'s next action.',
     'no_changes' => 'Nothing has changed yet. Tick or untick something first, then choose Review changes.',
-    'changed_meanwhile' => 'Someone else changed the roles after you opened this. Nothing was saved. Check the ticks below and try again.',
+    'changed_meanwhile' => 'Someone else changed the roles after you opened this. Nothing was saved yet, and your ticks and reason are kept. Check below what will change now, because it can undo what they saved.',
     'not_allowed' => 'That cannot be given to this role. Use the boxes on this page.',
     'none' => 'Nothing extra',
     'always' => 'Always on. The system needs someone who can do this, so it cannot be turned off.',

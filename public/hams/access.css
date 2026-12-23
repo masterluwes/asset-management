@@ -59,7 +59,15 @@
   .access .sample-table td:has(.row-actions) { background: var(--paper); }
   .access .sample-table tr:is(:hover, :focus-within) td:has(.row-actions) { background: #f1faf7; }
 }
-@media (max-width: 850px) { .access .sample-table td:has(.row-actions) { grid-column: 1 / -1; } }
+@media (max-width: 850px) {
+  .access .sample-table td:has(.row-actions), .access .sample-table td:has(> .role-change) { grid-column: 1 / -1; }
+  /* What changed in History: the field on its own line, then Before and After next to each other. */
+  .access .sample-table td:has(> .role-change)::before { display: none; }
+  .access td > .role-change { display: block; }
+  .access .role-change .sample-table tr { padding: 8px 0; }
+  .access .role-change .sample-table td { padding: 4px 8px 4px 0; }
+  .access .role-change .sample-table td:first-child { grid-column: 1 / -1; }
+}
 .access .button.danger, .access .button.danger:hover { color: #fff; }
 /* What each role can do (TI2-179): one tappable row per right, with its explanation below the name. */
 .access .role-rights { display: grid; gap: 4px; }

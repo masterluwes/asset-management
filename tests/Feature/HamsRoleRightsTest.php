@@ -157,6 +157,8 @@ class HamsRoleRightsTest extends TestCase
         $mia = $this->member('Staff', ['assets.edit' => '1']);
 
         $this->assertTrue($ben->fresh()->hamsCan('inspect_rooms'));
+        $this->actingAs($this->propertyAdmin)->get(route('hams.users.index'))
+            ->assertSee(['See the assets in each room, Inspect rooms, Add files to assets', 'See floors, rooms and asset details']);
         $this->saveRights(['staff' => []]);
         $this->actingAs($this->propertyAdmin)->get(route('hams.users.index'))->assertOk()->assertSee('See the assets in each room')->assertDontSee('Inspect rooms');
 
@@ -189,9 +191,14 @@ class HamsRoleRightsTest extends TestCase
         $this->assertTrue(User::hamsRoleRights('staff')['inspect_rooms']);
 
         $this->saveRights(['maintenance' => ['add_files']]);
-        $this->post(route('hams.access.rights.update'), ['rights' => $rights, 'reason' => 'x', 'version' => $version])
-            ->assertRedirect(route('hams.access.rights.index'))->assertSessionHas('error');
+        $page = $this->followingRedirects()->post(route('hams.access.rights.update'), ['rights' => $rights + ['property' => ['']], 'reason' => 'Staff only add files now', 'version' => $version])->assertOk()
+            ->assertSee([trans('hams/role-rights.changed_meanwhile'), 'Staff only add files now']);
         $this->assertTrue(User::hamsRoleRights('staff')['inspect_rooms']);
+        // The ticks are kept, also of a role with every box unticked, and what the other person saved stays.
+        $this->assertSame([['', 'add_files'], [''], ['', 'add_files']], [$page->viewData('chosen')['staff'], $page->viewData('chosen')['property'], $page->viewData('chosen')['maintenance']]);
+
+        $this->post(route('hams.access.rights.update'), ['rights' => $page->viewData('chosen'), 'reason' => 'Staff only add files now', 'version' => $page->viewData('version')])->assertSessionHas('success');
+        $this->assertFalse(User::hamsRoleRights('staff')['inspect_rooms']);
     }
 
     public function test_saving_keeps_the_other_permissions_of_the_group()

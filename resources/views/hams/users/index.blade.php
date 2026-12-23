@@ -76,7 +76,7 @@
                     <td data-label="{{ trans('hams.email') }}">{{ $account->email }}</td>
                     <td data-label="{{ trans('hams.role') }}">
                         <x-hams-role :user="$account" />
-                        <small class="base-right">{{ $roleRights[$account->hamsRole()] ?: trans('hams.base_rights.'.$account->hamsRole()) }}</small>
+                        <small class="base-right">{{ $roleRights[$account->hamsRole()] }}</small>
                     </td>
                     <td data-label="{{ trans('hams.department') }}">{{ $account->department->name ?? trans('hams.no_department') }}</td>
                     <td data-label="{{ trans('hams.permissions_title') }}">

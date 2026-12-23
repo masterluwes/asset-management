@@ -3,7 +3,7 @@
     $statusTone = fn ($status, $index) => $status->archived ? 'red' : ($status->pending ? 'blue' : (! $status->deployable ? 'amber' : ($index === 0 ? 'teal' : 'mint')));
     // Links only to what the Property Admin role may do (TI2-179).
     $canInspect = auth()->user()->hamsCan('inspect_rooms');
-    $activityIcon = ['inspected' => 'clipboard-check', 'registered' => 'plus', 'retired' => 'archive', 'moved' => 'exchange-alt'];
+    $activityIcon = ['inspected' => 'clipboard-check', 'registered' => 'plus', 'retired' => 'archive', 'moved' => 'exchange-alt', 'file_added' => 'paperclip'];
 @endphp
 <div class="property-dashboard">
     <div class="dash-intro">
