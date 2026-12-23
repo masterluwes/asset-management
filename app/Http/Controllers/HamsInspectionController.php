@@ -317,11 +317,20 @@ class HamsInspectionController extends Controller
             ->get(['id', 'parent_id', 'hams_room_number', 'name']);
         $lastInspected = DB::table('hams_inspections')->whereIn('room_id', $rooms->pluck('id'))->groupBy('room_id')
             ->selectRaw('room_id, max(submitted_at) as last_inspected')->pluck('last_inspected', 'room_id');
+        // Assets now in each room whose latest result is Defective or Missing; retired ones are no longer inspected.
+        $problems = DB::table('assets')->joinSub(self::latestConditions($property), 'latest', 'latest.asset_id', '=', 'assets.id')
+            ->leftJoin('status_labels', 'status_labels.id', '=', 'assets.status_id')
+            ->where(fn ($query) => $query->whereNull('status_labels.archived')->orWhere('status_labels.archived', 0))
+            ->whereNull('assets.deleted_at')->whereIn('assets.location_id', $rooms->pluck('id'))
+            ->whereIn('latest.condition', ['defective', 'missing'])
+            ->groupBy('assets.location_id', 'latest.condition')
+            ->selectRaw('assets.location_id, latest.condition, count(*) as total')->get()->groupBy('location_id');
 
-        return $rooms->each(function ($room) use ($intervalDays, $lastInspected) {
+        return $rooms->each(function ($room) use ($intervalDays, $lastInspected, $problems) {
             $last = $lastInspected[$room->id] ?? null;
             $room->last_inspected_at = $last ? now()->parse($last) : null;
             $room->due = ! $last || $room->last_inspected_at->lte(now()->subDays($intervalDays));
+            $room->problems = collect($problems[$room->id] ?? [])->pluck('total', 'condition')->map(fn ($total) => (int) $total)->all();
         });
     }
 

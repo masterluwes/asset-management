@@ -9,6 +9,8 @@
 .room-choice strong {font-size:18px}
 .room-choice small {flex-basis:100%;color:#5b6670}
 .due-badge {margin-left:auto;padding:2px 10px;border-radius:999px;background:#fff3cd;color:#7a5200;font-size:13px;font-weight:600}
+.problem-badge {margin-left:auto;padding:2px 10px;border-radius:999px;background:#fde8e8;color:#9b1c1c;font-size:13px;font-weight:600}
+.problem-badge + .due-badge {margin-left:0}
 .interval-form {display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:16px}
 .interval-form label {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:15px}
 .interval-form input {width:80px;min-height:44px}

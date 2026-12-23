@@ -34,6 +34,7 @@
                                 <button class="tap room-choice">
                                     <strong>{{ $room->hams_room_number }}</strong>
                                     @if ($room->name !== $room->hams_room_number)<span class="room-name">{{ $room->name }}</span>@endif
+                                    @if ($room->problems)<span class="problem-badge">{{ collect($room->problems)->map(fn ($count, $condition) => trans('hams/inspections.room_'.$condition, ['count' => $count]))->sortKeys()->implode(', ') }}</span>@endif
                                     @if ($room->due)<span class="due-badge">{{ trans('hams/inspections.due') }}</span>@endif
                                     <small>{{ $room->last_inspected_at ? trans('hams/inspections.last_inspected', ['date' => $room->last_inspected_at->format('M j, Y')]) : trans('hams/inspections.never_inspected') }}</small>
                                 </button>

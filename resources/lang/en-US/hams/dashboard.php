@@ -24,6 +24,8 @@ return [
     'status_overdue' => 'Overdue',
     'inspect' => 'Inspect',
     'no_rooms_due' => 'Every room is up to date.',
+    'no_rooms' => 'No rooms yet.',
+    'add_rooms' => 'Add them in Floors and rooms',
     'condition_title' => 'Asset condition',
     'no_assets' => 'No assets registered yet.',
     'activity_title' => 'Recent activity',
