@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\HamsTime;
 use App\Helpers\SecurityLog;
 use App\Http\Traits\ResolvesHamsProperty;
 use App\Models\Location;
@@ -180,8 +181,8 @@ class HamsInspectionController extends Controller
         $filters = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date', 'after_or_equal:from']]);
 
         $inspections = DB::table('hams_inspections as i')->where('i.room_id', $room)->where('i.company_id', $property)
-            ->when($filters['from'] ?? null, fn ($query, $from) => $query->where('i.submitted_at', '>=', now()->parse($from)->startOfDay()))
-            ->when($filters['to'] ?? null, fn ($query, $to) => $query->where('i.submitted_at', '<=', now()->parse($to)->endOfDay()))
+            ->when($filters['from'] ?? null, fn ($query, $from) => $query->where('i.submitted_at', '>=', HamsTime::startOfDay($from)))
+            ->when($filters['to'] ?? null, fn ($query, $to) => $query->where('i.submitted_at', '<=', HamsTime::endOfDay($to)))
             ->leftJoin('hams_inspection_results as r', 'r.inspection_id', '=', 'i.id')
             ->groupBy('i.id', 'i.inspector_name', 'i.submitted_at')
             ->select(['i.id', 'i.inspector_name', 'i.submitted_at'])

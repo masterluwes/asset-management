@@ -7,7 +7,7 @@
 @endphp
 <div class="property-dashboard">
     <div class="dash-intro">
-        <p>{{ trans('hams/dashboard.intro', ['date' => now()->format('l, j F'), 'property' => $dashboard['property']->name]) }}</p>
+        <p>{{ trans('hams/dashboard.intro', ['date' => \App\Helpers\HamsTime::local(now())->format('l, F j'), 'property' => $dashboard['property']->name]) }}</p>
         <div class="dash-actions">
             @if ($canInspect)<a class="button" href="{{ route('hams.inspections.index') }}"><i class="fas fa-clipboard-check" aria-hidden="true"></i>{{ trans('hams/dashboard.inspect_room') }}</a>@endif
             @if (auth()->user()->hamsCan('manage_assets'))<a class="button primary" href="{{ route('hams.assets.create') }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ trans('hams/dashboard.register_asset') }}</a>@endif

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Helpers\HamsTime;
 use App\Models\AssetModel;
 use App\Models\Category;
 use App\Models\Group;
@@ -87,7 +88,7 @@ class HamsAssetPurchaseTest extends TestCase
         $this->assertNotSame(0, $supplier);
         $this->assertDatabaseHas('assets', ['id' => $asset, 'purchase_date' => '2026-03-15', 'purchase_cost' => 1250.50,
             'supplier_id' => $supplier, 'warranty_months' => 24, 'order_number' => 'PO-7781', 'hams_installed_on' => '2026-03-20']);
-        $this->get("/asset-registry/$asset")->assertSee(['2026-03-15', '1,250.50', 'Carrier PH', '24 months', 'PO-7781', '2026-03-20', 'Engineering']);
+        $this->get("/asset-registry/$asset")->assertSee(['Mar 15, 2026', '1,250.50', 'Carrier PH', '24 months', 'PO-7781', 'Mar 20, 2026', 'Engineering']);
 
         // The same name in another case reuses the property's supplier, and editing changes the details.
         $this->get("/asset-registry/$asset/edit")->assertSee('value="Carrier PH"', false)->assertSee('<option value="Carrier PH">', false);
@@ -110,11 +111,11 @@ class HamsAssetPurchaseTest extends TestCase
         $this->assertDatabaseHas('assets', ['purchase_cost' => null, 'supplier_id' => null, 'warranty_months' => null, 'order_number' => null, 'hams_installed_on' => null]);
 
         foreach ([
-            ['purchase_date' => now()->addDay()->toDateString()], ['purchase_date' => '15/03/2026'],
+            ['purchase_date' => HamsTime::local(now()->addDay())->toDateString()], ['purchase_date' => '15/03/2026'],
             ['purchase_cost' => '-1'], ['purchase_cost' => 'ten'],
             ['warranty_months' => '241'], ['warranty_months' => '1.5'],
             ['supplier' => str_repeat('x', 256)], ['order_number' => str_repeat('x', 192)],
-            ['installed_on' => now()->addDay()->toDateString()],
+            ['installed_on' => HamsTime::local(now()->addDay())->toDateString()],
             ['photo' => UploadedFile::fake()->create('manual.pdf', 10, 'application/pdf')],
             ['photo' => UploadedFile::fake()->image('huge.jpg')->size(6000)],
         ] as $bad) {

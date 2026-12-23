@@ -47,7 +47,7 @@
                 @foreach ($events as $event)
                     <article class="event">
                         <strong>{{ $event->action }}</strong>
-                        <small>{{ $event->actor_name }} &middot; {{ $event->role }} &middot; {{ $event->created_at }}</small>
+                        <small>{{ $event->actor_name }} &middot; {{ $event->role }} &middot; {{ \App\Helpers\HamsTime::dateTime($event->created_at) }}</small>
                         @foreach (['Before' => $event->old_value, 'After' => $event->new_value] as $label => $value)
                             @if ($value)
                                 @php($data = json_decode($value, true))

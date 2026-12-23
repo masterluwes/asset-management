@@ -21,10 +21,10 @@
         @else
             <ul class="tap-list">
                 @foreach ($inspections as $inspection)
-                    @php($at = now()->parse($inspection->submitted_at))
+                    @php($at = $inspection->submitted_at)
                     <li>
                         <a class="tap history-item" href="{{ route('hams.inspections.show', $inspection->id) }}">
-                            <strong>{{ $at->format('M j, Y') }} &middot; {{ $at->format('g:i A') }}</strong>
+                            <strong>{{ \App\Helpers\HamsTime::date($at) }} &middot; {{ \App\Helpers\HamsTime::time($at) }}</strong>
                             <span>{{ $inspection->inspector_name }}</span>
                             <small>{{ trans('hams/inspections.counts', ['working' => (int) $inspection->working, 'defective' => (int) $inspection->defective, 'missing' => (int) $inspection->missing]) }}</small>
                         </a>

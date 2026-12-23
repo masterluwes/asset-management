@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Helpers\HamsTime;
 use App\Models\Actionlog;
 use App\Models\Asset;
 use App\Models\Company;
@@ -83,8 +84,8 @@ class HamsHistoryTest extends TestCase
             ->assertSeeInOrder(['Room renamed', 'Room 101', 'Moved', 'HH-0001 · Minibar'])
             ->assertSee('Ana Reyes')
             ->assertSee('Property Admin')
-            ->assertSee(now()->format('M j, Y'))
-            ->assertSee(trans('hams.history.times_in', ['zone' => now()->format('T')]));
+            ->assertSee(HamsTime::date(now()))
+            ->assertSee(trans('hams.history.times_in', ['zone' => 'Manila time']));
     }
 
     public function test_opening_an_entry_shows_old_and_new_values_in_plain_words()
@@ -264,17 +265,17 @@ class HamsHistoryTest extends TestCase
         $listed = fn (array $filters) => collect(['Registered', 'Room renamed'])->filter(fn ($action) => str_contains(
             $page($filters)->getContent(), 'data-label="'.trans('hams.history.action').'">'.$action.'<'))->values()->all();
 
-        $this->assertSame(['Room renamed'], $listed(['from' => now()->subDay()->toDateString()]));
-        $this->assertSame(['Registered'], $listed(['to' => now()->subDays(5)->toDateString()]));
+        $this->assertSame(['Room renamed'], $listed(['from' => HamsTime::local(now()->subDay())->toDateString()]));
+        $this->assertSame(['Registered'], $listed(['to' => HamsTime::local(now()->subDays(5))->toDateString()]));
         $this->assertSame(['Room renamed'], $listed(['room' => $otherRoom]));
         $this->assertSame(['Registered', 'Room renamed'], $listed(['floor' => $this->floor]));
         $this->assertSame(['Registered'], $listed(['asset' => $asset]));
         $this->assertSame(['Room renamed'], $listed(['person' => $staff->id]));
         $this->assertSame(['Registered'], $listed(['action' => 'registered']));
 
-        $page(['action' => 'registered', 'from' => now()->toDateString()])
+        $page(['action' => 'registered', 'from' => HamsTime::today()])
             ->assertSee(trans('hams.history.nothing'))
-            ->assertSee('value="'.now()->toDateString().'"', false)
+            ->assertSee('value="'.HamsTime::today().'"', false)
             ->assertSee('<option value="registered" selected', false);
     }
 

@@ -10,7 +10,7 @@
             @forelse ($files as $file)
                 <article class="event">
                     <strong><a href="{{ route('hams.assets.files.download', [$asset->id, $file->id]) }}">{{ $originalNames[$file->filename] ?? $file->filename }}</a></strong>
-                    <small>{{ trans('hams/assets.file_added_by') }} {{ trim($file->first_name.' '.$file->last_name) }} &middot; {{ $file->created_at }}</small>
+                    <small>{{ trans('hams/assets.file_added_by') }} {{ trim($file->first_name.' '.$file->last_name) }} &middot; {{ \App\Helpers\HamsTime::dateTime($file->created_at) }}</small>
                     @if ($file->note)<p>{{ $file->note }}</p>@endif
                 </article>
             @empty

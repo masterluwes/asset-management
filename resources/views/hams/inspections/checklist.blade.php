@@ -7,7 +7,7 @@
     <a class="button" href="{{ route('hams.inspections.index', ['floor' => $room->floor_id]) }}">{{ trans('hams/inspections.back_to_rooms') }}</a>
 
     @foreach ($recentlyOpened as $opened)
-        <p class="feedback warning" role="alert">{{ trans('hams/inspections.opened_recently', ['name' => $opened->opened_by_name, 'time' => now()->parse($opened->opened_at)->format('g:i A')]) }}</p>
+        <p class="feedback warning" role="alert">{{ trans('hams/inspections.opened_recently', ['name' => $opened->opened_by_name, 'time' => \App\Helpers\HamsTime::time($opened->opened_at)]) }}</p>
     @endforeach
 
     @if ($changed = session('roomChanged'))

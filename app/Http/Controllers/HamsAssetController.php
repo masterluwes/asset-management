@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\FileStorage;
+use App\Helpers\HamsTime;
 use App\Http\Traits\ResolvesHamsProperty;
 use App\Models\Asset;
 use App\Models\CustomFieldset;
@@ -507,12 +508,12 @@ class HamsAssetController extends Controller
             'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where(fn ($q) => $q->where('category_type', 'asset')->whereNull('deleted_at'))],
             // The model must be one of the chosen category's.
             'model_id' => [...self::modelRule(), Rule::exists('models', 'id')->where('category_id', $category)],
-            'purchase_date' => [$purchaseDateRequired ? 'required' : 'nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'purchase_date' => [$purchaseDateRequired ? 'required' : 'nullable', 'date_format:Y-m-d', 'before_or_equal:'.HamsTime::today()],
             'purchase_cost' => ['nullable', 'numeric', 'gte:0', 'max:99999999999999999.99'],
             'supplier' => ['nullable', 'string', 'max:255'],
             'warranty_months' => ['nullable', 'integer', 'between:0,240'],
             'order_number' => ['nullable', 'string', 'max:191'],
-            'installed_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today', ...($request->filled('purchase_date') ? ['after_or_equal:purchase_date'] : [])],
+            'installed_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.HamsTime::today(), ...($request->filled('purchase_date') ? ['after_or_equal:purchase_date'] : [])],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::PHOTO_KB],
         ];
         $names = [];

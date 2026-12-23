@@ -71,7 +71,7 @@
                         <legend>{{ trans('hams/assets.group_purchase') }}</legend>
                         <div class="formgrid">
                             <label>{{ trans('hams/assets.purchase_date') }}
-                                <input type="date" name="purchase_date" required max="{{ now()->toDateString() }}" value="{{ $value('purchase_date') }}" @error('purchase_date') aria-invalid="true" @enderror>
+                                <input type="date" name="purchase_date" required max="{{ \App\Helpers\HamsTime::today() }}" value="{{ $value('purchase_date') }}" @error('purchase_date') aria-invalid="true" @enderror>
                                 <small>{{ trans('hams/assets.purchase_date_hint') }}</small>
                                 @error('purchase_date')<span class="error">{{ $message }}</span>@enderror
                             </label>

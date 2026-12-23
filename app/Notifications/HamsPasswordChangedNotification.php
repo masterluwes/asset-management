@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Helpers\HamsTime;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -22,7 +23,7 @@ class HamsPasswordChangedNotification extends Notification
     {
         return (new MailMessage)
             ->subject(trans('hams/account.mail_password_subject'))
-            ->line(trans('hams/account.mail_password_line', ['time' => now()->toDayDateTimeString()]))
+            ->line(trans('hams/account.mail_password_line', ['time' => HamsTime::dateTime(now()).' ('.HamsTime::ZONE_NAME.')']))
             ->line(trans('hams/account.mail_not_you'));
     }
 }
