@@ -25,11 +25,11 @@
             <strong>{{ number_format($dashboard['dueCount']) }}</strong>
             <small>@if ($dashboard['overdueCount'])<span class="warn">{{ trans('hams/dashboard.overdue', ['count' => $dashboard['overdueCount']]) }}</span> · @endif{{ trans('hams/dashboard.rooms_total', ['count' => number_format($dashboard['roomCount'])]) }}</small>
         </a>
-        <div class="dash-kpi">
+        <a class="dash-kpi" href="{{ route('hams.assets.index', ['condition' => 'open_defects']) }}">
             <span class="dash-kpi-top"><span class="dash-icon red"><i class="fas fa-flag" aria-hidden="true"></i></span>{{ trans('hams/dashboard.open_defects') }}</span>
             <strong>{{ number_format($dashboard['defectCount']) }}</strong>
             <small>@if ($dashboard['oldestDefectAt'])<span class="bad">{{ trans('hams/dashboard.oldest_defect', ['age' => \Illuminate\Support\Carbon::parse($dashboard['oldestDefectAt'])->diffForHumans(null, true)]) }}</span>@else{{ trans('hams/dashboard.no_defects') }}@endif</small>
-        </div>
+        </a>
         <a class="dash-kpi" href="{{ route('hams.assets.index', array_filter(['status' => $dashboard['inRepairStatusId']])) }}">
             <span class="dash-kpi-top"><span class="dash-icon blue"><i class="fas fa-wrench" aria-hidden="true"></i></span>{{ trans('hams/dashboard.in_repair') }}</span>
             <strong>{{ number_format($dashboard['inRepairCount']) }}</strong>

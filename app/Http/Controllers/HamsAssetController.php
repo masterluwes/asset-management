@@ -660,6 +660,8 @@ class HamsAssetController extends Controller
             'room' => $request->integer('room') ?: null,
             'type' => $request->integer('type') ?: null,
             'status' => $request->integer('status') ?: null,
+            // The dashboard's "Open defects": the latest inspection found the asset defective or missing.
+            'condition' => $request->input('condition') === 'open_defects' ? 'open_defects' : null,
             // ?q[]=x arrives as an array; anything but a string means no search.
             'q' => is_string($request->input('q')) ? trim(preg_replace('/\s+/', ' ', mb_substr($request->input('q'), 0, 100))) : '',
         ];
@@ -681,8 +683,10 @@ class HamsAssetController extends Controller
             ->when($filters['floor'], fn ($query, $id) => $query->where('floor.id', $id))
             ->when($filters['room'], fn ($query, $id) => $query->where('room.id', $id))
             ->when($filters['type'], fn ($query, $id) => $query->where('categories.id', $id))
+            ->when($filters['condition'], fn ($query) => $query->whereIn('latest.condition', ['defective', 'missing']))
+            // Retired assets are hidden unless a status is chosen; the defects list keeps them, as the dashboard counts them.
             ->when($filters['status'], fn ($query, $id) => $query->where('assets.status_id', $id),
-                fn ($query) => $query->where(fn ($q) => $q->whereNull('status_labels.archived')->orWhere('status_labels.archived', 0)))
+                fn ($query) => $query->when(! $filters['condition'], fn ($query) => $query->where(fn ($q) => $q->whereNull('status_labels.archived')->orWhere('status_labels.archived', 0))))
             ->when($filters['q'] !== '', function ($query) use ($filters) {
                 $needle = '%'.addcslashes(str_replace(' ', '', $filters['q']), '%_\\').'%';
                 $query->where(function ($match) use ($needle) {
