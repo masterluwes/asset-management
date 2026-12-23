@@ -96,6 +96,8 @@ class HamsRoomChecklistTest extends TestCase
                 ->assertSee("There is no room $number in this property.")->assertDontSee('id="found-room"', false);
         }
         $this->get(route('hams.inspections.index', ['room' => ['502']]))->assertOk()->assertDontSee('There is no room');
+        // A search box, so not a required field: an empty search just shows the floors.
+        $this->get(route('hams.inspections.index', ['room' => '']))->assertOk()->assertDontSee('There is no room')->assertDontSee('name="room" maxlength="20" required', false);
     }
 
     public function test_the_checklist_shows_how_many_assets_are_checked(): void
