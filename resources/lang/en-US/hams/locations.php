@@ -51,6 +51,8 @@ return [
     'none' => 'none',
     'number_format' => 'Use letters, numbers, spaces or hyphens.',
     'room_exists' => 'Room :number already exists in this property.',
+    'room_zero' => 'Room numbers start at 1, so 0 can\'t be used.',
+    'floor_exists' => 'There is already a floor called :name. Give this one a different name.',
     'range_limit' => 'Add at most :count rooms at a time.',
     'floor_created' => 'Floor :name added.',
     'floor_saved' => 'Floor saved.',

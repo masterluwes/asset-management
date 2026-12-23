@@ -2,7 +2,7 @@
 @section('title', trans('hams/account.title'))
 @section('crumbs')@endsection
 @section('page')
-    @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+    @include('hams.partials.top-error', ['beside' => ['first_name', 'mobile', 'current_password', 'password', 'email', 'email_password']])
     <p class="location-intro">{{ trans('hams/account.intro') }}</p>
 
     <div class="account-grid">
@@ -27,7 +27,7 @@
                 </label>
                 <dl class="account-facts">
                     <div><dt>{{ trans('hams/account.email') }}</dt><dd>{{ $user->email }}</dd></div>
-                    <div><dt>{{ trans('hams/account.role') }}</dt><dd>{{ $role }}</dd></div>
+                    <div><dt>{{ trans('hams/account.role') }}</dt><dd><x-hams-role :user="$user" /></dd></div>
                     <div><dt>{{ trans('hams/account.property') }}</dt><dd>{{ $property ? $property->name.' · '.$property->property_code : trans('hams/account.no_property') }}</dd></div>
                 </dl>
                 <small>{{ trans('hams/account.managed_by_admin') }}</small>

@@ -2,7 +2,7 @@
 @section('title', trans('hams/assets.request_model'))
 @section('crumbs')<a href="{{ route('hams.assets.create') }}">{{ trans('hams/assets.register') }}</a> / @endsection
 @section('page')
-    @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+    @include('hams.partials.top-error', ['beside' => ['model', 'maker', 'details']])
     <section class="panel register-panel">
         <header class="panel-head"><h2>{{ trans('hams/assets.request_model') }}</h2></header>
         <form method="post" action="{{ route('hams.assets.request-model.send') }}" class="property-fields">
@@ -13,11 +13,13 @@
                 @error('model')<span class="error">{{ $message }}</span>@enderror
             </label>
             <label>{{ trans('hams/assets.maker_optional') }}
-                <input name="maker" maxlength="100" value="{{ (is_string(old('maker')) ? old('maker') : '') }}">
+                <input name="maker" maxlength="100" value="{{ (is_string(old('maker')) ? old('maker') : '') }}" @error('maker') aria-invalid="true" @enderror>
+                @error('maker')<span class="error">{{ $message }}</span>@enderror
             </label>
             <label>{{ trans('hams/assets.request_details_optional') }}
-                <textarea name="details" rows="3" maxlength="1000">{{ (is_string(old('details')) ? old('details') : '') }}</textarea>
+                <textarea name="details" rows="3" maxlength="1000" @error('details') aria-invalid="true" @enderror>{{ (is_string(old('details')) ? old('details') : '') }}</textarea>
                 <small>{{ trans('hams/assets.request_details_hint') }}</small>
+                @error('details')<span class="error">{{ $message }}</span>@enderror
             </label>
             <div class="filter-actions">
                 <button class="button primary">{{ trans('hams/assets.request_send') }}</button>

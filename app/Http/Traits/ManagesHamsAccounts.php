@@ -123,6 +123,16 @@ trait ManagesHamsAccounts
     }
 
     /**
+     * Says the new role, and that the extra work the person had before the change (TI2-178) ended with the old one.
+     */
+    private function roleChangedMessage(User $user, string $role, ?string $extra): string
+    {
+        $message = trans('hams.role_changed', ['name' => $user->full_name, 'role' => trans('hams.roles.'.$role)]);
+
+        return $extra ? $message.' '.trans('hams.extra_work_ends', ['extra' => trans('hams.extra_work_options.'.$extra)]) : $message;
+    }
+
+    /**
      * Puts the account in a department of its property, or in none, and logs it for the history (TI2-177).
      * The caller checks the department belongs to the property; saved quietly like the other access changes.
      */

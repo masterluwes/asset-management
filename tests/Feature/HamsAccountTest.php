@@ -151,6 +151,19 @@ class HamsAccountTest extends TestCase
             fn ($notification) => $notification->toMail()->subject === 'Your password was changed');
     }
 
+    public function test_a_common_password_is_refused_in_plain_words_even_with_the_setting_off()
+    {
+        $this->settings->set(['pwd_secure_uncommon' => 0]);
+        $user = $this->member('Staff');
+
+        $this->post('/my-profile/password', ['current_password' => self::PASSWORD, 'password' => 'Password123', 'password_confirmation' => 'Password123'])
+            ->assertRedirect()->assertSessionHasErrors(['password' => trans('validation.dumbpwd')]);
+        $page = $this->from('/my-profile')->followingRedirects()
+            ->post('/my-profile/password', ['current_password' => self::PASSWORD, 'password' => 'Password123', 'password_confirmation' => 'Password123'])->getContent();
+        $this->assertSame(1, substr_count($page, 'one of the most common ones'));
+        $this->assertTrue(Hash::check(self::PASSWORD, $user->fresh()->password));
+    }
+
     public function test_a_password_sent_as_a_list_is_refused_with_the_complexity_rules_on()
     {
         $this->settings->set(['pwd_secure_uncommon' => 1, 'pwd_secure_complexity' => 'letters|numbers|case_diff|symbols']);

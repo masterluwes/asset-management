@@ -106,6 +106,49 @@ class HamsLocationTest extends TestCase
         $this->assertSame(2, DB::table('locations')->where('hams_room_key', '201')->count());
     }
 
+    public function test_floor_names_are_unique_per_property_and_room_zero_is_refused()
+    {
+        $first = $this->property('MNL-01');
+        $second = $this->property('CEB-01');
+        $this->member($first);
+        $ground = $this->floor('Ground');
+        $upper = $this->floor('2');
+
+        $this->post('/floors-and-rooms/floors', ['name' => ' ground ', 'sort_order' => 5])
+            ->assertSessionHasErrors(['name' => 'There is already a floor called ground. Give this one a different name.']);
+        $this->patch("/floors-and-rooms/floors/$upper", ['name' => 'Ground', 'sort_order' => 2])->assertSessionHasErrors('name');
+        $this->patch("/floors-and-rooms/floors/$ground", ['name' => 'Ground', 'sort_order' => 1])->assertSessionHasNoErrors();
+        $this->assertSame(1, DB::table('locations')->where('hams_type', 'floor')->where('name', 'Ground')->count());
+
+        // The message sits beside the field of the form that was sent, once, so it's seen on a phone too.
+        $page = $this->from('/floors-and-rooms')->followingRedirects()->post('/floors-and-rooms/floors', ['_form' => 'add-floor', 'name' => 'Ground', 'sort_order' => 5])->getContent();
+        $this->assertSame(1, substr_count($page, 'already a floor called Ground'));
+        $this->assertMatchesRegularExpression('/name="_form" value="add-floor".*already a floor called Ground/s', $page);
+        // A refused rename stays in its own row, which opens; the Add floor form stays empty.
+        $page = $this->from('/floors-and-rooms')->followingRedirects()->patch("/floors-and-rooms/floors/$upper", ['_form' => "floor-$upper", 'name' => 'Ground', 'sort_order' => 2])->getContent();
+        $this->assertSame(1, substr_count($page, 'already a floor called Ground'));
+        $this->assertMatchesRegularExpression('/<details\s+open\s*>.*value="floor-'.$upper.'".*value="Ground".*already a floor called Ground/s', $page);
+        $this->assertMatchesRegularExpression('/value="add-floor">\s*<label>[^<]*<input name="name" required maxlength="50" value=""/', $page);
+
+        foreach (['0', '00', '0-0'] as $number) {
+            $this->post('/floors-and-rooms/rooms', ['floor_id' => $ground, 'number' => $number, 'type' => 'guest_room'])
+                ->assertSessionHasErrors(['number' => 'Room numbers start at 1, so 0 can\'t be used.']);
+        }
+        $this->post('/floors-and-rooms/rooms/range', ['floor_id' => $ground, 'from' => 0, 'to' => 5, 'type' => 'guest_room'])
+            ->assertSessionHasErrors(['from' => 'Room numbers start at 1, so 0 can\'t be used.']);
+        $page = $this->get('/floors-and-rooms')->getContent();
+        $this->assertSame(1, substr_count($page, 'Room numbers start at 1'));
+        $this->assertMatchesRegularExpression('/name="from".*Room numbers start at 1/s', $page);
+        $page = $this->from('/floors-and-rooms')->followingRedirects()->post('/floors-and-rooms/rooms', ['floor_id' => $ground, 'number' => '0', 'type' => 'guest_room'])->getContent();
+        $this->assertSame(1, substr_count($page, 'Room numbers start at 1'));
+        $this->room($ground, '10');
+        $this->assertSame(0, DB::table('locations')->where('hams_room_key', '0')->count());
+
+        // Another property may use the same floor name.
+        $this->member($second);
+        $this->floor('Ground');
+    }
+
     public function test_range_is_previewed_and_skips_existing_numbers()
     {
         $this->member($this->property('MNL-01'));

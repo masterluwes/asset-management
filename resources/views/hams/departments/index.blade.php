@@ -4,7 +4,8 @@
 @section('shell')
         <main id="main" class="property-main">
             @if (session('success'))<p class="feedback" role="status">{{ session('success') }}</p>@endif
-            @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+            @php($addSent = array_key_exists('code', session()->getOldInput())) {{-- only the Add form sends a code --}}
+            @include('hams.partials.top-error', ['beside' => $addSent ? ['name', 'code'] : []])
             <div class="page-head"><h1>{{ trans('hams/departments.title') }}</h1><span>{{ $property->name }} &middot; {{ $property->property_code }}</span></div>
             <p class="location-intro">{{ trans('hams/departments.intro', ['property' => $property->name]) }}</p>
 
@@ -70,9 +71,9 @@
                         data-starter="{{ json_encode(\App\Http\Controllers\HamsDepartmentController::STARTER) }}">
                         @csrf
                         <label>{{ trans('hams/departments.name') }}
-                            <input name="name" required maxlength="100" value="{{ is_string(old('name')) ? old('name') : '' }}" data-department-name @error('name') aria-invalid="true" @enderror>
+                            <input name="name" required maxlength="100" value="{{ $addSent && is_string(old('name')) ? old('name') : '' }}" data-department-name @if ($addSent && $errors->has('name')) aria-invalid="true" @endif>
                             <small>{{ trans('hams/departments.name_hint') }}</small>
-                            @error('name')<span class="error">{{ $message }}</span>@enderror
+                            @if ($addSent && $errors->has('name'))<span class="error">{{ $errors->first('name') }}</span>@endif
                         </label>
                         <label>{{ trans('hams/departments.code') }}
                             <input name="code" required minlength="2" maxlength="4" pattern="[A-Za-z]{2,4}" autocomplete="off" data-department-code value="{{ is_string(old('code')) ? old('code') : '' }}" @error('code') aria-invalid="true" @enderror>

@@ -3,7 +3,12 @@
 @section('shell')
         <main id="main" class="property-main">
             @if (session('success'))<p class="feedback" role="status">{{ session('success') }}</p>@endif
-            @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+            @php($sentForm = is_string(old('_form')) ? old('_form') : '')
+            @include('hams.partials.top-error', ['beside' => ['number', 'from', 'to', ...match (true) {
+                $sentForm === 'add-floor', str_starts_with($sentForm, 'floor-') => ['name', 'sort_order'],
+                $sentForm === 'add-room' => ['name'],
+                default => [],
+            }]])
             <div class="page-head"><h1>{{ trans('hams/locations.title') }}</h1><span>{{ $property->name }} &middot; {{ $property->property_code }}</span></div>
             <p class="location-intro">{{ $canManage ? trans('hams/locations.intro', ['property' => $property->name]) : trans('hams/locations.view_only') }}@if ($canManage) <a href="{{ route('hams.locations.classes.index') }}">{{ trans('hams/room-classes.link') }}</a>@endif</p>
 
@@ -18,12 +23,16 @@
                             </header>
                             @if ($canManage)
                                 <div class="location-actions">
-                                    <details>
+                                    @php($floorSent = $sentForm === 'floor-'.$floor->id)
+                                    <details @if ($floorSent && $errors->any()) open @endif>
                                         <summary>{{ trans('hams/locations.edit') }}</summary>
                                         <form method="post" action="{{ route('hams.locations.floors.update', $floor->id) }}" class="inline-fields">
                                             @csrf @method('PATCH')
-                                            <label>{{ trans('hams/locations.floor_name') }}<input name="name" required maxlength="50" value="{{ $floor->name }}"></label>
-                                            <label>{{ trans('hams/locations.display_order') }}<input name="sort_order" type="number" min="0" max="999" required value="{{ $floor->hams_sort_order }}"></label>
+                                            <input type="hidden" name="_form" value="floor-{{ $floor->id }}">
+                                            <label>{{ trans('hams/locations.floor_name') }}<input name="name" required maxlength="50" value="{{ $floorSent && is_string(old('name')) ? old('name') : $floor->name }}" @if ($floorSent && $errors->has('name')) aria-invalid="true" @endif>
+                                                @if ($floorSent && $errors->has('name'))<span class="error">{{ $errors->first('name') }}</span>@endif</label>
+                                            <label>{{ trans('hams/locations.display_order') }}<input name="sort_order" type="number" min="0" max="999" required value="{{ $floorSent && is_string(old('sort_order')) ? old('sort_order') : $floor->hams_sort_order }}" @if ($floorSent && $errors->has('sort_order')) aria-invalid="true" @endif>
+                                                @if ($floorSent && $errors->has('sort_order'))<span class="error">{{ $errors->first('sort_order') }}</span>@endif</label>
                                             <button class="button primary">{{ trans('hams/locations.save') }}</button>
                                         </form>
                                     </details>
@@ -130,13 +139,17 @@
                             <header class="panel-head"><h2>{{ trans('hams/locations.add_floor') }}</h2></header>
                             <form method="post" action="{{ route('hams.locations.floors.store') }}" class="property-fields">
                                 @csrf
+                                @php($addFloorSent = $sentForm === 'add-floor')
+                                <input type="hidden" name="_form" value="add-floor">
                                 <label>{{ trans('hams/locations.floor_name') }}
-                                    <input name="name" required maxlength="50" value="{{ old('sort_order') ? (is_string(old('name')) ? old('name') : '') : '' }}">
+                                    <input name="name" required maxlength="50" value="{{ $addFloorSent && is_string(old('name')) ? old('name') : '' }}" @if ($addFloorSent && $errors->has('name')) aria-invalid="true" @endif>
                                     <small>{{ trans('hams/locations.floor_name_hint') }}</small>
+                                    @if ($addFloorSent && $errors->has('name'))<span class="error">{{ $errors->first('name') }}</span>@endif
                                 </label>
                                 <label>{{ trans('hams/locations.display_order') }}
-                                    <input name="sort_order" type="number" min="0" max="999" required value="{{ (is_string(old('sort_order')) ? old('sort_order') : ($floors->max('hams_sort_order') ?? -1) + 1) }}">
+                                    <input name="sort_order" type="number" min="0" max="999" required value="{{ $addFloorSent && is_string(old('sort_order')) ? old('sort_order') : ($floors->max('hams_sort_order') ?? -1) + 1 }}" @if ($addFloorSent && $errors->has('sort_order')) aria-invalid="true" @endif>
                                     <small>{{ trans('hams/locations.display_order_hint') }}</small>
+                                    @if ($addFloorSent && $errors->has('sort_order'))<span class="error">{{ $errors->first('sort_order') }}</span>@endif
                                 </label>
                                 <button class="button primary">{{ trans('hams/locations.add_floor') }}</button>
                             </form>
@@ -147,11 +160,13 @@
                                 <header class="panel-head"><h2>{{ trans('hams/locations.add_room') }}</h2></header>
                                 <form method="post" action="{{ route('hams.locations.rooms.store') }}" class="property-fields">
                                     @csrf
+                                    <input type="hidden" name="_form" value="add-room">
                                     @include('hams.locations.floor-select')
                                     <label>{{ trans('hams/locations.room_number') }}<input name="number" required maxlength="20" value="{{ (is_string(old('number')) ? old('number') : '') }}" @error('number') aria-invalid="true" @enderror>
                                         @error('number')<span class="error">{{ $message }}</span>@enderror
                                     </label>
-                                    <label>{{ trans('hams/locations.room_name') }}<input name="name" maxlength="100" value="{{ old('number') ? (is_string(old('name')) ? old('name') : '') : '' }}"><small>{{ trans('hams/locations.room_name_hint') }}</small></label>
+                                    <label>{{ trans('hams/locations.room_name') }}<input name="name" maxlength="100" value="{{ $sentForm === 'add-room' && is_string(old('name')) ? old('name') : '' }}" @if ($sentForm === 'add-room' && $errors->has('name')) aria-invalid="true" @endif><small>{{ trans('hams/locations.room_name_hint') }}</small>
+                                        @if ($sentForm === 'add-room' && $errors->has('name'))<span class="error">{{ $errors->first('name') }}</span>@endif</label>
                                     @include('hams.locations.type-select')
                                     @include('hams.locations.class-select', ['current' => null])
                                     <button class="button primary">{{ trans('hams/locations.add_room') }}</button>
@@ -162,10 +177,13 @@
                                 <header class="panel-head"><h2>{{ trans('hams/locations.add_range') }}</h2></header>
                                 <form method="post" action="{{ route('hams.locations.rooms.range') }}" class="property-fields">
                                     @csrf
+                                    <input type="hidden" name="_form" value="range">
                                     @include('hams.locations.floor-select')
                                     <div class="formgrid">
-                                        <label>{{ trans('hams/locations.from') }}<input name="from" type="number" min="0" max="99999" required value="{{ (is_string(old('from')) ? old('from') : $preview['from'] ?? '') }}"></label>
-                                        <label>{{ trans('hams/locations.to') }}<input name="to" type="number" min="0" max="99999" required value="{{ (is_string(old('to')) ? old('to') : $preview['to'] ?? '') }}"></label>
+                                        <label>{{ trans('hams/locations.from') }}<input name="from" type="number" min="1" max="99999" required value="{{ (is_string(old('from')) ? old('from') : $preview['from'] ?? '') }}" @error('from') aria-invalid="true" @enderror>
+                                            @error('from')<span class="error">{{ $message }}</span>@enderror</label>
+                                        <label>{{ trans('hams/locations.to') }}<input name="to" type="number" min="1" max="99999" required value="{{ (is_string(old('to')) ? old('to') : $preview['to'] ?? '') }}" @error('to') aria-invalid="true" @enderror>
+                                            @error('to')<span class="error">{{ $message }}</span>@enderror</label>
                                     </div>
                                     @include('hams.locations.type-select')
                                     @include('hams.locations.class-select', ['current' => null])

@@ -41,7 +41,6 @@ class HamsAccountController extends Controller
 
         return view('hams.account.show', [
             'user' => $user,
-            'role' => trans('general.hams_roles.'.$user->hamsRole()),
             'property' => DB::table('company_user')->join('companies', 'companies.id', '=', 'company_user.company_id')
                 ->where('company_user.user_id', $user->id)->whereNotNull('companies.property_code')
                 ->first(['companies.name', 'companies.property_code']),
@@ -88,7 +87,7 @@ class HamsAccountController extends Controller
         $request->validate([
             'current_password' => ['required', 'string'],
             // bail + string first: the complexity rules expect text and fail with a 500 on an array.
-            'password' => array_merge(['bail', 'string'], explode('|', Setting::passwordComplexityRulesSaving('store')), ['confirmed']),
+            'password' => array_merge(['bail', 'string'], explode('|', Setting::newPasswordRules()), ['confirmed']),
         ]);
         $this->checkCurrentPassword($request, $user, 'current_password');
         $password = (string) $request->input('password');

@@ -137,10 +137,11 @@ return [
         'staff' => 'Room inspections',
     ],
     'extra_work_hints' => [
-        'maintenance' => 'Also sees and updates the repair work list, like Maintenance Personnel. Their main role stays as it is.',
+        'maintenance' => 'Also helps with engineering work, like Maintenance Personnel. It adds no new pages for now. Their main role stays as it is.',
         'staff' => 'Also inspects rooms and sees the assets in each room, like Staff. Their main role stays as it is.',
     ],
     'no_extra_work' => 'No extra work',
+    'extra_work_ends' => 'Their extra work (:extra) ends too.',
     'role_with_extra' => ':role + :extra',
     'save_permissions' => 'Save permissions',
     'permissions_saved' => 'Permissions saved for :name. They apply on their next action.',

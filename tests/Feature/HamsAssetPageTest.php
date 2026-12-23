@@ -122,6 +122,9 @@ class HamsAssetPageTest extends TestCase
         $this->get("/hardware/$this->asset")->assertRedirect(route('hams.assets.show', $this->asset));
         $this->get(route('hams.assets.show', $this->asset))->assertOk()->assertSee('MNL-01-00001');
 
+        // A QR of an asset that doesn't exist (or was deleted) says not found, not "no access".
+        $this->get('/hardware/999999')->assertNotFound()->assertSee('Page not found');
+
         // Any other page, or another site, still lands on the workspace.
         foreach (['/workspace/users', 'https://evil.example.test/hardware/1'] as $intended) {
             $this->post('/logout');
@@ -155,6 +158,10 @@ class HamsAssetPageTest extends TestCase
             $this->post("/asset-registry/$this->asset/files", ['file' => [$file]])->assertSessionHasErrors('file.0');
             $this->assertStringStartsWith($message, session('errors')->first('file.0'));
         }
+        // The refused file is named once, beside the field, not again above the form.
+        $page = $this->from("/asset-registry/$this->asset/files")->followingRedirects()
+            ->post("/asset-registry/$this->asset/files", ['file' => [UploadedFile::fake()->create('setup.exe', 5)]])->getContent();
+        $this->assertSame(1, substr_count($page, 'setup.exe is a type of file'));
         $this->assertSame(1, DB::table('action_logs')->where('item_id', $this->asset)->where('action_type', 'uploaded')->count());
 
         $this->member('Maintenance Personnel');

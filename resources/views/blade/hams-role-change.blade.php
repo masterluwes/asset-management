@@ -1,4 +1,4 @@
-@props(['role', 'action', 'effect', 'for'])
+@props(['role', 'action', 'effect', 'for', 'extra' => null])
 {{-- Role change for one person (TI2-176): the button names the new role, the form says what changes and asks why.
      After a refused send, this person's form opens again with the typed reason and the problem next to the field. --}}
 @php($returned = (string) old('for') === (string) $for && old('role') === $role)
@@ -8,7 +8,7 @@
         @csrf
         <input type="hidden" name="for" value="{{ $for }}">
         <input type="hidden" name="role" value="{{ $role }}">
-        <p class="role-effect">{{ $effect }}</p>
+        <p class="role-effect">{{ $effect }}@if ($extra) {{ trans('hams.extra_work_ends', ['extra' => trans('hams.extra_work_options.'.$extra)]) }}@endif</p>
         <label>{{ trans('hams.role_reason') }}
             <input type="text" name="reason" required maxlength="1000" value="{{ $returned && is_string(old('reason')) ? old('reason') : '' }}">
             <small class="hint">{{ trans('hams.role_reason_hint') }}</small>

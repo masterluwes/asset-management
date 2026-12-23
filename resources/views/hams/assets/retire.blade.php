@@ -2,7 +2,7 @@
 @section('title', trans('hams/assets.retire'))
 @section('crumbs')<a href="{{ route('hams.assets.show', $asset->id) }}">{{ $asset->asset_tag }}</a> / @endsection
 @section('page')
-    @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+    @include('hams.partials.top-error', ['beside' => ['note', 'reason', 'retired_on']])
     <section class="panel register-panel">
         <header class="panel-head"><h2>{{ $asset->asset_tag }} &middot; {{ $asset->name ?: $asset->model }}</h2></header>
         <form method="post" action="{{ route('hams.assets.retire', $asset->id) }}" class="property-fields">

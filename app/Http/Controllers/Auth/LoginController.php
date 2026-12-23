@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Helpers\Helper;
+use App\Helpers\SecurityLog;
 use App\Http\Controllers\Controller;
 use App\Models\Ldap;
 use App\Models\SamlNonce;
@@ -16,10 +17,14 @@ use Illuminate\Foundation\Auth\ThrottlesLogins;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Redirect;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * This controller handles authentication for the user, including local
@@ -32,6 +37,14 @@ use Redirect;
 class LoginController extends Controller
 {
     use ThrottlesLogins;
+
+    /** HAMS (TI2-186): failed sign-ins one address may make in the window, whatever username they try. */
+    public const ADDRESS_LIMIT = 30;
+
+    public const ADDRESS_WINDOW_SECONDS = 600;
+
+    /** Remembers who signed in on this browser, so they still get in while their address is slowed down. */
+    public const KNOWN_COOKIE = 'hams_signed_in_here';
 
     // This tells the auth controller to use username instead of email address
     protected $username = 'username';
@@ -339,6 +352,16 @@ class LoginController extends Controller
             return $this->sendLockoutResponse($request);
         }
 
+        // Many usernames from one address is someone guessing. A whole hotel shares one address, so people
+        // who signed in on this browser before still get in.
+        $addressKey = 'login-address:'.$request->ip();
+        if (RateLimiter::tooManyAttempts($addressKey, self::ADDRESS_LIMIT) && ! in_array($this->browserKey($request), $this->knownHere($request), true)) {
+            throw ValidationException::withMessages([$this->username() => [trans('auth.throttle', [
+                'seconds' => RateLimiter::availableIn($addressKey),
+                'minutes' => (int) ceil(RateLimiter::availableIn($addressKey) / 60),
+            ])]])->status(Response::HTTP_TOO_MANY_REQUESTS);
+        }
+
         $user = null;
 
         // Should we even check for LDAP users? Skip LDAP entirely when
@@ -371,6 +394,9 @@ class LoginController extends Controller
                 if (! $lockedOut) {
                     $this->incrementLoginAttempts($request);
                 }
+                if (RateLimiter::hit($addressKey, self::ADDRESS_WINDOW_SECONDS) === self::ADDRESS_LIMIT) {
+                    SecurityLog::manyFailedSignIns($request, self::ADDRESS_LIMIT, self::ADDRESS_WINDOW_SECONDS);
+                }
 
                 Log::debug('Local authentication failed.');
 
@@ -387,9 +413,30 @@ class LoginController extends Controller
             $user->last_login = \Carbon::now();
             $user->activated = 1;
             $user->saveQuietly();
+            // The last few people who signed in here; cookies are encrypted, so this can't be made up.
+            $known = array_slice(array_values(array_unique([$this->browserKey($request), ...$this->knownHere($request)])), 0, 10);
+            Cookie::queue(self::KNOWN_COOKIE, json_encode($known), 60 * 24 * 365);
         }
 
         return $this->landing()->with('success', trans('auth/message.signin.success'));
+    }
+
+    /**
+     * The username being tried, hashed so the cookie never holds it.
+     */
+    private function browserKey(Request $request): string
+    {
+        return hash('sha256', mb_strtolower((string) $request->input('username')));
+    }
+
+    /**
+     * @return array<int, string> the hashed usernames that signed in on this browser before
+     */
+    private function knownHere(Request $request): array
+    {
+        $known = json_decode((string) $request->cookie(self::KNOWN_COOKIE), true);
+
+        return is_array($known) ? array_filter($known, 'is_string') : [];
     }
 
     /**
