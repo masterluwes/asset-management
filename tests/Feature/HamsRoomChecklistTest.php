@@ -108,6 +108,8 @@ class HamsRoomChecklistTest extends TestCase
         $overdue = $this->room('303');
         $this->inspected($overdue, now()->subDays(31));
         $this->room('304', ['hams_out_of_service' => true]);
+        // A floor named only by its number gets the word Floor; "Floor 3" is not doubled.
+        $fifth = $this->room('501', [], null, $this->floor($this->property, '5'));
         $other = $this->property('CEB');
         $this->room('101', [], $other, $this->floor($other, '1'));
 
@@ -115,12 +117,13 @@ class HamsRoomChecklistTest extends TestCase
             ->assertSee('href="'.route('hams.inspections.index', ['due' => 1]).'#rooms-due"', false)->viewData('dashboard');
         $response = $this->get(route('hams.inspections.index', ['due' => 1]))->assertOk();
 
-        $this->assertSame([$never, $overdue], $response->viewData('dueRooms')->pluck('id')->all());
+        $this->assertSame([$never, $fifth, $overdue], $response->viewData('dueRooms')->pluck('id')->all());
         $this->assertSame($dashboard['dueCount'], $response->viewData('dueRooms')->count());
-        $response->assertSee('Rooms due · 2')->assertSee('Floor Floor 3');
+        $response->assertSee('Rooms due · 3')->assertSeeInOrder(['301', 'Floor 3', '501', 'Floor 5'])->assertDontSee('Floor Floor');
 
         $this->inspected($never, now());
         $this->inspected($overdue, now());
+        $this->inspected($fifth, now());
         $this->get(route('hams.inspections.index', ['due' => 1]))->assertSee('Every room is up to date.');
     }
 
