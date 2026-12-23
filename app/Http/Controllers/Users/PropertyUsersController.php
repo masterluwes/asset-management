@@ -18,6 +18,7 @@ use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -31,11 +32,13 @@ class PropertyUsersController extends Controller
     /** Group behind each role a Property Admin may give. */
     private const ROLE_GROUPS = ['staff' => 'Staff', 'maintenance' => 'Maintenance Personnel'];
 
-    public function index(): View
+    public function index(Request $request): View
     {
         $property = $this->property();
-        $users = $this->people($property)->orderBy('first_name')->orderBy('last_name')->get()
+        $search = $this->searchText($request);
+        $everyone = $this->people($property)->orderBy('first_name')->orderBy('last_name')->get()
             ->filter(fn (User $user) => $this->isManageable($user))->values();
+        $users = $this->matching($everyone, $search);
 
         return view('hams.users.index', [
             // What each role can always do, then what it can do right now (TI2-179), shown under the role name.
@@ -43,6 +46,8 @@ class PropertyUsersController extends Controller
                 ->map(fn (string $right) => trans('hams/role-rights.rights.'.$right))->prepend(trans('hams.base_rights.'.$role))->join(', ')]),
             'property' => $property,
             'users' => $users,
+            'total' => $everyone->count(),
+            'search' => $search,
             'granted' => $users->mapWithKeys(fn (User $user) => [$user->id => $this->grantedPermissions($user)]),
             'department' => $this->ownDepartment($property),
             'departments' => HamsDepartmentController::choices($property->id)->orderBy('name')->get(['id', 'name']),

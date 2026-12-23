@@ -25,8 +25,11 @@
 
     @include('partials.hams-notices')
 
-    <section class="panel">
-        @php($canInviteSuperAdmin = auth()->user()->isSuperUser())
+    {{-- Closed until it is needed, so the list comes first (TI2-190); a refused invite opens it again with what was typed. --}}
+    @php($canInviteSuperAdmin = auth()->user()->isSuperUser())
+    <details class="invite-panel" @if (old('people') !== null) open @endif>
+        <summary class="button primary"><i class="fas fa-user-plus" aria-hidden="true"></i> {{ trans('hams.invite_people') }}</summary>
+        <section class="panel">
         <header class="panel-head"><h2>{{ trans($canInviteSuperAdmin ? 'hams.invite_title_break_glass' : 'hams.invite_title') }}</h2></header>
         @if ($properties->isEmpty() && ! $canInviteSuperAdmin)
             <p class="pad">{{ trans('hams.no_properties') }}</p>
@@ -46,11 +49,13 @@
                 </div>
             </form>
         @endif
-    </section>
+        </section>
+    </details>
 
     <section class="panel">
         <header class="panel-head"><h2>{{ trans('hams.accounts') }}</h2></header>
-        <form method="GET" action="{{ route('hams.access.index') }}" class="filters">
+        <form method="GET" action="{{ route('hams.access.index') }}" class="filters" role="search">
+            <x-hams-people-search :search="$search" />
             <label>{{ trans('hams.property') }}
                 <select name="company_id">
                     <option value="">{{ trans('hams.all_properties') }}</option>
@@ -106,21 +111,19 @@
                     </td>
                     <td data-label="{{ trans('hams.status') }}"><span class="status-badge {{ $status }}">{{ trans('hams.statuses.'.$status) }}</span></td>
                     <td data-label="{{ trans('hams.last_sign_in') }}">{{ $account->last_login ? Helper::getFormattedDateObject($account->last_login, 'datetime', false) : trans('hams.never') }}</td>
-                    <td data-label="{{ trans('hams.actions') }}"><div class="row-actions">
+                    <td data-label="{{ trans('hams.actions') }}">
                         @if ($status === 'revoked')
-                            <form method="POST" action="{{ route('hams.access.restore', $account) }}" class="inline">
-                                @csrf
-                                <input type="text" name="reason" required maxlength="1000" placeholder="{{ trans('hams.restore_reason') }}" aria-label="{{ trans('hams.restore_reason') }}">
-                                <button type="submit" class="button">{{ trans('hams.restore') }}</button>
-                            </form>
+                            <x-hams-actions-menu :user="$account">
+                                <x-hams-reason-action :for="$account->id" :label="trans('hams.restore')" :action="route('hams.access.restore', $account)" :reason-label="trans('hams.restore_reason')" />
+                            </x-hams-actions-menu>
                         @elseif ($account->id !== auth()->id() && ! $account->isSuperUser())
+                            <x-hams-actions-menu :user="$account">
                             @if ($status === 'invited')
-                                <form method="POST" action="{{ route('hams.access.resend', $account) }}" class="inline">
+                                <form method="POST" action="{{ route('hams.access.resend', $account) }}">
                                     @csrf
                                     <button type="submit" class="button">{{ trans('hams.resend_invite') }}</button>
                                 </form>
                             @endif
-                            <a class="button revoke" href="{{ route('hams.access.revoke.confirm', $account) }}">{{ trans('hams.revoke') }}</a>
                             {{-- A Super Admin moves people up to Property Admin or a Property Admin down to Staff, only within a property. --}}
                             @if ($account->hamsRole() !== 'system' && $account->companies->isNotEmpty())
                                 @php($fromPropertyAdmin = $account->hamsRole() === 'property')
@@ -138,11 +141,13 @@
                                     :no-department="trans($account->hamsRole() === 'property' ? 'hams.whole_property' : 'hams.no_department')"
                                     :hint="$account->hamsRole() === 'property' ? trans('hams.clear_department_hint') : null" />
                             @endif
+                            <a class="button revoke" href="{{ route('hams.access.revoke.confirm', $account) }}">{{ trans('hams.revoke') }}</a>
+                            </x-hams-actions-menu>
                         @endif
-                    </div></td>
+                    </td>
                 </tr>
             @empty
-                <tr><td colspan="7">{{ trans('hams.no_accounts') }}</td></tr>
+                <tr><td colspan="7">{{ $search === '' ? trans('hams.no_accounts') : trans('hams.no_match', ['search' => $search]) }}</td></tr>
             @endforelse
             </tbody>
         </table>
