@@ -39,7 +39,7 @@ html[data-theme="light"] .content .table-hover tbody tr:hover { background-color
 .hams-native .main-header .navbar-custom-menu > ul > li:has(> a[accesskey]),
 .hams-native .main-header .navbar-custom-menu > ul > li:has(> a[data-tooltip]) { display:none; }
 .hams-native .main-header .navbar-custom-menu .navbar-form {margin-block:8px}
-.hams-native .content-wrapper {min-height:100vh; font:14px/1.5 "Segoe UI",Arial,sans-serif;}
+.hams-native .content-wrapper {min-height:100vh; font:16px/1.5 "Segoe UI",Arial,sans-serif;}
 .hams-native .content-header {padding:26px 26px 0}
 .hams-native .content {padding:16px 26px}
 .hams-native .content-header .pagetitle {font-weight:650;letter-spacing:-.03em}
@@ -51,17 +51,17 @@ html[data-theme="light"] .content .table-hover tbody tr:hover { background-color
 .hams-native .table > tbody > tr > td {padding:12px 10px;vertical-align:middle}
 .hams-identity {color:white;display:flex;gap:10px;align-items:center;padding:20px 12px;border-bottom:1px solid #346068}
 .hams-identity:hover,.hams-identity:focus {color:white}
-.hams-identity b {background:#9de5d2;color:#104848;font:25px Georgia,serif;padding:4px 9px;border-radius:5px}
-.hams-identity span {font-size:20px;line-height:1.2;font-weight:650}
-.hams-identity small {display:block;color:#b7d7d5;font-size:11px;font-weight:400}
+.hams-identity b {background:#9de5d2;color:#104848;font:28px Georgia,serif;padding:4px 9px;border-radius:5px}
+.hams-identity span {font-size:22px;line-height:1.2;font-weight:650}
+.hams-identity small {display:block;color:#b7d7d5;font-size:14px;font-weight:400}
 #hams-navigation {padding:16px 10px 8px}
 #hams-navigation a,#hams-navigation button,.hams-more-toggle {
     display:flex;gap:10px;align-items:center;width:100%;padding:10px;min-height:42px;
-    background:none;border:0;border-radius:5px;color:#effaf8;font-size:13px;text-align:left;cursor:pointer;
+    background:none;border:0;border-radius:5px;color:#effaf8;font-size:16px;text-align:left;cursor:pointer;
 }
 #hams-navigation button,.hams-more-toggle {font-weight:600}
 #hams-navigation i,.hams-more-toggle i {color:#b7d7d5;width:17px;text-align:center}
-#hams-navigation .disclosure-arrow {margin-left:auto;font-size:10px}
+#hams-navigation .disclosure-arrow {margin-left:auto;font-size:14px}
 #hams-navigation [aria-expanded=true] .disclosure-arrow {transform:rotate(90deg)}
 #hams-navigation .section-links {margin-left:18px;border-left:1px solid #41656c;padding-left:6px}
 #hams-navigation .section-links a {min-height:34px;padding:8px}
@@ -96,7 +96,7 @@ html[data-theme="light"] .content .table-hover tbody tr:hover { background-color
 .hams-native .main-header .navbar .navbar-custom-menu .nav > li:has(>a[data-tooltip]) {display:none!important}
 .hams-native .fixed-table-toolbar .btn-group > .btn.btn-default {background:#fff;color:#23565b;border-color:#c9dcd9}
 .hams-native .fixed-table-toolbar .btn-group > .btn.btn-default:hover {background:#dcf4ef}
-.hams-native .box-body .table thead th {font-weight:600;font-size:13px}
+.hams-native .box-body .table thead th {font-weight:600;font-size:14px}
 .hams-native .box-body .table .no-records-found td {padding:36px;background:#fff;color:#526973}
 @media(max-width:767px) {
     .hams-native.sidebar-open .main-sidebar { padding-top:0!important }

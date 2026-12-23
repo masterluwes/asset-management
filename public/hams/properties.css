@@ -10,7 +10,7 @@
 .member summary,.invite summary {cursor:pointer;color:var(--purple);min-height:38px}
 .invite .formgrid {padding:0}
 .status-options {display:flex;gap:4px}
-.status-options a {font-size:13px;padding:6px 10px;color:var(--muted)}
+.status-options a {font-size:16px;padding:6px 10px;color:var(--muted)}
 .status-options a[aria-current] {background:var(--lavender);color:var(--purple);border-radius:5px}
 .panel-head {flex-wrap:wrap;gap:10px}
 input[name=code] {text-transform:uppercase}
@@ -20,12 +20,12 @@ input[readonly] {background:var(--canvas)}
 .feedback.error,.button.danger {background:#ffedf0;color:#9d2336}
 [aria-invalid=true],fieldset {border:1px solid #bc5b61}
 fieldset {border-radius:6px;padding:12px;min-width:0}
-fieldset legend {font-size:13px;color:#8c2138}
-.event p {margin-top:6px;font-size:13px}
+fieldset legend {font-size:14px;color:#8c2138}
+.event p {margin-top:6px;font-size:16px}
 .location-intro {margin:-8px 0 16px;color:var(--muted)}
 .location-actions {display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 var(--section-pad) 12px}
 td.location-actions {padding:8px}
-.location-actions summary {cursor:pointer;color:var(--purple);font-size:13px}
+.location-actions summary {cursor:pointer;color:var(--purple);font-size:16px}
 .inline-fields {display:grid;gap:10px;padding:10px 0;max-width:360px}
 .room-name {display:block;font-weight:400;color:var(--muted)}
 .room-list {font-variant-numeric:tabular-nums;line-height:1.7}
@@ -63,13 +63,13 @@ td.location-actions {padding:8px}
 .asset-tag {white-space:nowrap;overflow-wrap:normal}
 .register-preview .preview-table td + td {white-space:normal}
 .tag-preview {display:grid;gap:2px;padding:12px;background:var(--canvas);border:1px dashed var(--line);border-radius:6px}
-.tag-preview span {font-size:13px;color:var(--muted)}
+.tag-preview span {font-size:14px;color:var(--muted)}
 .tag-preview strong {font-size:18px;font-variant-numeric:tabular-nums}
 .asset-filters {display:grid;grid-template-columns:2fr repeat(4,minmax(0,1fr));gap:12px 16px;padding:18px var(--section-pad);align-items:start}
 .asset-filters small {display:block;font-weight:400;margin-top:4px}
 .filter-actions {grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap}
 .filter-toggle {display:none}
-.filter-count {margin-left:6px;padding:0 7px;border-radius:10px;background:var(--lavender);color:var(--purple);font-size:12px}
+.filter-count {margin-left:6px;padding:0 7px;border-radius:10px;background:var(--lavender);color:var(--purple);font-size:14px}
 @media(max-width:1100px){.asset-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.asset-search{grid-column:1/-1}}
 @media(max-width:650px){
   .filter-toggle {display:inline-flex;margin:12px var(--section-pad)}
@@ -78,7 +78,7 @@ td.location-actions {padding:8px}
   .filter-actions .button {flex:1;justify-content:center}
 }
 @media(max-width:1100px){.directory-grid{grid-template-columns:minmax(0,1fr)}.directory-grid #create:target{grid-row:1}}
-@media(max-width:650px){.top-left {font-size:12px;gap:6px}.top .button{padding:6px}.status-options a{padding:10px}}
+@media(max-width:650px){.top-left {font-size:14px;gap:6px}.top .button{padding:6px}.status-options a{padding:10px}}
 .asset-tabs {margin-bottom:12px}
 /* Asset page (TI2-185): empty values, photo and QR code. */
 .not-recorded {color:var(--muted);font-style:italic;margin-right:6px}
@@ -89,7 +89,7 @@ td.location-actions {padding:8px}
 .asset-qr img {image-rendering:pixelated;background:#fff;padding:6px;border:1px solid var(--line)}
 /* Phone: the four asset tabs stay on one line each, and small links are big enough to tap (44px). */
 .asset-tabs .button {white-space:nowrap}
-@media(max-width:650px){.asset-tabs {gap:6px}.asset-tabs .button {padding:8px 10px;font-size:13px}}
+@media(max-width:650px){.asset-tabs {gap:6px}.asset-tabs .button {padding:8px 10px;font-size:16px}}
 .asset-facts dd a,.asset-photo a,.event strong a {display:inline-flex;align-items:center;min-height:44px}
 /* My profile (TI2-23) */
 .account-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px;align-items:start}
@@ -102,7 +102,7 @@ td.location-actions {padding:8px}
 .device-list li {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .device-list li > div {display:grid;gap:2px;min-width:0}
 .device-list small {color:var(--muted);overflow-wrap:anywhere}
-.device-list .badge {justify-self:start;font-size:12px;padding:1px 8px;border-radius:999px;background:#daf4ed;color:#135448}
+.device-list .badge {justify-self:start;font-size:14px;padding:1px 8px;border-radius:999px;background:#daf4ed;color:#135448}
 /* Row actions (floors, rooms, departments): links stay in one row; an opened form drops below them as a card. */
 td.location-actions-cell {padding:8px;vertical-align:top}
 td.location-actions-cell .location-actions {padding:0}
@@ -116,7 +116,7 @@ td.location-actions-cell .location-actions {padding:0}
 .go-to-room > label {flex:0 1 300px;min-width:0}
 .go-to-room input,.go-to-room .button {min-height:44px}
 .go-to-room > .button {flex:none;margin-top:24px}
-.floor-picker nav p {margin:14px 0 8px;font-size:13px;font-weight:600}
+.floor-picker nav p {margin:14px 0 8px;font-size:16px;font-weight:600}
 .floor-picker ul {display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
 .floor-picker li .button {min-height:44px}
 .floor-picker li small {color:var(--muted);font-weight:400}

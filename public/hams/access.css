@@ -9,8 +9,8 @@
 .access .status-badge.invited { background: #fff1d9; color: #95621c; }
 .access .status-badge.active { background: #e4f4ed; color: #24735a; }
 .access fieldset { border: 0; padding: 0; margin: 16px 0 0; display: grid; gap: 8px; }
-.access legend { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-.access .hint { font-size: 12px; color: #6b7685; }
+.access legend { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.access .hint { font-size: 14px; color: #6b7685; }
 .access textarea { width: 100%; }
 .access .button.danger { background: #a01b1b; border-color: #a01b1b; }
 .access form.pad .footer { padding: 16px 0 0; background: none; border: 0; }
@@ -20,7 +20,7 @@
 .access .base-right { display: block; margin-top: 4px; color: #5b6470; }
 .access input[type="checkbox"] { width: auto; padding: 0; }
 .access .formgrid .permission-list { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
-.access .permission-list legend { width: 100%; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: #435064; }
+.access .permission-list legend { width: 100%; margin-bottom: 4px; font-size: 14px; font-weight: 600; color: #435064; }
 .access .permission-list label { display: flex; gap: 6px; align-items: center; font-weight: 400; }
 /* Invite several people at once (TI2-175): one bordered block per person, buttons big enough to tap. */
 .access .invite-rows { display: grid; gap: 12px; padding: 18px 21px 0; }
@@ -57,6 +57,8 @@
 .access .invite-panel > .panel { margin: 12px 0 0; }
 .access .invite-panel .required-note { padding: 12px 21px 0; }
 @media (min-width: 768px) {
+  /* Every column still fits beside the menu on a small laptop at 16px (TI2-194). */
+  .access .sample-table :is(th, td) { padding-left: 12px; padding-right: 12px; }
   /* The menu stays in view while the other columns scroll under it. */
   .access .sample-table td:has(> .actions-button), .access .sample-table:has(.actions-button) th:last-child { position: sticky; right: 0; box-shadow: inset 1px 0 var(--line); }
   .access .sample-table td:has(> .actions-button) { background: var(--paper); }
@@ -87,3 +89,5 @@
 .access .role-rights-actions { display: flex; justify-content: flex-end; margin: 0 0 24px; }
 .access .role-changes h3 { font-size: 14px; }
 .access .role-changes ul { margin: 0 0 14px; padding-left: 20px; }
+/* A long work email may break, so the list still fits beside the Actions menu at 16px (TI2-194). */
+.access .sample-table .email-cell { overflow-wrap: anywhere; }
