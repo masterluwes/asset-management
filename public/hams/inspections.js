@@ -36,6 +36,16 @@
     });
   }
 
+  // "2 of 6 checked", kept up to date while answering.
+  var progress = form.querySelector(".checklist-progress");
+  function showProgress() {
+    var checked = items.filter(function (item) {
+      return item.querySelector("input[type=radio]:checked");
+    }).length;
+    progress.textContent = progress.dataset.template.replace(":checked", checked).replace(":total", items.length);
+  }
+  showProgress();
+
   function saveDraft() {
     var draft = {};
     items.forEach(function (item) {
@@ -49,6 +59,7 @@
   form.addEventListener("change", function (event) {
     var item = event.target.closest(".checklist-item");
     if (item && item.querySelector("input[type=radio]:checked")) item.classList.remove("missing");
+    showProgress();
     saveDraft();
   });
   form.addEventListener("input", saveDraft);

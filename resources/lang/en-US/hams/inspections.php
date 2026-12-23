@@ -13,6 +13,10 @@ return [
     // TI2-189: assets in the room whose latest result is a problem.
     'room_defective' => ':count defective',
     'room_missing' => ':count missing',
+    'go_to_room' => 'Go to room number',
+    'go' => 'Go',
+    'room_not_found' => 'There is no room :room in this property.',
+    'progress' => ':checked of :total checked',
     'interval' => 'Inspect each room every',
     'interval_days' => 'days',
     'interval_save' => 'Save',

@@ -35,12 +35,19 @@ class HamsInspectionController extends Controller
         if (! $floor && $request->filled('floor')) {
             $this->logIfAnotherProperty('locations', Location::class, $request->integer('floor'), $property);
         }
+        // "Go to room number" opens the floor of that room of the property.
+        $wanted = is_string($request->query('room')) ? mb_substr(trim($request->query('room')), 0, 20) : '';
+        $found = $wanted === '' ? null : DB::table('locations')->where('company_id', $property)->where('hams_type', 'room')->whereNull('deleted_at')
+            ->where('hams_out_of_service', false)->whereIn('parent_id', $floors->pluck('id'))->where('hams_room_number', $wanted)->first(['id', 'parent_id']);
+        $floor = $found ? $floors->firstWhere('id', $found->parent_id) : $floor;
 
         return view('hams.inspections.index', [
             'property' => $company,
             'floors' => $floors,
             'floor' => $floor,
             'rooms' => $floor ? self::rooms($property, $floor->id, $company->hams_inspection_interval_days) : collect(),
+            'wanted' => $wanted,
+            'found' => $found?->id,
         ]);
     }
 

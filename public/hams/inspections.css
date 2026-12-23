@@ -49,3 +49,15 @@
 .recorded-result.changed {background:#f3f8fb;border-left:4px solid #296282;padding-left:10px}
 .recorded-note {color:#1f2933}
 .now-note {color:#7a5200;font-style:italic}
+/* Several rooms per row on a tablet or PC; one per row on a phone. */
+.room-list {grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.room-list li {display:flex;flex-direction:column;border-radius:12px}
+.room-list form, .room-list .room-choice {flex:1}
+.room-list li.found {outline:3px solid #296282;outline-offset:3px}
+.room-list li.found .room-choice {background:#eaf3f8}
+.go-to-room {display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:16px}
+.go-to-room label {margin:0;font-size:15px;font-weight:600}
+.go-to-room input {flex:1 1 120px;max-width:200px;min-height:44px}
+.go-to-room .button {min-height:44px}
+.go-to-room .feedback {flex-basis:100%;margin:0}
+.checklist-progress {margin:0;color:#5b6670;font-size:15px;font-weight:600}
