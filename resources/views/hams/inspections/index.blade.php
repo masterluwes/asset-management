@@ -11,7 +11,7 @@
         <section class="panel">
             <form method="GET" action="{{ route('hams.inspections.index') }}#found-room" class="go-to-room" role="search">
                 <label for="go-to-room">{{ trans('hams/inspections.go_to_room') }}</label>
-                <input id="go-to-room" name="room" maxlength="20" required value="{{ $wanted }}" @if ($wanted !== '' && ! $found) aria-invalid="true" aria-describedby="go-to-room-error" @endif>
+                <input id="go-to-room" name="room" maxlength="20" value="{{ $wanted }}" @if ($wanted !== '' && ! $found) aria-invalid="true" aria-describedby="go-to-room-error" @endif>
                 <button class="button primary">{{ trans('hams/inspections.go') }}</button>
                 @if ($wanted !== '' && ! $found)<p class="feedback error" id="go-to-room-error" role="alert">{{ trans('hams/inspections.room_not_found', ['room' => $wanted]) }}</p>@endif
             </form>
