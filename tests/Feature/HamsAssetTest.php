@@ -243,7 +243,7 @@ class HamsAssetTest extends TestCase
         $this->from('/asset-registry/register')->post('/asset-registry', $rooms)->assertRedirect('/asset-registry/register')
             ->assertSessionHas('preview.rooms', "$room301,$room302,$room303");
         $this->assertSame(0, DB::table('assets')->count());
-        $this->get('/asset-registry/register')->assertSeeInOrder(['Check before saving', '3 · 301', 'MNL-01-ENG-MB-0001',
+        $this->get('/asset-registry/register')->assertSeeInOrder(['Not saved yet, check these assets', '3 · 301', 'MNL-01-ENG-MB-0001',
             '3 · 303', 'MNL-01-ENG-MB-0003', 'Register 3 assets']);
 
         // Confirming a different set of rooms than the preview shows a new preview instead of saving.

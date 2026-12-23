@@ -73,7 +73,7 @@
                         @foreach ($assets as $asset)
                             <tr>
                                 <td data-label="{{ trans('hams/assets.tag') }}">
-                                    @if ($canOpen)<a href="{{ route('hams.assets.show', $asset->id) }}">{{ $asset->asset_tag }}</a>@else{{ $asset->asset_tag }}@endif
+                                    {{-- Everyone who sees the list can open the asset page. --}}<a href="{{ route('hams.assets.show', $asset->id) }}">{{ $asset->asset_tag }}</a>
                                     @if ($asset->serial)<small class="room-name">{{ trans('hams/assets.serial') }} {{ $asset->serial }}</small>@endif
                                     @if ($asset->hams_old_label)<small class="room-name">{{ trans('hams/assets.old_label') }} {{ $asset->hams_old_label }}</small>@endif
                                 </td>
@@ -89,7 +89,7 @@
                                     @endif
                                 </td>
                                 <td data-label="{{ trans('hams/assets.status') }}">
-                                    <span class="inventory-condition" data-working="{{ $asset->retired ? 'false' : 'true' }}">{{ $asset->status }}</span>
+                                    <span class="inventory-condition" data-working="{{ $asset->retired ? 'false' : 'true' }}" @if ($tone = ['defective' => 'danger', 'for repair' => 'warning'][mb_strtolower(trim((string) $asset->status))] ?? null) data-tone="{{ $tone }}" @endif>{{ $asset->status }}</span>
                                     @include('hams.inspections.condition', ['condition' => $asset->condition ? $asset : null])
                                 </td>
                             </tr>
