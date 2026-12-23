@@ -41,8 +41,9 @@ class PropertyAccessController extends Controller
         ]);
 
         $filters = $request->only(['company_id', 'role', 'status']);
+        $search = $this->searchText($request);
 
-        $shown = $users
+        $shown = $this->matching($users, $search)
             ->when($request->filled('company_id'), fn (Collection $list) => $list->filter(fn (User $user) => $user->companies->contains('id', (int) $request->input('company_id'))))
             ->when($request->filled('role'), fn (Collection $list) => $list->filter(fn (User $user) => $user->hamsRole() === $request->input('role')))
             ->when($request->filled('status'), fn (Collection $list) => $list->filter(fn (User $user) => $user->hamsStatus() === $request->input('status')));
@@ -53,7 +54,7 @@ class PropertyAccessController extends Controller
             ->orderBy('companies.name')->orderBy('departments.name')
             ->get(['departments.id', 'departments.name', 'departments.company_id', 'companies.name as property']);
 
-        return view('hams.access.index', ['users' => $shown, 'properties' => $properties, 'filters' => $filters, 'departments' => $departments]);
+        return view('hams.access.index', ['users' => $shown, 'properties' => $properties, 'filters' => $filters, 'search' => $search, 'departments' => $departments]);
     }
 
     public function store(InvitePropertyAdminRequest $request): RedirectResponse

@@ -2,7 +2,7 @@
 {{-- Role change for one person (TI2-176): the button names the new role, the form says what changes and asks why.
      After a refused send, this person's form opens again with the typed reason and the problem next to the field. --}}
 @php($returned = (string) old('for') === (string) $for && old('role') === $role)
-<details class="role-change" @if ($returned) open @endif>
+<details class="role-change" name="action-{{ $for }}" @if ($returned) open @endif>
     <summary class="button">{{ trans('hams.make_role.'.$role) }}</summary>
     <form method="POST" action="{{ $action }}" class="role-change-form">
         @csrf

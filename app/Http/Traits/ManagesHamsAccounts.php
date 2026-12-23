@@ -11,7 +11,10 @@ use App\Models\User;
 use App\Notifications\HamsInviteNotification;
 use Closure;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Throwable;
 
@@ -148,6 +151,28 @@ trait ManagesHamsAccounts
         $user->department_id = $department;
         $user->saveQuietly();
         $this->log($user, ActionType::DepartmentChanged, null, ['department' => ['old' => $old, 'new' => $name($department)]]);
+    }
+
+    /**
+     * What was typed in the search box of a people list (TI2-190); a crafted request can send it as a list.
+     */
+    private function searchText(Request $request): string
+    {
+        return is_string($request->query('q')) ? Str::limit(Str::squish($request->query('q')), 100, '') : '';
+    }
+
+    /**
+     * The people whose name or email has the searched text. Capital letters and accents don't matter: "pena" finds Peña.
+     *
+     * @param  Collection<int, User>  $people
+     * @return Collection<int, User>
+     */
+    private function matching(Collection $people, string $search): Collection
+    {
+        $plain = fn (string $text): string => Str::lower(Str::ascii(Str::squish($text)));
+
+        return $search === '' ? $people
+            : $people->filter(fn (User $user) => str_contains($plain($user->full_name.' '.$user->email), $plain($search)))->values();
     }
 
     private function sendInvite(User $user): void

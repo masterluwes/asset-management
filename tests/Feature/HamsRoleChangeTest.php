@@ -125,7 +125,7 @@ class HamsRoleChangeTest extends TestCase
             ->assertDontSee('<p class="notice error" role="alert">'.e($message).'</p>', false);
 
         // Only this person's form opens again.
-        $this->assertSame(1, substr_count($page->getContent(), '<details class="role-change"  open >'));
+        $this->assertSame(1, substr_count($page->getContent(), '<details class="role-change" name="action-'.$mia->id.'"  open >'));
         $this->assertSame('staff', $mia->fresh()->hamsRole());
     }
 
