@@ -86,7 +86,7 @@
                 @php($accountPermissions = $granted[$account->id])
                 <tr>
                     <td data-label="{{ trans('hams.name') }}">{{ $account->full_name }}</td>
-                    <td data-label="{{ trans('hams.email') }}">{{ $account->email }}</td>
+                    <td class="email-cell" data-label="{{ trans('hams.email') }}">{{ $account->email }}</td>
                     <td data-label="{{ trans('hams.role') }}">
                         <x-hams-role :user="$account" />
                         <small class="base-right">{{ $roleRights[$account->hamsRole()] }}</small>

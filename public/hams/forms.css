@@ -1,6 +1,6 @@
 /* Form basics for every HAMS screen (TI2-184); see forms.js. */
 .required-mark { color: var(--red, #b42318); font-weight: 600; }
-.required-note { margin: 0 0 .75rem; color: var(--muted, #5a6b72); font-size: .875em; }
+.required-note { margin: 0 0 .75rem; color: var(--muted, #5a6b72); font-size: 14px; }
 
 .password-wrap { position: relative; display: block; }
 .password-wrap input { width: 100%; padding-right: 3rem; }

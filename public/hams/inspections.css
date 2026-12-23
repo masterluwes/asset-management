@@ -8,14 +8,14 @@
 .tap[aria-current="true"] {border-color:#296282;background:#eaf3f8;font-weight:600}
 .room-choice strong {font-size:18px}
 .room-choice small {flex-basis:100%;color:#5b6670}
-.due-badge {margin-left:auto;padding:2px 10px;border-radius:999px;background:#fff3cd;color:#7a5200;font-size:13px;font-weight:600}
-.problem-badge {margin-left:auto;padding:2px 10px;border-radius:999px;background:#fde8e8;color:#9b1c1c;font-size:13px;font-weight:600}
+.due-badge {margin-left:auto;padding:2px 10px;border-radius:999px;background:#fff3cd;color:#7a5200;font-size:14px;font-weight:600}
+.problem-badge {margin-left:auto;padding:2px 10px;border-radius:999px;background:#fde8e8;color:#9b1c1c;font-size:14px;font-weight:600}
 .problem-badge + .due-badge {margin-left:0}
 .interval-form {display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:16px}
-.interval-form label {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:15px}
+.interval-form label {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:16px}
 .interval-form input {width:80px;min-height:44px}
 .feedback.warning {background:#fff3cd;color:#7a5200}
-.checklist-type {margin:18px 0 8px;font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:#5b6670}
+.checklist-type {margin:18px 0 8px;font-size:16px;text-transform:uppercase;letter-spacing:.04em;color:#5b6670}
 .checklist {list-style:none;margin:0;padding:0 16px}
 .checklist-type {padding:0 16px}
 .checklist-item {display:flex;flex-wrap:wrap;gap:4px 12px;padding:14px 4px;border-bottom:1px solid #e4e9ee;overflow-wrap:anywhere}
@@ -24,7 +24,7 @@
 .result-choice {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex-basis:100%;margin:8px 0 0;padding:0;border:0;min-width:0}
 .result {position:relative;display:block;margin:0;cursor:pointer}
 .result input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
-.result span {display:flex;align-items:center;justify-content:center;min-height:48px;padding:6px;border:1px solid #c9d3dc;border-radius:10px;background:#fff;font-size:15px;font-weight:600;text-align:center}
+.result span {display:flex;align-items:center;justify-content:center;min-height:48px;padding:6px;border:1px solid #c9d3dc;border-radius:10px;background:#fff;font-size:16px;font-weight:600;text-align:center}
 .result input:focus-visible + span {outline:3px solid #296282;outline-offset:2px}
 .result-working input:checked + span {background:#e3f4ea;border-color:#1e7a46;color:#1e5c37}
 .result-defective input:checked + span {background:#fff3cd;border-color:#a06a00;color:#7a5200}
@@ -45,7 +45,7 @@
 .result-badge.result-working {background:#e3f4ea;color:#1e5c37}
 .result-badge.result-defective {background:#fff3cd;color:#7a5200}
 .result-badge.result-missing {background:#ffedf0;color:#9d2336}
-.changed-badge {padding:2px 10px;border-radius:999px;background:#296282;color:#fff;font-size:13px;font-weight:600}
+.changed-badge {padding:2px 10px;border-radius:999px;background:#296282;color:#fff;font-size:14px;font-weight:600}
 .recorded-result.changed {background:#f3f8fb;border-left:4px solid #296282;padding-left:10px}
 .recorded-note {color:#1f2933}
 .now-note {color:#7a5200;font-style:italic}
@@ -56,10 +56,10 @@
 .room-list li.found {outline:3px solid #296282;outline-offset:3px}
 .room-list li.found .room-choice {background:#eaf3f8}
 .room-search {display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:16px}
-.room-search label {margin:0;font-size:15px;font-weight:600}
+.room-search label {margin:0;font-size:16px;font-weight:600}
 .room-search input {flex:1 1 120px;max-width:200px;min-height:44px}
 .room-search .button {min-height:44px}
 .room-search .feedback {flex-basis:100%;margin:0}
-.checklist-progress {margin:0;color:#5b6670;font-size:15px;font-weight:600}
+.checklist-progress {margin:0;color:#5b6670;font-size:16px;font-weight:600}
 /* The note is for problems only: it opens when Defective or Missing is chosen, also after a reload or a refused submit. */
 .checklist-item:not(:has(.result-defective input:checked, .result-missing input:checked)) .result-note {display:none}

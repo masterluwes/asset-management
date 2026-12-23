@@ -18,7 +18,7 @@ details.room-floor > summary { display: flex; align-items: center; gap: 10px; mi
 details.room-floor > summary::-webkit-details-marker { display: none; }
 details.room-floor > summary::before { content: ""; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
 details.room-floor[open] > summary::before { transform: rotate(45deg); }
-details.room-floor > summary small { margin-left: auto; padding: 2px 9px; border-radius: 12px; background: var(--lavender); color: var(--purple); font-size: 12px; }
+details.room-floor > summary small { margin-left: auto; padding: 2px 9px; border-radius: 12px; background: var(--lavender); color: var(--purple); font-size: 14px; }
 details.room-floor > summary:focus-visible { outline: 3px solid var(--purple); outline-offset: -3px; }
 details.room-floor > .room-grid { max-height: 260px; overflow: auto; padding: 4px 12px 12px; }
 @media (max-width: 600px) {
