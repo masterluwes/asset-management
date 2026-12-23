@@ -164,10 +164,6 @@ class HamsAssetPurchaseTest extends TestCase
         $this->from('/asset-registry/register')->register(['photo' => UploadedFile::fake()->image('tv.jpg')], [$this->room, $second])->assertSessionHas('preview');
         $this->get('/asset-registry/register')->assertSee('The photo you chose is kept');
         // Changing the rooms after the preview keeps the photo: the new preview still says so.
-        $this->from('/asset-registry/register')->register(['keep_photo' => '1'], [$this->room])->assertSessionHasNoErrors();
-        $this->assertNotNull(DB::table('assets')->value('image'));
-        DB::table('assets')->delete();
-        $this->from('/asset-registry/register')->register(['photo' => UploadedFile::fake()->image('tv.jpg')], [$this->room, $second])->assertSessionHas('preview');
         $this->from('/asset-registry/register')->register(['keep_photo' => '1'], [$this->room, $second, $third])->assertSessionHas('preview');
         $this->get('/asset-registry/register')->assertSee('The photo you chose is kept');
         $this->register(['confirmed' => "$this->room,$second", 'keep_photo' => '1'], [$this->room, $second])->assertSessionHasNoErrors();
@@ -186,6 +182,22 @@ class HamsAssetPurchaseTest extends TestCase
         $this->from('/asset-registry/register')->register(['photo' => UploadedFile::fake()->image('left.jpg')], [$this->room, $second])->assertSessionHas('preview');
         $this->get('/asset-registry/register')->assertSee('The photo you chose is kept');
         $this->get('/asset-registry/register')->assertDontSee('The photo you chose is kept');
+        $this->assertSame([], Storage::disk('local')->allFiles('app/hams-photos'));
+    }
+
+    public function test_a_photo_is_kept_when_the_rooms_change_to_one_after_the_preview()
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+        $floor = (int) DB::table('locations')->where('id', $this->room)->value('parent_id');
+        $second = DB::table('locations')->insertGetId(['name' => '102', 'company_id' => $this->property, 'parent_id' => $floor,
+            'hams_type' => 'room', 'hams_room_number' => '102', 'hams_room_key' => '102', 'hams_room_type' => 'guest_room']);
+
+        $this->from('/asset-registry/register')->register(['photo' => UploadedFile::fake()->image('tv.jpg')], [$this->room, $second])->assertSessionHas('preview');
+        $this->from('/asset-registry/register')->register(['keep_photo' => '1'], [$this->room])->assertSessionHasNoErrors();
+        $photo = DB::table('assets')->value('image');
+        $this->assertNotNull($photo);
+        Storage::disk('public')->assertExists("assets/$photo");
         $this->assertSame([], Storage::disk('local')->allFiles('app/hams-photos'));
     }
 
