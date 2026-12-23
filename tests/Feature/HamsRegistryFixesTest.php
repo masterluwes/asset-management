@@ -102,6 +102,18 @@ class HamsRegistryFixesTest extends TestCase
             ->assertDontSee('href="#move"', false)->assertDontSee(route('hams.assets.edit', $asset));
     }
 
+    public function test_the_history_condition_and_files_tabs_also_lead_with_the_asset_name()
+    {
+        DB::table('models')->where('id', $this->model)->update(['name' => 'Samsung 43in Hotel TV']);
+        $asset = $this->asset('HBR-ENG-AC-0001', 'In use');
+
+        foreach (['history', 'condition', 'files'] as $tab) {
+            $this->get(route('hams.assets.'.$tab, $asset))->assertOk()
+                ->assertSee('<title>Samsung 43in Hotel TV', false)
+                ->assertSeeInOrder(['<h1>Samsung 43in Hotel TV</h1>', 'HBR-ENG-AC-0001', 'Floor 1 · Room 102', 'In use'], false);
+        }
+    }
+
     public function test_register_rooms_open_one_floor_and_keep_and_count_rooms_ticked_elsewhere()
     {
         $upper = DB::table('locations')->insertGetId(['name' => '2', 'company_id' => $this->property, 'hams_type' => 'floor', 'hams_sort_order' => 2]);

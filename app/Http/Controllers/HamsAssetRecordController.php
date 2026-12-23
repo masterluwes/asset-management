@@ -469,7 +469,8 @@ class HamsAssetRecordController extends Controller
         return $row ? $row->floor.' · '.$row->hams_room_number : trans('hams/assets.not_placed');
     }
 
-    private function details(Asset $asset): object
+    /** Also used by the Files tab, whose heading shows the asset name, room and status too (TI2-33). */
+    public static function details(Asset $asset): object
     {
         return DB::table('assets')->where('assets.id', $asset->id)
             ->leftJoin('locations as room', 'room.id', '=', 'assets.location_id')

@@ -193,6 +193,8 @@ class HamsHistoryController extends Controller
         return $this->source(DB::table('hams_room_checklists as h')->leftJoin('locations as r', 'r.id', '=', 'h.room_id'), [
             'source' => "'checklist'", 'entry_id' => 'h.id', 'company_id' => 'h.company_id', 'actor_id' => 'h.opened_by',
             'actor_name' => 'h.opened_by_name', 'action' => "'checklist opened'", 'record' => 'r.name',
+            // Saved since TI2-33; older checklists take the role from the inspection the same person submitted for them.
+            'role' => 'COALESCE(h.opened_by_role, (SELECT MIN(i.inspector_role) FROM '.DB::getTablePrefix().'hams_inspections i WHERE i.checklist_id = h.id AND i.inspector_id = h.opened_by))',
             'record_note' => 'r.hams_room_number', 'room_id' => 'h.room_id', 'floor_id' => 'r.parent_id', 'created_at' => 'h.opened_at',
         ]);
     }

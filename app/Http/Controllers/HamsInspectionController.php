@@ -293,6 +293,8 @@ class HamsInspectionController extends Controller
             'room_id' => $room,
             'opened_by' => $user->id,
             'opened_by_name' => $user->display_name ?: $user->getFullNameAttribute(),
+            // TI2-33: History shows the role the person had when they opened the checklist.
+            'opened_by_role' => $user->hamsRole(),
             'asset_ids' => json_encode($this->roomAssets($property, $room)->pluck('id')),
             'opened_at' => now(),
         ]);

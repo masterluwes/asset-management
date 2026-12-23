@@ -1,5 +1,5 @@
 @extends('hams.assets.layout')
-@section('title', $asset->asset_tag)
+@include('hams.assets.heading')
 @section('crumbs')<a href="{{ route('hams.assets.index') }}">{{ trans('hams/assets.title') }}</a> / @endsection
 @section('page')
     @include('hams.assets.tabs', ['assetId' => $asset->id])
