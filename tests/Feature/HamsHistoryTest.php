@@ -80,7 +80,7 @@ class HamsHistoryTest extends TestCase
 
         $this->actingAs($this->propertyAdmin)->get(route('hams.history.index'))
             ->assertOk()
-            ->assertSeeInOrder(['Room renamed', 'Room 101', 'Moved', 'HH-0001 · Minibar'])
+            ->assertSeeInOrder(['Room renamed', 'Room 101', 'Moved', 'HH-0001', 'Minibar'])
             ->assertSee('Ana Reyes')
             ->assertSee('Property Admin')
             ->assertSee(now()->format('M j, Y'))
@@ -131,6 +131,28 @@ class HamsHistoryTest extends TestCase
             ->assertSeeInOrder([trans('hams.status'), trans('hams.history.property_on'), trans('hams.history.property_off')]);
     }
 
+    public function test_the_list_counts_entries_names_floors_and_only_offers_what_changed_when_there_is_something()
+    {
+        $numbered = $this->place(['name' => '3', 'hams_type' => 'floor']);
+        $this->roomEntry(['action' => 'Floor created', 'location_id' => $numbered, 'old_value' => null, 'new_value' => null]);
+        $this->assetEntry(['action' => 'registered', 'summary' => 'HH-0001', 'changes' => null, 'reason' => null]);
+
+        $this->actingAs($this->propertyAdmin)->get(route('hams.history.index'))->assertOk()
+            ->assertSee(trans_choice('hams.history.count', 2, ['count' => 2]))
+            ->assertSee('Floor 3')
+            ->assertSee('<span class="asset-tag">HH-0001</span>', false)
+            ->assertSee(trans('hams.history.nothing_to_show'))
+            ->assertDontSee('<summary>'.trans('hams.history.details').'</summary>', false);
+    }
+
+    public function test_an_empty_filtered_list_offers_to_clear_the_filters()
+    {
+        $this->actingAs($this->propertyAdmin)->get(route('hams.history.index', ['from' => '2001-01-01', 'to' => '2001-01-02']))->assertOk()
+            ->assertSee(trans('hams.history.nothing'))
+            ->assertSee(trans('hams.history.clear_filters'))
+            ->assertDontSee('<table class="sample-table history-table">', false);
+    }
+
     public function test_account_entries_keep_the_role_the_person_had_at_the_time()
     {
         Notification::fake();
@@ -173,7 +195,7 @@ class HamsHistoryTest extends TestCase
 
         $this->actingAs($this->propertyAdmin)->get(route('hams.history.index'))
             ->assertOk()
-            ->assertSee(trans('hams.history.nothing'))
+            ->assertSee(trans('hams.history.none_yet'))
             ->assertDontSee('Other property renamed')
             ->assertDontSee('No property entry')
             ->assertDontSee('Property created');
@@ -248,7 +270,7 @@ class HamsHistoryTest extends TestCase
         $this->actingAs($this->member('Staff', $this->property))->get(route('hams.history.index'))
             ->assertOk()->assertSee('Room renamed')->assertDontSee('Mia Cruz');
         $this->actingAs($this->member('Maintenance Personnel', $this->property))->get(route('hams.history.index'))
-            ->assertOk()->assertSee(trans('hams.history.nothing'))->assertDontSee('Room renamed')->assertDontSee('Mia Cruz');
+            ->assertOk()->assertSee(trans('hams.history.none_yet'))->assertDontSee('Room renamed')->assertDontSee('Mia Cruz');
     }
 
     public function test_filters_narrow_the_list_and_an_empty_result_keeps_the_filters()

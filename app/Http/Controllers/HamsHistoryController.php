@@ -54,6 +54,7 @@ class HamsHistoryController extends Controller
             'role' => $role,
             'property' => $property ? DB::table('companies')->where('id', $property)->first(['id', 'name']) : null,
             'filters' => $filters,
+            'filtering' => array_filter($filters, fn ($value) => $value !== null && $value !== '') !== [],
             'entries' => $entries,
             'rows' => $entries ? $this->present(collect($entries->items())) : collect(),
             'options' => $this->options($role, $property, $visible),
@@ -254,8 +255,11 @@ class HamsHistoryController extends Controller
                 : trans('hams.history.role_not_recorded'),
             'action' => $this->actionLabel($entry->source, (string) $entry->action),
             'record' => $this->record($entry),
-            'when' => Carbon::parse($entry->created_at)->format('M j, Y g:i A T'),
-            'summary' => $entry->summary,
+            'date' => Carbon::parse($entry->created_at)->format('M j, Y'),
+            'time' => Carbon::parse($entry->created_at)->format('g:i A T'),
+            'is_asset' => $entry->source === 'asset',
+            // A summary that only repeats the record (the tag of a new asset) adds nothing.
+            'summary' => $entry->summary === $entry->record ? null : $entry->summary,
             'reason' => $entry->reason,
             'changes' => $entry->source === 'inspection'
                 ? $results->get($entry->entry_id, collect())->map(fn ($result) => [
@@ -282,7 +286,12 @@ class HamsHistoryController extends Controller
     {
         return match ($entry->source) {
             'asset' => trim($entry->record.' · '.$entry->record_note, ' ·'),
-            'location', 'checklist', 'inspection' => $entry->record_note ? trans('hams.history.room', ['number' => $entry->record_note]) : (string) $entry->record,
+            'location', 'checklist', 'inspection' => match (true) {
+                (bool) $entry->record_note => trans('hams.history.room', ['number' => $entry->record_note]),
+                // Floors are named by number ("3"), so say what the number is.
+                $entry->source === 'location' && $entry->room_id === null && ctype_digit((string) $entry->record) => trans('hams.history.floor_record', ['number' => $entry->record]),
+                default => (string) $entry->record,
+            },
             'account' => trim($entry->record.' '.$entry->record_note),
             default => (string) $entry->record,
         } ?: trans('hams.history.unknown_record');

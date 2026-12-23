@@ -6,6 +6,7 @@
 @push('head')
     <link rel="stylesheet" href="{{ url('hams/sign-in.css') }}">
     <link rel="stylesheet" href="{{ url('hams/access.css') }}">
+    <link rel="stylesheet" href="{{ url('hams/history.css') }}">
 @endpush
 
 @section('shell')
@@ -29,7 +30,7 @@
 
     @include('partials.hams-notices')
 
-    <section class="panel">
+    <section class="panel history-filters" aria-label="{{ trans('hams.history.filters') }}">
         <form method="GET" action="{{ route('hams.history.index') }}">
             <div class="formgrid">
                 <label>{{ trans('hams.history.from') }}
@@ -52,14 +53,31 @@
                 @endforeach
             </div>
             <div class="footer">
-                <a href="{{ route('hams.history.index') }}">{{ trans('hams.history.clear') }}</a>
+                @if ($filtering)
+                    <a href="{{ route('hams.history.index') }}">{{ trans('hams.history.clear') }}</a>
+                @else
+                    <span></span>
+                @endif
                 <button type="submit" class="button primary">{{ trans('hams.history.apply') }}</button>
             </div>
         </form>
     </section>
 
-    <section class="panel">
-        <table class="sample-table">
+    <section class="panel history-results">
+        @if ($rows->isEmpty())
+            <div class="history-empty" role="status">
+                <p>{{ $filtering ? trans('hams.history.nothing') : trans('hams.history.none_yet') }}</p>
+                @if ($filtering)
+                    <a class="button" href="{{ route('hams.history.index') }}">{{ trans('hams.history.clear_filters') }}</a>
+                @endif
+            </div>
+        @else
+        <p class="history-count" role="status">
+            {{ $entries->hasPages()
+                ? trans('hams.history.count_page', ['first' => $entries->firstItem(), 'last' => $entries->lastItem(), 'total' => $entries->total()])
+                : trans_choice('hams.history.count', $entries->total(), ['count' => $entries->total()]) }}
+        </p>
+        <table class="sample-table history-table">
             <thead>
                 <tr>
                     <th>{{ trans('hams.history.when') }}</th>
@@ -71,15 +89,25 @@
                 </tr>
             </thead>
             <tbody>
-            @forelse ($rows as $row)
+            @foreach ($rows as $row)
                 <tr>
-                    <td data-label="{{ trans('hams.history.when') }}">{{ $row['when'] }}</td>
+                    <td data-label="{{ trans('hams.history.when') }}" class="history-when"><span>{{ $row['date'] }}</span> <small>{{ $row['time'] }}</small></td>
                     <td data-label="{{ trans('hams.history.person') }}">{{ $row['person'] }}</td>
                     <td data-label="{{ trans('hams.history.role') }}">{{ $row['role'] }}</td>
                     <td data-label="{{ trans('hams.history.action') }}">{{ $row['action'] }}</td>
-                    <td data-label="{{ trans('hams.history.record') }}">{{ $row['record'] }}</td>
-                    <td data-label="{{ trans('hams.history.details') }}">
-                        <details class="role-change">
+                    <td data-label="{{ trans('hams.history.record') }}">
+                        @if ($row['is_asset'])
+                            @php([$tag, $name] = array_pad(explode(' · ', $row['record'], 2), 2, null))
+                            <span class="asset-tag">{{ $tag }}</span>@if ($name) <small>{{ $name }}</small>@endif
+                        @else
+                            {{ $row['record'] }}
+                        @endif
+                    </td>
+                    <td data-label="{{ trans('hams.history.details') }}" class="history-details-cell">
+                        @if (! $row['summary'] && ! $row['reason'] && ! $row['changes'])
+                            <span class="history-none">{{ trans('hams.history.nothing_to_show') }}</span>
+                        @else
+                        <details class="history-details">
                             <summary>{{ trans('hams.history.details') }}</summary>
                             @if ($row['summary'])
                                 <p>{{ $row['summary'] }}</p>
@@ -100,17 +128,15 @@
                                     @endforeach
                                     </tbody>
                                 </table>
-                            @elseif (! $row['summary'] && ! $row['reason'])
-                                <p>{{ trans('hams.history.no_changes') }}</p>
                             @endif
                         </details>
+                        @endif
                     </td>
                 </tr>
-            @empty
-                <tr><td colspan="6">{{ trans('hams.history.nothing') }}</td></tr>
-            @endforelse
+            @endforeach
             </tbody>
         </table>
+        @endif
         @if ($entries)
             {{ $entries->links() }}
         @endif
