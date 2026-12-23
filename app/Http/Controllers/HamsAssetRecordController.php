@@ -200,7 +200,7 @@ class HamsAssetRecordController extends Controller
                 'hams_department_id' => $data['department_id'] ?? null,
                 'serial' => ($data['serial'] ?? null) ?: null, 'hams_old_label' => ($data['old_label'] ?? null) ?: null,
                 'notes' => ($data['notes'] ?? null) ?: null,
-            ] + HamsAssetController::detailColumns($property, $data));
+            ] + HamsAssetController::detailColumns($property, $data, $record->supplier_id ? (int) $record->supplier_id : null));
             $oldPhoto = $record->image;
             if ($photo) {
                 $record->image = HamsAssetController::savePhoto($photo->get(), $photo->extension());

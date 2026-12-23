@@ -98,7 +98,7 @@
                                     <thead><tr><th scope="col">{{ trans('hams/assets.room') }}</th><th scope="col">{{ trans('hams/assets.tag') }}</th></tr></thead>
                                     <tbody>
                                         @foreach ($floorRooms as $roomNumber => $tags)
-                                            <tr><td>{{ $roomNumber }}</td><td>{{ implode(', ', $tags) }}</td></tr>
+                                            <tr><td>{{ $roomNumber }}</td><td>@foreach ($tags as $tag)<span class="asset-tag">{{ $tag }}</span>@if (! $loop->last), @endif @endforeach</td></tr>
                                         @endforeach
                                     </tbody>
                                 </table>

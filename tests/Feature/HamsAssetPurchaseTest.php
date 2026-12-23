@@ -120,6 +120,8 @@ class HamsAssetPurchaseTest extends TestCase
         ] as $bad) {
             $this->register($bad)->assertSessionHasErrors(array_key_first($bad));
         }
+        // Installed before it was bought (the purchase date is 2026-03-15).
+        $this->register(['installed_on' => '2026-03-14'])->assertSessionHasErrors(['installed_on' => 'The date installed cannot be before the purchase date. Check both dates.']);
         $this->assertSame(1, DB::table('assets')->count());
         $this->assertSame(0, DB::table('suppliers')->count());
 
@@ -156,10 +158,15 @@ class HamsAssetPurchaseTest extends TestCase
         $floor = (int) DB::table('locations')->where('id', $this->room)->value('parent_id');
         $second = DB::table('locations')->insertGetId(['name' => '102', 'company_id' => $this->property, 'parent_id' => $floor,
             'hams_type' => 'room', 'hams_room_number' => '102', 'hams_room_key' => '102', 'hams_room_type' => 'guest_room']);
+        $third = DB::table('locations')->insertGetId(['name' => '103', 'company_id' => $this->property, 'parent_id' => $floor,
+            'hams_type' => 'room', 'hams_room_number' => '103', 'hams_room_key' => '103', 'hams_room_type' => 'guest_room']);
 
         $this->from('/asset-registry/register')->register(['photo' => UploadedFile::fake()->image('tv.jpg')], [$this->room, $second])->assertSessionHas('preview');
         $this->get('/asset-registry/register')->assertSee('The photo you chose is kept');
-        $this->register(['confirmed' => "$this->room,$second"], [$this->room, $second])->assertSessionHasNoErrors();
+        // Changing the rooms after the preview keeps the photo: the new preview still says so.
+        $this->from('/asset-registry/register')->register(['keep_photo' => '1'], [$this->room, $second, $third])->assertSessionHas('preview');
+        $this->get('/asset-registry/register')->assertSee('The photo you chose is kept');
+        $this->register(['confirmed' => "$this->room,$second", 'keep_photo' => '1'], [$this->room, $second])->assertSessionHasNoErrors();
         $photos = DB::table('assets')->orderBy('id')->pluck('image');
         $this->assertCount(2, $photos->filter()->unique());
         $photos->each(fn ($photo) => Storage::disk('public')->assertExists("assets/$photo"));
@@ -170,6 +177,46 @@ class HamsAssetPurchaseTest extends TestCase
         $this->register([])->assertSessionHasNoErrors();
         $this->assertNull(DB::table('assets')->orderByDesc('id')->value('image'));
         $this->assertSame([], Storage::disk('local')->allFiles('app/hams-photos'));
+
+        // Opening a fresh form drops a photo held from a registration that was left.
+        $this->from('/asset-registry/register')->register(['photo' => UploadedFile::fake()->image('left.jpg')], [$this->room, $second])->assertSessionHas('preview');
+        $this->get('/asset-registry/register')->assertSee('The photo you chose is kept');
+        $this->get('/asset-registry/register')->assertDontSee('The photo you chose is kept');
+        $this->assertSame([], Storage::disk('local')->allFiles('app/hams-photos'));
+    }
+
+    public function test_a_photo_is_kept_when_the_rooms_change_to_one_after_the_preview()
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+        $floor = (int) DB::table('locations')->where('id', $this->room)->value('parent_id');
+        $second = DB::table('locations')->insertGetId(['name' => '102', 'company_id' => $this->property, 'parent_id' => $floor,
+            'hams_type' => 'room', 'hams_room_number' => '102', 'hams_room_key' => '102', 'hams_room_type' => 'guest_room']);
+
+        $this->from('/asset-registry/register')->register(['photo' => UploadedFile::fake()->image('tv.jpg')], [$this->room, $second])->assertSessionHas('preview');
+        $this->from('/asset-registry/register')->register(['keep_photo' => '1'], [$this->room])->assertSessionHasNoErrors();
+        $photo = DB::table('assets')->value('image');
+        $this->assertNotNull($photo);
+        Storage::disk('public')->assertExists("assets/$photo");
+        $this->assertSame([], Storage::disk('local')->allFiles('app/hams-photos'));
+    }
+
+    public function test_an_unchanged_shared_supplier_is_kept_on_edit()
+    {
+        $shared = DB::table('suppliers')->insertGetId(['name' => 'Carrier PH', 'created_at' => now()]);
+        $this->register([])->assertSessionHasNoErrors();
+        $asset = (int) DB::table('assets')->value('id');
+        DB::table('assets')->where('id', $asset)->update(['supplier_id' => $shared]);
+        $edit = fn (string $supplier) => $this->patch("/asset-registry/$asset", ['model_id' => $this->model, 'category_id' => DB::table('models')->where('id', $this->model)->value('category_id'),
+            'status_id' => DB::table('assets')->value('status_id'), 'department_id' => $this->department, 'purchase_date' => '2026-03-15',
+            'supplier' => $supplier, 'version' => $this->version($asset)])->assertSessionHasNoErrors();
+
+        $edit('Carrier PH');
+        $this->assertDatabaseHas('assets', ['id' => $asset, 'supplier_id' => $shared]);
+        $this->assertSame(1, DB::table('suppliers')->count());
+        // A new name is still the property's own supplier.
+        $edit('Daikin PH');
+        $this->assertDatabaseHas('suppliers', ['name' => 'Daikin PH', 'hams_company_id' => $this->property]);
     }
 
     public function test_suppliers_belong_to_one_property()

@@ -38,9 +38,13 @@ class HamsAssetController extends Controller
         return $this->listing($request, false, ['property']);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         $property = $this->managedProperty();
+        // A fresh form starts without a photo held from an earlier, unfinished registration.
+        if (! $request->session()->hasOldInput() && ($held = $request->session()->pull(self::HELD_PHOTO))) {
+            Storage::disk('local')->delete($held['path']);
+        }
         $rooms = DB::table('locations')->where('company_id', $property)->whereNotNull('hams_type')->whereNull('deleted_at');
 
         return view('hams.assets.create', [
@@ -53,6 +57,7 @@ class HamsAssetController extends Controller
                 ->get(['id', 'parent_id', 'hams_room_number', 'name', 'hams_out_of_service']),
             'departments' => HamsDepartmentController::choices($property)->orderBy('name')->get(['id', 'name', 'hams_code', 'hams_active']),
             'listRoute' => $this->listRoute(),
+            'heldPhoto' => $request->session()->has(self::HELD_PHOTO),
         ]);
     }
 
@@ -107,9 +112,9 @@ class HamsAssetController extends Controller
         $prefix = $this->tagPrefix($property, (int) $data['department_id'], (int) $data['model_id']);
 
         $roomIds = $rooms->keys()->sort()->implode(',');
-        // A photo held from a preview is used only to confirm that preview; a new photo replaces it.
+        // A photo held from a preview stays while the same form is sent again (even with other rooms); a new photo replaces it.
         $photo = $request->session()->pull(self::HELD_PHOTO);
-        if ($photo && ($request->hasFile('photo') || $request->input('confirmed') !== $roomIds)) {
+        if ($photo && ($request->hasFile('photo') || ! $request->boolean('keep_photo'))) {
             Storage::disk('local')->delete($photo['path']);
             $photo = null;
         }
@@ -189,6 +194,10 @@ class HamsAssetController extends Controller
     public function storeByClass(Request $request): RedirectResponse
     {
         $property = $this->managedProperty();
+        // Up to 500 assets are saved in one request, which can take close to PHP's usual 30 seconds. No limit (0) stays none.
+        if ((int) ini_get('max_execution_time') > 0) {
+            set_time_limit(120);
+        }
         $request->merge(array_map(fn ($value) => is_string($value) ? trim($value) : $value, $request->only('supplier', 'order_number')));
         $floorIds = array_filter((array) $request->input('floor_ids', []), 'is_numeric');
         array_map(fn ($floor) => $this->logOtherPropertyLocation($property, $floor), $floorIds);
@@ -468,6 +477,7 @@ class HamsAssetController extends Controller
         'category_id.*' => 'hams/assets.category_invalid',
         'purchase_date.required' => 'hams/assets.purchase_date_required',
         'photo.*' => 'hams/assets.photo_invalid',
+        'installed_on.after_or_equal' => 'hams/assets.installed_before_purchase',
         'status_id.*' => 'hams/assets.status_invalid',
         'room_id.*' => 'hams/assets.room_invalid',
     ];
@@ -502,7 +512,7 @@ class HamsAssetController extends Controller
             'supplier' => ['nullable', 'string', 'max:255'],
             'warranty_months' => ['nullable', 'integer', 'between:0,240'],
             'order_number' => ['nullable', 'string', 'max:191'],
-            'installed_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'installed_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today', ...($request->filled('purchase_date') ? ['after_or_equal:purchase_date'] : [])],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::PHOTO_KB],
         ];
         $names = [];
@@ -548,10 +558,13 @@ class HamsAssetController extends Controller
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    public static function detailColumns(int $property, array $data): array
+    public static function detailColumns(int $property, array $data, ?int $currentSupplier = null): array
     {
         $blank = fn (string $field) => ($data[$field] ?? '') === '' || ($data[$field] ?? []) === [];
-        $supplier = $blank('supplier') ? null : DB::table('suppliers')->where('hams_company_id', $property)->whereNull('deleted_at')
+        // The asset's own supplier stays when its name is unchanged, even one shared by every property.
+        $kept = $blank('supplier') || ! $currentSupplier ? null : DB::table('suppliers')->where('id', $currentSupplier)->whereNull('deleted_at')
+            ->whereRaw('lower(name) = ?', [mb_strtolower($data['supplier'])])->value('id');
+        $supplier = $blank('supplier') ? null : $kept ?? DB::table('suppliers')->where('hams_company_id', $property)->whereNull('deleted_at')
             ->whereRaw('lower(name) = ?', [mb_strtolower($data['supplier'])])->value('id');
         if (! $blank('supplier') && ! $supplier) {
             // Inserted directly: Snipe-IT's own rule wants supplier names unique across every property.

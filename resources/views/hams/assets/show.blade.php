@@ -19,7 +19,7 @@
                     <span class="inventory-condition" data-working="{{ $asset->retired ? 'false' : 'true' }}">{{ $asset->status }}</span>
                 </header>
                 <dl class="facts asset-facts">
-                    <div><dt>{{ trans('hams/assets.tag') }}</dt><dd>{{ $asset->asset_tag }}@if ($tagParts)<small class="room-name">{{ trans('hams/departments.tag_parts', $tagParts) }}</small>@endif</dd></div>
+                    <div><dt>{{ trans('hams/assets.tag') }}</dt><dd><span class="asset-tag">{{ $asset->asset_tag }}</span>@if ($tagParts)<small class="room-name">{{ trans('hams/departments.tag_parts', $tagParts) }}</small>@endif</dd></div>
                     <div><dt>{{ trans('hams/assets.property') }}</dt><dd>{{ $property->name }}</dd></div>
                     <div><dt>{{ trans('hams/assets.asset') }}</dt><dd>{{ $asset->name ?: $asset->model }}</dd></div>
                     @include('hams.assets.fact', ['label' => trans('hams/assets.serial'), 'value' => $asset->serial, 'field' => 'serial'])

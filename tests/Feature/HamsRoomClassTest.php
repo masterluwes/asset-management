@@ -187,7 +187,7 @@ class HamsRoomClassTest extends TestCase
         $token = $this->preview($executive, ['supplier' => 'Carrier PH']);
         $this->assertSame(0, DB::table('assets')->count());
         $this->get('/asset-registry/register-by-room-class?class='.$executive)
-            ->assertSeeInOrder(['2', '201', 'HBR-ENG-AC-0001, HBR-ENG-TV-0001', '202', 'HBR-ENG-AC-0002, HBR-ENG-TV-0002', '4', '401', 'HBR-ENG-AC-0003, HBR-ENG-TV-0003'])
+            ->assertSeeInOrder(['2', '201', 'HBR-ENG-AC-0001', 'HBR-ENG-TV-0001', '202', 'HBR-ENG-AC-0002', 'HBR-ENG-TV-0002', '4', '401', 'HBR-ENG-AC-0003', 'HBR-ENG-TV-0003'])
             ->assertSee('Register 6 assets in 3 rooms');
 
         $this->register($executive, ['supplier' => 'Carrier PH', 'confirmed' => $token])

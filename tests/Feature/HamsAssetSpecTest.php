@@ -82,7 +82,7 @@ class HamsAssetSpecTest extends TestCase
     public function test_the_models_spec_fields_are_shown_checked_and_saved()
     {
         // Encrypted fields are for admins in Snipe-IT, so the HAMS form leaves them out.
-        $this->get('/asset-registry/register')->assertOk()->assertSee(['Horsepower', 'Refrigerant', 'R410A'])->assertDontSee('Service PIN')
+        $this->get('/asset-registry/register')->assertOk()->assertSee(['Horsepower', 'Refrigerant', 'R410A', 'Turn on JavaScript in your browser to see the spec fields'])->assertDontSee('Service PIN')
             ->assertSee('name="'.$this->horsepower.'"', false);
 
         $this->register([])->assertSessionHasErrors([$this->horsepower => 'The Horsepower field is required.']);

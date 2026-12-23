@@ -40,7 +40,7 @@
     <label>{{ trans('hams/assets.photo') }}
         <input type="file" name="photo" id="photo" accept="image/jpeg,image/png,image/webp" @error('photo') aria-invalid="true" @enderror>
         <small>{{ trans($current?->image ? 'hams/assets.photo_replace_hint' : 'hams/assets.photo_hint') }}</small>
-        @if (session('preview.photo'))<small>{{ trans('hams/assets.photo_kept') }}</small>@endif
+        @if ($heldPhoto ?? false)<input type="hidden" name="keep_photo" value="1"><small>{{ trans('hams/assets.photo_kept') }}</small>@endif
         @error('photo')<span class="error">{{ $message }}</span>@enderror
     </label>
 </fieldset>
