@@ -1,5 +1,6 @@
 @extends('hams.assets.layout')
 @section('title', trans($page === 'rooms' ? 'hams/assets.rooms_title' : 'hams/assets.title'))
+@push('head')<script defer src="{{ asset('hams/asset-list.js') }}"></script>@endpush
 @section('page')
             <div class="intro-row">
                 <p class="location-intro">{{ trans($page === 'rooms' ? 'hams/assets.rooms_intro' : 'hams/assets.intro', ['property' => $property->name]) }}</p>
@@ -48,6 +49,12 @@
                             @endforeach
                         </select>
                     </label>
+                    <label>{{ trans('hams/assets.condition') }}
+                        <select name="condition">
+                            <option value="">{{ trans('hams/assets.any_condition') }}</option>
+                            <option value="open_defects" @selected($filters['condition'] === 'open_defects')>{{ trans('hams/assets.open_defects') }}</option>
+                        </select>
+                    </label>
                     <div class="filter-actions">
                         <button class="button primary">{{ trans('hams/assets.apply') }}</button>
                         <a class="button" href="{{ route($pageRoute) }}">{{ trans('hams/assets.clear') }}</a>
@@ -64,7 +71,7 @@
                         <a class="button" href="{{ route($pageRoute) }}">{{ trans('hams/assets.clear') }}</a>
                     </div>
                 @else
-                    <table class="sample-table asset-table">
+                    <table class="sample-table asset-table" data-row-links>
                         <thead><tr>
                             <th>{{ trans('hams/assets.tag') }}</th><th>{{ trans('hams/assets.asset') }}</th><th>{{ trans('hams/assets.type') }}</th><th>{{ trans('hams/departments.department') }}</th>
                             <th>{{ trans('hams/assets.location') }}</th><th>{{ trans('hams/assets.status') }}</th>
@@ -73,7 +80,7 @@
                         @foreach ($assets as $asset)
                             <tr>
                                 <td data-label="{{ trans('hams/assets.tag') }}">
-                                    {{-- Everyone who sees the list can open the asset page. --}}<a href="{{ route('hams.assets.show', $asset->id) }}">{{ $asset->asset_tag }}</a>
+                                    {{-- Everyone who sees the list can open the asset page; asset-list.js makes the whole row open it too. --}}<a href="{{ route('hams.assets.show', $asset->id) }}" data-row-link>{{ $asset->asset_tag }}</a>
                                     @if ($asset->serial)<small class="room-name">{{ trans('hams/assets.serial') }} {{ $asset->serial }}</small>@endif
                                     @if ($asset->hams_old_label)<small class="room-name">{{ trans('hams/assets.old_label') }} {{ $asset->hams_old_label }}</small>@endif
                                 </td>

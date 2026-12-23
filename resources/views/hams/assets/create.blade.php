@@ -82,19 +82,32 @@
                         <legend>{{ trans('hams/assets.rooms') }}</legend>
                         <small id="rooms-hint">{{ trans('hams/assets.rooms_hint') }}</small>
                         @error('room_ids')<span class="error">{{ $message }}</span>@enderror
-                        @forelse ($floors as $floor)
-                            @php $floorRooms = $rooms->where('parent_id', $floor->id); @endphp
-                            @if ($floorRooms->isNotEmpty())
-                                <fieldset class="room-floor">
-                                    <legend>{{ $floor->name }}</legend>
+                        @php
+                            // One floor open at a time: the first floor with a ticked room, else the first floor.
+                            $roomFloors = $floors->filter(fn ($floor) => $rooms->contains('parent_id', $floor->id));
+                            $openFloor = $roomFloors->first(fn ($floor) => $rooms->where('parent_id', $floor->id)->contains(fn ($room) => in_array((string) $room->id, $chosen, true)))
+                                ?? $roomFloors->first();
+                        @endphp
+                        @if ($roomFloors->isNotEmpty())
+                            <p class="rooms-ticked" data-rooms-total aria-live="polite" data-labels="{{ json_encode(['none' => trans('hams/assets.rooms_ticked_none'), 'one' => trans('hams/assets.rooms_ticked_one'), 'many' => trans('hams/assets.rooms_ticked_many')]) }}">
+                                {{ count($chosen) === 0 ? trans('hams/assets.rooms_ticked_none') : (count($chosen) === 1 ? trans('hams/assets.rooms_ticked_one') : trans('hams/assets.rooms_ticked_many', ['count' => count($chosen)])) }}
+                            </p>
+                        @endif
+                        @forelse ($roomFloors as $floor)
+                            @php
+                                $floorRooms = $rooms->where('parent_id', $floor->id);
+                                $ticked = $floorRooms->filter(fn ($room) => in_array((string) $room->id, $chosen, true))->count();
+                            @endphp
+                                <details class="room-floor" name="room-floors" data-room-floor @if ($openFloor && $openFloor->id === $floor->id) open @endif>
+                                    <summary><span>{{ ctype_digit((string) $floor->name) ? trans('hams/assets.floor_label', ['floor' => $floor->name]) : $floor->name }}</span>
+                                        <small data-floor-ticked data-label="{{ trans('hams/assets.floor_ticked') }}" @if (! $ticked) hidden @endif>{{ trans('hams/assets.floor_ticked', ['count' => $ticked]) }}</small></summary>
                                     <div class="room-grid">
                                         @foreach ($floorRooms as $room)
                                             <label class="room-choice"><input type="checkbox" name="room_ids[]" value="{{ $room->id }}" @checked(in_array((string) $room->id, $chosen, true))>
                                                 <span>{{ $room->hams_room_number }}{{ $room->name !== $room->hams_room_number ? ' · '.$room->name : '' }}{{ $room->hams_out_of_service ? ' ('.trans('hams/locations.out_of_service').')' : '' }}</span></label>
                                         @endforeach
                                     </div>
-                                </fieldset>
-                            @endif
+                                </details>
                         @empty
                             <p>{{ trans('hams/assets.no_rooms') }}</p>
                         @endforelse

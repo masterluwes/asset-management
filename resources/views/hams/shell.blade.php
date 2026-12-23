@@ -9,9 +9,9 @@
     @if ($shellRole)
         @include('hams.session', ['hamsRole' => $shellRole])
         <script defer src="{{ asset('hams/workflows.js') }}"></script>
-        <script type="module" src="{{ asset('hams/navigation.js') }}"></script>
+        <script type="module" src="{{ asset('hams/navigation.js') }}?v={{ filemtime(public_path('hams/navigation.js')) }}"></script>
     @endif
-    <script defer src="{{ asset('hams/properties.js') }}"></script>
+    <script defer src="{{ asset('hams/properties.js') }}?v={{ filemtime(public_path('hams/properties.js')) }}"></script>
     <link rel="stylesheet" href="{{ asset('hams/properties.css') }}">
     <link rel="stylesheet" href="{{ asset('hams/forms.css') }}"><script defer src="{{ asset('hams/forms.js') }}" data-required-note="{{ trans('hams.form_required_note') }}" data-show-password="{{ trans('hams.form_show_password') }}" data-hide-password="{{ trans('hams.form_hide_password') }}" data-one-problem="{{ trans('hams.form_one_problem') }}" data-many-problems="{{ trans('hams.form_many_problems') }}" data-error-fields="{{ implode(' ', $errors->keys()) }}" data-old-fields="{{ implode(' ', array_keys(session()->getOldInput())) }}"></script>
 @endpush
@@ -37,8 +37,16 @@
                     <b aria-hidden="true">/</b> @yield('crumbs')<span aria-current="page">@yield('title')</span>
                 </nav>
             </div>
-            <div class="top-right">@include('hams.partials.account-menu')</div>
+            <div class="top-right">
+                @if ($shellRole)
+                    <button type="button" class="search-trigger" aria-keyshortcuts="Control+K"><i aria-hidden="true" class="fas fa-search"></i><span>{{ trans('hams.find_page') }}</span><kbd>Ctrl K</kbd></button>
+                @endif
+                @include('hams.partials.account-menu')
+            </div>
         </header>
         @yield('shell')
     </div>
+    @if ($shellRole)
+        <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+    @endif
 @stop

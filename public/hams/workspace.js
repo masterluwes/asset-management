@@ -3,6 +3,7 @@
 const app = document.getElementById("app");
 const modal = document.getElementById("dialog");
 let toastTimer;
+collapsed = document.body.classList.contains("collapsed");
 let previewState = "Ready";
 const listControls = new Map();
 function stateScreen() {
@@ -185,7 +186,7 @@ function render(focus = false) {
       '</a> <b aria-hidden="true">/</b> <span aria-current="page">' +
       esc(canSee ? title(current) : "Access denied") +
       '</span></nav></div><div class="top-right">' +
-      '<button class="search-trigger" data-action="search" aria-keyshortcuts="Control+K">'+icon("search")+'<span>Find a page</span><kbd>Ctrl K</kbd></button>' +
+      '<button type="button" class="search-trigger" aria-keyshortcuts="Control+K">'+icon("search")+'<span>Find a page</span><kbd>Ctrl K</kbd></button>' +
       (allowed("notifications")
         ? link("notifications", "", "bell", "icon-button bell")
         : "") +
@@ -281,17 +282,6 @@ function syncSidebar() {
       "aria-expanded",
       String(mobile ? document.body.classList.contains("drawer") : !collapsed)
     );
-}
-function dialog(titleText, body) {
-  modal.innerHTML =
-    '<div class="dialog-head"><h2 id="dialog-title">' +
-    titleText +
-    '</h2><button data-action="close" aria-label="Close dialog" class="icon-button">' +
-    icon("times") +
-    '</button></div><div class="dialog-content">' +
-    body +
-    "</div>";
-  if (!modal.open) modal.showModal();
 }
 function roleOptions() {
   return (
@@ -454,19 +444,10 @@ function toggleMenu() {
   }
   syncSidebar();
 }
-function searchResults(query) {
-  const ids = menu().filter((id) =>
-    title(id).toLowerCase().includes(query.trim().toLowerCase())
-  );
-  return ids.length
-    ? ids.map((id) => link(id, title(id), pages[id][1])).join("")
-    : empty("No matching pages", "Try another page name.", "search");
-}
 document.addEventListener("click", (event) => {
   const el = event.target.closest("button,[data-action],a");
   if (!el) return;
   if (el.closest(".sidebar nav") && el.tagName === "A" && el.hash === location.hash && document.body.classList.contains("drawer")) toggleMenu();
-  if (el.closest("dialog") && el.tagName === "A") modal.close();
   if (el.dataset.role) {
     role = el.dataset.role;
     grantScreen();
@@ -488,15 +469,17 @@ document.addEventListener("click", (event) => {
     }
     return;
   }
-  if (cmd === "menu") toggleMenu();
+  if (cmd === "menu") {
+    toggleMenu();
+    if (innerWidth > 850) try { localStorage.setItem("hamsMenu", collapsed ? "icons" : "full"); } catch {}
+  }
   else if (cmd === "retry") {
     previewState = "Ready";
     render(true);
   } else if (cmd === "roles") {
     dialogOriginalRole = role;
     grantScreen();
-  } else if (cmd === "close") modal.close();
-  else if (cmd === "openRole") {
+  } else if (cmd === "openRole") {
     const chosen = role;
     previewState = document.getElementById("preview-state").value;
     dialogOriginalRole = null;
@@ -505,14 +488,6 @@ document.addEventListener("click", (event) => {
     location.hash = url(baseMenus[chosen][0]);
     render(true);
     toast(roles[chosen] + " preview opened");
-  } else if (cmd === "search") {
-    dialog(
-      "Find a page",
-      '<label>Page name<input id="page-search" type="search"></label><div class="search-results" id="matches">' +
-        searchResults("") +
-        "</div>"
-    );
-    document.getElementById("page-search").focus();
   } else if (dialogs[cmd] && allowed(dialogs[cmd][0]))
     dialog(dialogs[cmd][1], dialogs[cmd][2]());
 });
@@ -533,10 +508,6 @@ document.addEventListener("input", (e) => {
         (c) => c.value
       )
     );
-  if (e.target.id === "page-search")
-    document.getElementById("matches").innerHTML = searchResults(
-      e.target.value
-    );
 });
 document.addEventListener("change", (e) => {
   if(e.target.dataset.samplePicker) changeInspectionAsset(e.target);
@@ -553,9 +524,6 @@ document.addEventListener("change", (e) => {
     document.getElementById("rejection").hidden = e.target.selectedIndex !== 1;
 });
 document.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==="k" && !modal.open && app.querySelector(".search-trigger")) {
-    e.preventDefault(); app.querySelector(".search-trigger").click(); return;
-  }
   if (document.body.classList.contains("drawer") && !modal.open) {
     if (e.key === "Escape") toggleMenu();
     if (e.key === "Tab") {
