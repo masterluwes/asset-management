@@ -53,6 +53,7 @@
 
     <section class="panel">
         <header class="panel-head"><h2>{{ trans('hams.team_people', ['team' => $department->name ?? $property->name, 'count' => $users->count()]) }}</h2></header>
+        <div class="table-scroll">
         <table class="sample-table">
             <thead>
                 <tr>
@@ -143,6 +144,7 @@
             @endforelse
             </tbody>
         </table>
+        </div>
     </section>
 </main>
 @stop

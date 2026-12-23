@@ -8,7 +8,7 @@ use App\Models\Actionlog;
 use App\Models\CompanyableScope;
 use App\Models\Group;
 use App\Models\User;
-use App\Notifications\WelcomeNotification;
+use App\Notifications\HamsInviteNotification;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -153,7 +153,7 @@ trait ManagesHamsAccounts
     private function sendInvite(User $user): void
     {
         // Sent now, even with a real queue: a failed email must undo the account in the caller's transaction.
-        $user->notifyNow(new WelcomeNotification($user));
+        $user->notifyNow(new HamsInviteNotification($user));
         $this->log($user, ActionType::Invited);
     }
 

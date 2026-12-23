@@ -172,6 +172,7 @@
     work: ["tools", "Maintenance work list", "Browse reported and assigned issues."],
     completed: ["check-circle", "Completed repairs", "Review completed work."],
     notifications: ["bell", "Notifications", "Check your workspace inbox."],
+    locations: ["building", "Floors and rooms", "See the floors and rooms of your property."],
     profile: ["user-circle", "My profile", "Review account settings and sessions."],
   };
 
@@ -179,9 +180,11 @@
     // Maintenance Personnel with room inspections as extra work (TI2-178) get the Staff home; only they have Room assets.
     const maintenance = activeRole === "maintenance" && !hrefFor("roomAssets");
     const ids = (maintenance
-      ? ["assigned", "work", "completed", "reportDefect", "inspections", "notifications", "profile"]
+      ? ["assigned", "work", "completed", "reportDefect", "inspections", "locations", "notifications", "profile"]
       : ["inspections", "reportDefect", "roomAssets", "history", "verification", "reports", "notifications", "profile"]
     ).filter((id) => hrefFor(id));
+    // Until the repair pages exist (no link to them), the banner says so instead of promising a queue.
+    const maintenanceTitle = hrefFor("assigned") || hrefFor("work") ? "Your repair queue" : "No repairs to show yet";
     const actionInfo = (id) =>
       maintenance && id === "inspections" ? ["clipboard-check", "Assigned inspections", "Review rooms assigned to you."] : workActions[id];
     const first = ids[0];
@@ -189,7 +192,7 @@
     const [, label, hint] = actionInfo(first);
     el.innerHTML =
       '<div class="shift-home ' + (maintenance ? "repair-shift" : "room-shift") + '"><section class="shift-lead"><div><h2>' +
-      esc(resume?.context || (maintenance ? "Your repair queue" : "Room operations")) + "</h2><p>" + esc(resume?.detail || hint) + "</p></div>" +
+      esc(resume?.context || (maintenance ? maintenanceTitle : "Room operations")) + "</h2><p>" + esc(resume?.detail || hint) + "</p></div>" +
       "<a" + href(resume?.href || hrefFor(first)) + ' class="button primary">' + esc(resume?.label || label) + " " + icon("arrow-right") + "</a></section>" +
       '<section aria-label="Workspace actions" class="shift-actions">' +
       rest

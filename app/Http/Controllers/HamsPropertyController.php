@@ -5,12 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\CompanyableScope;
 use App\Models\Group;
 use App\Models\User;
+use App\Notifications\HamsInviteNotification;
 use App\Rules\RealEmail;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -180,7 +180,7 @@ class HamsPropertyController extends Controller
         ]);
         // The email is sent inside the transaction: if it fails, no half-made account is left behind.
         try {
-            $result = DB::transaction(function () use ($input, $property) {
+            DB::transaction(function () use ($input, $property) {
                 $hotel = $this->property($property, true);
                 abort_unless($hotel->property_active, 409);
                 $group = Group::firstOrCreate(['name' => 'Property Admin'], ['permissions' => '{}']);
@@ -199,8 +199,8 @@ class HamsPropertyController extends Controller
                 $user->companies()->attach($property);
                 abort_if($user->fresh()->isSuperUser(), 409, 'The Property Admin group has incompatible permissions.');
                 $this->record($property, 'Property Admin invited', null, ['user_id' => $user->id]);
-
-                return Password::sendResetLink(['username' => $user->username]);
+                // Sent now, even with a real queue: a failed email must undo the account.
+                $user->notifyNow(new HamsInviteNotification($user));
             });
         } catch (TransportExceptionInterface $e) {
             report($e);
@@ -208,8 +208,7 @@ class HamsPropertyController extends Controller
             return back()->withInput()->with('error', trans('hams.invite_failed'));
         }
 
-        return back()->with('success', $result === Password::RESET_LINK_SENT
-            ? 'Invitation submitted for password setup.' : 'Account created. Use Forgot password to request another link.');
+        return back()->with('success', trans('hams.invite_sent', ['email' => $input['email']]));
     }
 
     private function record(int $id, string $action, ?array $before, array $after, ?string $reason = null): void

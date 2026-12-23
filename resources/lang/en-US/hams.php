@@ -90,6 +90,17 @@ return [
     'whole_hotel' => 'Closing a whole hotel? Switch off the property instead of revoking each account.',
 
     'invite_sent' => 'Invite sent to :email.',
+    // The invite email itself (TI2-20); a Super Admin has no property.
+    'invite_mail' => [
+        'subject' => 'You are invited to HAMS at :property',
+        'subject_no_property' => 'You are invited to HAMS',
+        'greeting' => 'Hello :name,',
+        'line' => 'You are invited to HAMS (Hospitality Asset Management System) for :property. Choose a password to start.',
+        'line_no_property' => 'You are invited to HAMS (Hospitality Asset Management System). Choose a password to start.',
+        'sign_in_with' => 'Sign in with this email: :email',
+        'action' => 'Choose a password',
+        'expiry' => 'The link works once and expires after :hours hours. If it has expired, ask the person who invited you to send a new one.',
+    ],
     'invite_failed' => 'The invite email could not be sent, so no account was created. Please try again.',
     'invite_not_pending' => 'This account has already signed in or is revoked, so it has no pending invite.',
     'revoked' => '{0} Access revoked for :name.|{1} Access revoked for :name and 1 other account.|[2,*] Access revoked for :name and :count other accounts.',
