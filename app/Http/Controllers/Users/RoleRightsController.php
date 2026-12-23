@@ -39,7 +39,7 @@ class RoleRightsController extends Controller
         return view('hams.access.role-rights-review', [
             'changes' => $changes,
             'people' => collect($changes)->keys()->mapWithKeys(fn (string $role) => [$role => $this->people($role)])->all(),
-            'chosen' => array_map(fn (array $rights) => ['', ...array_keys(array_filter($rights))], $chosen),
+            'chosen' => $this->ticks($chosen),
             'version' => $this->version($current),
         ]);
     }
@@ -63,7 +63,9 @@ class RoleRightsController extends Controller
         });
 
         if ($changes === null) {
-            return to_route('hams.access.rights.index')->with('error', trans('hams/role-rights.changed_meanwhile'));
+            // Back to the review, with the ticks and the reason kept, so it shows what would change now.
+            return to_route('hams.access.rights.review', ['rights' => $this->ticks($this->chosen($request, $this->current()))])
+                ->withInput($request->only('reason'))->with('error', trans('hams/role-rights.changed_meanwhile'));
         }
 
         return to_route('hams.access.rights.index')->with('success', trans('hams/role-rights.saved', [
@@ -92,6 +94,17 @@ class RoleRightsController extends Controller
         return collect($current)->map(fn (array $rights, string $role) => is_array($sent[$role] ?? null)
             ? collect($rights)->keys()->mapWithKeys(fn (string $right) => [$right => in_array($right, $sent[$role], true)])->all()
             : $rights)->all();
+    }
+
+    /**
+     * The ticks as the form sends them; the empty value keeps a role with every box unticked.
+     *
+     * @param  array<string, array<string, bool>>  $chosen
+     * @return array<string, list<string>>
+     */
+    private function ticks(array $chosen): array
+    {
+        return array_map(fn (array $rights) => ['', ...array_keys(array_filter($rights))], $chosen);
     }
 
     /**

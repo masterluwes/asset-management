@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\Company;
 use App\Models\Group;
 use App\Models\User;
-use App\Notifications\WelcomeNotification;
+use App\Notifications\HamsInviteNotification;
 use App\Rules\RealEmail;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -97,7 +97,7 @@ class HamsInviteEmailTest extends TestCase
             ->post(route('hams.users.store'), ['first_name' => 'Ana', 'email' => 'ana@gmail.com', 'role' => 'staff'])
             ->assertSessionHasNoErrors();
 
-        Notification::assertSentTo(User::withoutGlobalScopes()->where('email', 'ana@gmail.com')->firstOrFail(), WelcomeNotification::class);
+        Notification::assertSentTo(User::withoutGlobalScopes()->where('email', 'ana@gmail.com')->firstOrFail(), HamsInviteNotification::class);
     }
 
     public function test_an_invited_person_cannot_sign_in_until_they_set_a_password_from_the_link()
@@ -107,7 +107,7 @@ class HamsInviteEmailTest extends TestCase
         ])->assertSessionHasNoErrors();
         $invited = User::withoutGlobalScopes()->where('email', 'ana@harborhouse.test')->firstOrFail();
         $token = null;
-        Notification::assertSentTo($invited, WelcomeNotification::class, function (WelcomeNotification $notification) use (&$token) {
+        Notification::assertSentTo($invited, HamsInviteNotification::class, function (HamsInviteNotification $notification) use (&$token) {
             $token = $notification->token;
 
             return true;

@@ -53,6 +53,7 @@
 
     <section class="panel">
         <header class="panel-head"><h2>{{ trans('hams.team_people', ['team' => $department->name ?? $property->name, 'count' => $users->count()]) }}</h2></header>
+        <div class="table-scroll">
         <table class="sample-table">
             <thead>
                 <tr>
@@ -75,7 +76,7 @@
                     <td data-label="{{ trans('hams.email') }}">{{ $account->email }}</td>
                     <td data-label="{{ trans('hams.role') }}">
                         <x-hams-role :user="$account" />
-                        <small class="base-right">{{ $roleRights[$account->hamsRole()] ?: trans('hams.base_rights.'.$account->hamsRole()) }}</small>
+                        <small class="base-right">{{ $roleRights[$account->hamsRole()] }}</small>
                     </td>
                     <td data-label="{{ trans('hams.department') }}">{{ $account->department->name ?? trans('hams.no_department') }}</td>
                     <td data-label="{{ trans('hams.permissions_title') }}">
@@ -143,6 +144,7 @@
             @endforelse
             </tbody>
         </table>
+        </div>
     </section>
 </main>
 @stop

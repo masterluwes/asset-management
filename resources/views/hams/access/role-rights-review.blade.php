@@ -18,6 +18,10 @@
         <a class="button" href="{{ route('hams.access.rights.index', ['rights' => $chosen]) }}">{{ trans('hams/role-rights.keep_editing') }}</a>
     </header>
 
+    @if (session('error'))
+        <p class="notice error" role="alert">{{ session('error') }}</p>
+    @endif
+
     @foreach ($changes as $role => $change)
         <section class="panel">
             <header class="panel-head"><h2>{{ trans('hams.roles.'.$role) }}</h2><span>{{ trans_choice('hams/role-rights.people', $people[$role]) }}</span></header>

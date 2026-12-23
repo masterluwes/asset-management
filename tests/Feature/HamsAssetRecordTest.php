@@ -116,7 +116,8 @@ class HamsAssetRecordTest extends TestCase
         $this->get("/asset-registry/$this->asset")->assertOk()->assertDontSee('Edit details')->assertDontSee('Move to another room');
         $this->get("/asset-registry/$this->asset/edit")->assertForbidden();
         $this->post("/asset-registry/$this->asset/move", ['room_id' => $this->room302, 'version' => 'x'])->assertForbidden();
-        $this->get('/room-assets')->assertDontSee(route('hams.assets.show', $this->asset), false);
+        // TI2-26: the list links the tag for everyone who can open the asset page.
+        $this->get('/room-assets')->assertSee(route('hams.assets.show', $this->asset), false);
 
         // Staff with the "Manage assets" permission may edit and move, but never retire.
         $this->member('Staff', '{"assets.edit":"1"}');
