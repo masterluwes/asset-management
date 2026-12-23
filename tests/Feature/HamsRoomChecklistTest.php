@@ -100,6 +100,30 @@ class HamsRoomChecklistTest extends TestCase
         $this->get(route('hams.inspections.index', ['room' => '']))->assertOk()->assertDontSee('There is no room')->assertDontSee('name="room" maxlength="20" required', false);
     }
 
+    public function test_rooms_due_from_the_dashboard_lists_only_the_due_rooms_and_matches_its_number(): void
+    {
+        $this->member($this->property, 'Property Admin');
+        $never = $this->room('301');
+        $this->inspected($this->room('302'), now()->subDays(3));
+        $overdue = $this->room('303');
+        $this->inspected($overdue, now()->subDays(31));
+        $this->room('304', ['hams_out_of_service' => true]);
+        $other = $this->property('CEB');
+        $this->room('101', [], $other, $this->floor($other, '1'));
+
+        $dashboard = $this->get(route('hams.workspace'))->assertOk()
+            ->assertSee('href="'.route('hams.inspections.index', ['due' => 1]).'#rooms-due"', false)->viewData('dashboard');
+        $response = $this->get(route('hams.inspections.index', ['due' => 1]))->assertOk();
+
+        $this->assertSame([$never, $overdue], $response->viewData('dueRooms')->pluck('id')->all());
+        $this->assertSame($dashboard['dueCount'], $response->viewData('dueRooms')->count());
+        $response->assertSee('Rooms due · 2')->assertSee('Floor Floor 3');
+
+        $this->inspected($never, now());
+        $this->inspected($overdue, now());
+        $this->get(route('hams.inspections.index', ['due' => 1]))->assertSee('Every room is up to date.');
+    }
+
     public function test_the_checklist_shows_how_many_assets_are_checked(): void
     {
         $this->member($this->property);

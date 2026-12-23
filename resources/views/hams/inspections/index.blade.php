@@ -9,7 +9,7 @@
 
     @if ($floors->isNotEmpty())
         <section class="panel">
-            <form method="GET" action="{{ route('hams.inspections.index') }}#found-room" class="go-to-room" role="search">
+            <form method="GET" action="{{ route('hams.inspections.index') }}#found-room" class="room-search" role="search">
                 <label for="go-to-room">{{ trans('hams/inspections.go_to_room') }}</label>
                 <input id="go-to-room" name="room" maxlength="20" value="{{ $wanted }}" @if ($wanted !== '' && ! $found) aria-invalid="true" aria-describedby="go-to-room-error" @endif>
                 <button class="button primary">{{ trans('hams/inspections.go') }}</button>
@@ -39,19 +39,20 @@
             @else
                 <ul class="tap-list room-list">
                     @foreach ($rooms as $room)
-                        <li @if ($room->id === $found) id="found-room" class="found" @endif>
-                            <form method="POST" action="{{ route('hams.inspections.open', $room->id) }}">
-                                @csrf
-                                <button class="tap room-choice">
-                                    <strong>{{ $room->hams_room_number }}</strong>
-                                    @if ($room->name !== $room->hams_room_number)<span class="room-name">{{ $room->name }}</span>@endif
-                                    @if ($room->problems)<span class="problem-badge">{{ collect($room->problems)->map(fn ($count, $condition) => trans('hams/inspections.room_'.$condition, ['count' => $count]))->sortKeys()->implode(', ') }}</span>@endif
-                                    @if ($room->due)<span class="due-badge">{{ trans('hams/inspections.due') }}</span>@endif
-                                    <small>{{ $room->last_inspected_at ? trans('hams/inspections.last_inspected', ['date' => \App\Helpers\HamsTime::date($room->last_inspected_at)]) : trans('hams/inspections.never_inspected') }}</small>
-                                </button>
-                            </form>
-                            @if ($room->last_inspected_at)<a class="history-link" href="{{ route('hams.inspections.history', $room->id) }}">{{ trans('hams/inspections.past_inspections') }}</a>@endif
-                        </li>
+                        @include('hams.inspections.room')
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+    @elseif ($dueRooms)
+        <section class="panel" id="rooms-due">
+            <header class="panel-head"><h2>{{ trans('hams/inspections.rooms_due', ['count' => $dueRooms->count()]) }}</h2></header>
+            @if ($dueRooms->isEmpty())
+                <div class="empty"><strong>{{ trans('hams/inspections.no_rooms_due') }}</strong></div>
+            @else
+                <ul class="tap-list room-list">
+                    @foreach ($dueRooms as $room)
+                        @include('hams.inspections.room')
                     @endforeach
                 </ul>
             @endif

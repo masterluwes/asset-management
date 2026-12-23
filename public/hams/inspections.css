@@ -55,9 +55,11 @@
 .room-list form, .room-list .room-choice {flex:1}
 .room-list li.found {outline:3px solid #296282;outline-offset:3px}
 .room-list li.found .room-choice {background:#eaf3f8}
-.go-to-room {display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:16px}
-.go-to-room label {margin:0;font-size:15px;font-weight:600}
-.go-to-room input {flex:1 1 120px;max-width:200px;min-height:44px}
-.go-to-room .button {min-height:44px}
-.go-to-room .feedback {flex-basis:100%;margin:0}
+.room-search {display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:16px}
+.room-search label {margin:0;font-size:15px;font-weight:600}
+.room-search input {flex:1 1 120px;max-width:200px;min-height:44px}
+.room-search .button {min-height:44px}
+.room-search .feedback {flex-basis:100%;margin:0}
 .checklist-progress {margin:0;color:#5b6670;font-size:15px;font-weight:600}
+/* The note is for problems only: it opens when Defective or Missing is chosen, also after a reload or a refused submit. */
+.checklist-item:not(:has(.result-defective input:checked, .result-missing input:checked)) .result-note {display:none}
