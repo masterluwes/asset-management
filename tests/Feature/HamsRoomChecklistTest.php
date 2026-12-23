@@ -76,6 +76,42 @@ class HamsRoomChecklistTest extends TestCase
         $this->assertTrue($rooms[$overdue]->due);
     }
 
+    public function test_go_to_room_number_opens_that_rooms_floor_and_marks_the_room(): void
+    {
+        $this->member($this->property);
+        $this->room('301');
+        $upstairs = $this->floor($this->property, '5');
+        $wanted = $this->room('502', [], null, $upstairs);
+        $this->room('503', ['hams_out_of_service' => true], null, $upstairs);
+        $other = $this->property('CEB');
+        $this->room('777', [], $other, $this->floor($other, '7'));
+
+        $response = $this->get(route('hams.inspections.index', ['room' => ' 502 ']))->assertOk();
+        $this->assertSame($upstairs, $response->viewData('floor')->id);
+        $response->assertSeeInOrder(['id="found-room"', 'action="'.route('hams.inspections.open', $wanted).'"'], false)->assertDontSee('There is no room');
+
+        // Another property's room and an out-of-service room are not found.
+        foreach (['777', '503', '999'] as $number) {
+            $this->get(route('hams.inspections.index', ['room' => $number]))->assertOk()
+                ->assertSee("There is no room $number in this property.")->assertDontSee('id="found-room"', false);
+        }
+        $this->get(route('hams.inspections.index', ['room' => ['502']]))->assertOk()->assertDontSee('There is no room');
+    }
+
+    public function test_the_checklist_shows_how_many_assets_are_checked(): void
+    {
+        $this->member($this->property);
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $this->asset($room, 'TV-2');
+        $this->asset($room, 'TV-3');
+
+        $this->followingRedirects()->open($room)->assertSee('0 of 3 checked')->assertSee('data-template=":checked of :total checked"', false);
+        // After a refused submit the answers come back, and so does the count.
+        $checklist = DB::table('hams_room_checklists')->latest('id')->value('id');
+        $this->followingRedirects()->post(route('hams.inspections.submit', $checklist), ['results' => [$tv => 'working']])->assertSee('1 of 3 checked');
+    }
+
     public function test_the_property_admin_can_change_the_inspection_interval(): void
     {
         $this->member($this->property, 'Property Admin');

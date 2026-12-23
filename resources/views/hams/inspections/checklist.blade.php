@@ -29,7 +29,11 @@
                   data-draft-key="hams-inspection-{{ $checklist->room_id }}" data-has-input="{{ old('results') || old('notes') ? '1' : '0' }}"
                   data-missing-message="{{ trans('hams/inspections.results_missing') }}">
                 @csrf
-                <header class="panel-head"><h2>{{ trans_choice('hams/inspections.asset_count', $assets->flatten()->count(), ['count' => $assets->flatten()->count()]) }}</h2></header>
+                @php($total = $assets->flatten()->count())
+                <header class="panel-head">
+                    <h2>{{ trans_choice('hams/inspections.asset_count', $total, ['count' => $total]) }}</h2>
+                    <p class="checklist-progress" aria-live="polite" data-template="{{ trans('hams/inspections.progress') }}">{{ trans('hams/inspections.progress', ['checked' => count(array_filter((array) old('results'), 'is_string')), 'total' => $total]) }}</p>
+                </header>
                 <p class="feedback error missing-message" role="alert" hidden></p>
                 @foreach ($assets as $type => $group)
                     <h3 class="checklist-type">{{ $type }}</h3>
