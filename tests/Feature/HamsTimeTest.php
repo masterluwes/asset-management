@@ -48,7 +48,7 @@ class HamsTimeTest extends TestCase
         $this->member($this->property, 'Property Admin');
 
         $this->get(route('hams.history.index'))->assertOk()
-            ->assertSee('Times are shown in Manila time.')->assertSee('Dec 24, 2026 12:30 AM')->assertDontSee('PST');
+            ->assertSee('Times are shown in Manila time.')->assertSeeInOrder(['Dec 24, 2026', '12:30 AM', 'Room renamed'])->assertDontSee('PST');
         $this->get(route('hams.locations.index'))->assertOk()->assertSee('Dec 24, 2026 12:30 AM');
     }
 
@@ -58,7 +58,7 @@ class HamsTimeTest extends TestCase
         $this->roomEntry('2026-12-23 23:30', 'Room renamed');
         $this->roomEntry('2026-12-24 00:30', 'Room class changed');
         $this->member($this->property, 'Property Admin');
-        $times = fn (array $filters) => $this->get(route('hams.history.index', $filters))->assertOk()->viewData('rows')->pluck('when')->all();
+        $times = fn (array $filters) => $this->get(route('hams.history.index', $filters))->assertOk()->viewData('rows')->map(fn ($row) => $row['date'].' '.$row['time'])->all();
 
         $this->assertSame(['Dec 23, 2026 11:30 PM'], $times(['from' => '2026-12-23', 'to' => '2026-12-23']));
         $this->assertSame(['Dec 24, 2026 12:30 AM'], $times(['from' => '2026-12-24', 'to' => '2026-12-24']));

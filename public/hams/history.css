@@ -1,0 +1,39 @@
+/* History page (TI2-33): readable dates, a clear "What changed" toggle, and a short filter panel on a phone. */
+.history-count { margin: 0; padding: 12px 15px; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--line); }
+.history-when span, .history-when small { display: block; white-space: nowrap; }
+.history-when small { color: var(--muted); font-weight: 400; font-size: 12px; }
+.history-table .asset-tag { white-space: nowrap; overflow-wrap: normal; }
+.history-table td small { display: block; color: var(--muted); font-size: 12px; }
+.history-none { color: var(--muted); font-size: 13px; }
+
+.history-details summary { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; color: var(--purple); font-weight: 600;
+  border: 1px solid var(--line-strong); border-radius: var(--control-radius); cursor: pointer; list-style: none; white-space: nowrap; }
+.history-details summary::-webkit-details-marker { display: none; }
+.history-details summary::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin-top: -3px; }
+.history-details[open] summary { background: var(--lavender); border-color: var(--purple); }
+.history-details[open] summary::after { transform: rotate(-135deg); margin-top: 3px; }
+.history-details summary:focus-visible { outline: 3px solid var(--purple); outline-offset: 2px; }
+.history-details > p { margin: 10px 0 0; }
+.history-details > .sample-table { margin-top: 10px; width: 100%; }
+.history-details > .sample-table :is(th, td) { padding: 8px 10px; overflow-wrap: break-word; }
+.history-table td.history-details-cell { width: 32%; }
+.history-details > .sample-table td:first-child { font-weight: 600; }
+
+.history-empty { display: grid; justify-items: start; gap: 12px; padding: 24px 20px; }
+.history-empty p { margin: 0; font-weight: 600; }
+
+@media (max-width: 850px) {
+  .history-details summary { min-height: 44px; }
+  /* What changed runs the full card width, the field on its own line, then Before and After side by side. */
+  .history-table td.history-details-cell { grid-column: 1 / -1; }
+  .history-table td.history-details-cell::before { display: none; }
+  .history-table td.history-details-cell { width: auto; }
+  .history-details > .sample-table tr { padding: 8px 0; }
+  .history-details > .sample-table td { padding: 4px 8px 4px 0; }
+  .history-details > .sample-table td:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  /* Two filters a row, so the results start on the first screen. */
+  .history-filters .formgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .history-filters .formgrid input, .history-filters .formgrid select { min-width: 0; width: 100%; }
+}

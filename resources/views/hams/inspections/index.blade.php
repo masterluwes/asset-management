@@ -7,6 +7,17 @@
     <div class="page-head"><h1>{{ trans('hams/inspections.title') }}</h1><span>{{ $property->name }} &middot; {{ $property->property_code }}</span></div>
     <p class="location-intro">{{ trans('hams/inspections.intro') }}</p>
 
+    @if ($floors->isNotEmpty())
+        <section class="panel">
+            <form method="GET" action="{{ route('hams.inspections.index') }}#found-room" class="go-to-room" role="search">
+                <label for="go-to-room">{{ trans('hams/inspections.go_to_room') }}</label>
+                <input id="go-to-room" name="room" maxlength="20" required value="{{ $wanted }}" @if ($wanted !== '' && ! $found) aria-invalid="true" aria-describedby="go-to-room-error" @endif>
+                <button class="button primary">{{ trans('hams/inspections.go') }}</button>
+                @if ($wanted !== '' && ! $found)<p class="feedback error" id="go-to-room-error" role="alert">{{ trans('hams/inspections.room_not_found', ['room' => $wanted]) }}</p>@endif
+            </form>
+        </section>
+    @endif
+
     <section class="panel">
         <header class="panel-head"><h2>{{ trans('hams/inspections.choose_floor') }}</h2></header>
         @if ($floors->isEmpty())
@@ -28,7 +39,7 @@
             @else
                 <ul class="tap-list room-list">
                     @foreach ($rooms as $room)
-                        <li>
+                        <li @if ($room->id === $found) id="found-room" class="found" @endif>
                             <form method="POST" action="{{ route('hams.inspections.open', $room->id) }}">
                                 @csrf
                                 <button class="tap room-choice">
