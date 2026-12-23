@@ -20,12 +20,15 @@
 
     @include('partials.hams-notices')
 
-    <section class="panel">
+    {{-- A Property Admin whose department was removed reaches nobody until a Super Admin gives them one again. --}}
+    @if ($department?->id === 0)
+        <section class="panel"><p class="pad">{{ trans('hams.department_removed') }}</p></section>
+    @else
+    {{-- Closed until it is needed, so the list comes first (TI2-190); a refused invite opens it again with what was typed. --}}
+    <details class="invite-panel" @if (old('people') !== null) open @endif>
+        <summary class="button primary"><i class="fas fa-user-plus" aria-hidden="true"></i> {{ trans('hams.invite_people') }}</summary>
+        <section class="panel">
         <header class="panel-head"><h2>{{ trans('hams.invite_person') }}</h2></header>
-        {{-- A Property Admin whose department was removed reaches nobody until a Super Admin gives them one again. --}}
-        @if ($department?->id === 0)
-            <p class="pad">{{ trans('hams.department_removed') }}</p>
-        @else
         <form method="POST" action="{{ route('hams.users.store') }}">
             @csrf
             @if ($department)
@@ -48,11 +51,21 @@
                 <button type="submit" class="button primary" data-invite-send>{{ trans('hams.send_invite') }}</button>
             </div>
         </form>
-        @endif
-    </section>
+        </section>
+    </details>
+    @endif
 
     <section class="panel">
-        <header class="panel-head"><h2>{{ trans('hams.team_people', ['team' => $department->name ?? $property->name, 'count' => $users->count()]) }}</h2></header>
+        <header class="panel-head"><h2>{{ trans('hams.team_people', ['team' => $department->name ?? $property->name, 'count' => $total]) }}</h2></header>
+        @if ($total > 0)
+        <form method="GET" action="{{ route('hams.users.index') }}" class="filters people-search" role="search">
+            <x-hams-people-search :search="$search" />
+            <div class="filter-actions">
+                <button type="submit" class="button">{{ trans('hams.search') }}</button>
+                @if ($search !== '')<a href="{{ route('hams.users.index') }}">{{ trans('hams.clear_search') }}</a>@endif
+            </div>
+        </form>
+        @endif
         <div class="table-scroll">
         <table class="sample-table">
             <thead>
@@ -84,17 +97,13 @@
                     </td>
                     <td data-label="{{ trans('hams.status') }}"><span class="status-badge {{ $status }}">{{ trans('hams.statuses.'.$status) }}</span></td>
                     <td data-label="{{ trans('hams.last_sign_in') }}">{{ $account->last_login ? Helper::getFormattedDateObject($account->last_login, 'datetime', false) : trans('hams.never') }}</td>
-                    <td data-label="{{ trans('hams.actions') }}"><div class="row-actions">
+                    <td data-label="{{ trans('hams.actions') }}"><x-hams-actions-menu :user="$account">
                         @if ($status === 'revoked')
-                            <form method="POST" action="{{ route('hams.users.restore', $account) }}" class="inline">
-                                @csrf
-                                <input type="text" name="reason" required maxlength="1000" placeholder="{{ trans('hams.restore_reason') }}" aria-label="{{ trans('hams.restore_reason') }}">
-                                <button type="submit" class="button">{{ trans('hams.restore') }}</button>
-                            </form>
+                            <x-hams-reason-action :for="$account->id" :label="trans('hams.restore')" :action="route('hams.users.restore', $account)" :reason-label="trans('hams.restore_reason')" />
                         @else
-                            <details class="role-change">
+                            <details class="role-change" name="action-{{ $account->id }}">
                                 <summary class="button">{{ trans('hams.permissions_title') }}</summary>
-                                <form method="POST" action="{{ route('hams.users.permissions', $account) }}" class="inline">
+                                <form method="POST" action="{{ route('hams.users.permissions', $account) }}" class="role-change-form permission-list">
                                     @csrf
                                     @foreach (trans('hams.permissions') as $key => $label)
                                         <label><input type="checkbox" name="permissions[]" value="{{ $key }}" @checked(in_array($key, $accountPermissions, true))> {{ $label }}</label>
@@ -123,24 +132,17 @@
                                     :current="$account->department" :no-department="trans('hams.no_department')" />
                             @endunless
                             @if ($status === 'invited')
-                                <form method="POST" action="{{ route('hams.users.resend', $account) }}" class="inline">
+                                <form method="POST" action="{{ route('hams.users.resend', $account) }}">
                                     @csrf
                                     <button type="submit" class="button">{{ trans('hams.resend_invite') }}</button>
                                 </form>
                             @endif
-                            <details class="role-change">
-                                <summary class="button revoke">{{ trans('hams.revoke') }}</summary>
-                                <form method="POST" action="{{ route('hams.users.revoke', $account) }}" class="inline">
-                                    @csrf
-                                    <input type="text" name="reason" required maxlength="1000" placeholder="{{ trans('hams.revoke_reason') }}" aria-label="{{ trans('hams.revoke_reason') }}">
-                                    <button type="submit" class="button danger">{{ trans('hams.revoke') }}</button>
-                                </form>
-                            </details>
+                            <x-hams-reason-action danger :for="$account->id" :label="trans('hams.revoke')" :action="route('hams.users.revoke', $account)" :reason-label="trans('hams.revoke_reason')" />
                         @endif
-                    </div></td>
+                    </x-hams-actions-menu></td>
                 </tr>
             @empty
-                <tr><td colspan="8">{{ trans('hams.no_people') }}</td></tr>
+                <tr><td colspan="8">{{ $search === '' ? trans('hams.no_people') : trans('hams.no_match', ['search' => $search]) }}</td></tr>
             @endforelse
             </tbody>
         </table>

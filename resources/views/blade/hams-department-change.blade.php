@@ -2,7 +2,7 @@
 {{-- Department of one person (TI2-177): the property's active departments, plus the current one if it was switched off.
      After a refused send, this person's form opens again with the problem next to the field. --}}
 @php($returned = (string) old('for') === (string) $for && old('department_id', false) !== false)
-<details class="role-change" @if ($returned) open @endif>
+<details class="role-change" name="action-{{ $for }}" @if ($returned) open @endif>
     <summary class="button">{{ trans('hams.department') }}</summary>
     <form method="POST" action="{{ $action }}" class="role-change-form">
         @csrf
