@@ -20,7 +20,7 @@
             <strong>{{ number_format($dashboard['assetCount']) }}</strong>
             <small>@if ($dashboard['assetsThisMonth'])<span class="good">{{ trans('hams/dashboard.assets_this_month', ['count' => number_format($dashboard['assetsThisMonth'])]) }}</span>@else{{ trans('hams/dashboard.assets_this_month', ['count' => 0]) }}@endif</small>
         </a>
-        <a class="dash-kpi" @if ($canInspect) href="{{ route('hams.inspections.index') }}" @endif>
+        <a class="dash-kpi" @if ($canInspect) href="{{ route('hams.inspections.index', ['due' => 1]).'#rooms-due' }}" @endif>
             <span class="dash-kpi-top"><span class="dash-icon amber"><i class="fas fa-door-closed" aria-hidden="true"></i></span>{{ trans('hams/dashboard.rooms_due') }}</span>
             <strong>{{ number_format($dashboard['dueCount']) }}</strong>
             <small>@if ($dashboard['overdueCount'])<span class="warn">{{ trans('hams/dashboard.overdue', ['count' => $dashboard['overdueCount']]) }}</span> · @endif{{ trans('hams/dashboard.rooms_total', ['count' => number_format($dashboard['roomCount'])]) }}</small>
@@ -41,7 +41,7 @@
         <div class="panel">
             <header class="panel-head">
                 <h2>{{ trans('hams/dashboard.due_title') }}</h2>
-                @if ($canInspect)<a href="{{ route('hams.inspections.index') }}">{{ trans('hams/dashboard.view_all') }}</a>@endif
+                @if ($canInspect)<a href="{{ route('hams.inspections.index', ['due' => 1]).'#rooms-due' }}">{{ trans('hams/dashboard.view_all') }}</a>@endif
             </header>
             @if ($dashboard['roomCount'] === 0)
                 <div class="empty"><strong>{{ trans('hams/dashboard.no_rooms') }}</strong>@if (auth()->user()->hamsCan('manage_rooms'))<a href="{{ route('hams.locations.index') }}">{{ trans('hams/dashboard.add_rooms') }}</a>@endif</div>
