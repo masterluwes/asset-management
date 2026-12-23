@@ -1515,3 +1515,12 @@ dialog {border-radius:8px; max-height:85dvh;}
     .live-dashboard .live-totals {grid-column:1/-1}
     .live-inventory .empty {min-height:210px}
 }
+
+/* TI2-26: a broken asset stands out from one in use; the status word stays. */
+.inventory-condition[data-tone="danger"] {color:#9b1c1c;background:#fde8e8}
+.inventory-condition[data-tone="danger"]::before {background:#c53030}
+.inventory-condition[data-tone="warning"] {color:#804610;background:#fff0d6}
+.inventory-condition[data-tone="warning"]::before {background:#a76018}
+/* TI2-29: the register preview's heading and its confirm button side by side, stacked on a phone. */
+.register-preview .preview-head {display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.register-preview .preview-head .button {min-height:44px}

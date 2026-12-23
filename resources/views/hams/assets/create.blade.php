@@ -28,6 +28,26 @@
                     <div aria-live="polite"><strong hidden></strong><small data-tag-pick>{{ trans('hams/departments.tag_pick') }}</small></div>
                     <small>{{ trans('hams/departments.tag_hint') }}</small>
                 </div>
+                @if ($preview)
+                    {{-- Shown first, so the first press of Register visibly leads somewhere (TI2-29). --}}
+                    <section class="register-preview" aria-labelledby="register-preview-title">
+                        <div class="preview-head">
+                            <h3 id="register-preview-title" role="status">{{ trans('hams/assets.preview_title') }}</h3>
+                            <button class="button primary">{{ trans('hams/assets.preview_confirm', ['count' => count($preview['rows'])]) }}</button>
+                        </div>
+                        <p>{{ trans('hams/assets.preview_intro', ['count' => count($preview['rows'])]) }}</p>
+                        <table class="preview-table">
+                            <thead><tr><th scope="col">{{ trans('hams/assets.room') }}</th><th scope="col">{{ trans('hams/assets.tag') }}</th></tr></thead>
+                            <tbody>
+                                @foreach ($preview['rows'] as $row)
+                                    <tr><td>{{ $row['room'] }}</td><td><span class="asset-tag">{{ $row['tag'] }}</span></td></tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                        <small>{{ trans('hams/assets.preview_change') }}</small>
+                        <input type="hidden" name="confirmed" value="{{ $preview['rooms'] }}">
+                    </section>
+                @endif
                 {{-- TI2-181: three titled groups, as the story asks. --}}
                 <fieldset class="form-section">
                     <legend>{{ trans('hams/assets.group_what') }}</legend>
@@ -82,24 +102,9 @@
                     <p class="status-note"><strong>{{ trans('hams/assets.status') }}:</strong> {{ trans('hams/assets.status_new') }}</p>
                 </fieldset>
                 @include('hams.assets.purchase-fields')
-                @if ($preview)
-                    <section class="register-preview" aria-labelledby="register-preview-title">
-                        <h3 id="register-preview-title">{{ trans('hams/assets.preview_title') }}</h3>
-                        <p>{{ trans('hams/assets.preview_intro', ['count' => count($preview['rows'])]) }}</p>
-                        <table class="preview-table">
-                            <thead><tr><th scope="col">{{ trans('hams/assets.room') }}</th><th scope="col">{{ trans('hams/assets.tag') }}</th></tr></thead>
-                            <tbody>
-                                @foreach ($preview['rows'] as $row)
-                                    <tr><td>{{ $row['room'] }}</td><td><span class="asset-tag">{{ $row['tag'] }}</span></td></tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                        <small>{{ trans('hams/assets.preview_change') }}</small>
-                        <input type="hidden" name="confirmed" value="{{ $preview['rooms'] }}">
-                    </section>
-                @endif
                 <div class="filter-actions">
-                    <button class="button primary">{{ $preview ? trans('hams/assets.preview_confirm', ['count' => count($preview['rows'])]) : trans('hams/assets.register') }}</button>
+                    {{-- With a preview, the main button is the one beside it at the top. --}}
+                    <button class="button {{ $preview ? '' : 'primary' }}">{{ $preview ? trans('hams/assets.preview_confirm', ['count' => count($preview['rows'])]) : trans('hams/assets.register') }}</button>
                     <a class="button" href="{{ route($listRoute) }}">{{ trans('hams/locations.cancel') }}</a>
                 </div>
             </form>
