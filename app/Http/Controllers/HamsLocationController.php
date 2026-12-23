@@ -24,8 +24,6 @@ class HamsLocationController extends Controller
 
     private const RANGE_LIMIT = 200;
 
-    private const MANAGERS = ['property'];
-
     private function locations(int $property)
     {
         return DB::table('locations')->where('company_id', $property)->whereNotNull('hams_type')->whereNull('deleted_at');
@@ -89,7 +87,7 @@ class HamsLocationController extends Controller
             'floors' => $floors,
             'rooms' => $rooms,
             'assetCounts' => $assetCounts,
-            'canManage' => auth()->user()->hamsRole() === 'property',
+            'canManage' => auth()->user()->hamsCan('manage_rooms'),
             'preview' => $preview,
             'roomClasses' => HamsRoomClassController::classes($property)->orderBy('name')->pluck('name', 'id'),
             'history' => DB::table('hams_location_history')->where('company_id', $property)
@@ -99,7 +97,7 @@ class HamsLocationController extends Controller
 
     public function storeFloor(Request $request): RedirectResponse
     {
-        $property = $this->propertyId(self::MANAGERS);
+        $property = $this->propertyFor('manage_rooms');
         $data = $this->floorFields($request, $property);
         DB::transaction(function () use ($property, $data) {
             $id = DB::table('locations')->insertGetId([
@@ -114,7 +112,7 @@ class HamsLocationController extends Controller
 
     public function updateFloor(Request $request, int $floor): RedirectResponse
     {
-        $property = $this->propertyId(self::MANAGERS);
+        $property = $this->propertyFor('manage_rooms');
         $data = $this->floorFields($request, $property, $floor);
         DB::transaction(function () use ($property, $floor, $data) {
             $old = $this->floor($property, $floor, true);
@@ -132,7 +130,7 @@ class HamsLocationController extends Controller
 
     public function destroyFloor(int $floor): RedirectResponse
     {
-        $property = $this->propertyId(self::MANAGERS);
+        $property = $this->propertyFor('manage_rooms');
         DB::transaction(function () use ($property, $floor) {
             $old = $this->floor($property, $floor, true);
             if ($this->hasBeenUsed($old) || DB::table('locations')->where('parent_id', $floor)->whereNull('deleted_at')->exists()) {
@@ -167,7 +165,7 @@ class HamsLocationController extends Controller
 
     public function storeRoom(Request $request): RedirectResponse
     {
-        $property = $this->propertyId(self::MANAGERS);
+        $property = $this->propertyFor('manage_rooms');
         $request->merge([
             'number' => is_string($request->number) ? preg_replace('/\s+/', ' ', trim($request->number)) : $request->number,
             'name' => is_string($request->name) ? trim($request->name) : $request->name,
@@ -196,7 +194,7 @@ class HamsLocationController extends Controller
      */
     public function storeRange(Request $request): View|RedirectResponse
     {
-        $property = $this->propertyId(self::MANAGERS);
+        $property = $this->propertyFor('manage_rooms');
         $data = $request->validate([
             'floor_id' => ['required', 'integer'],
             'from' => ['required', 'integer', 'min:1', 'max:99999'],
@@ -267,7 +265,7 @@ class HamsLocationController extends Controller
 
     public function updateRoom(Request $request, int $room): RedirectResponse
     {
-        $property = $this->propertyId(self::MANAGERS);
+        $property = $this->propertyFor('manage_rooms');
         $request->merge(['name' => is_string($request->name) ? trim($request->name) : $request->name]);
         $data = $request->validate([
             'name' => ['nullable', 'string', 'max:100'],
@@ -297,7 +295,7 @@ class HamsLocationController extends Controller
 
     public function destroyRoom(int $room): RedirectResponse
     {
-        $property = $this->propertyId(self::MANAGERS);
+        $property = $this->propertyFor('manage_rooms');
         DB::transaction(function () use ($property, $room) {
             $old = $this->room($property, $room, true);
             if ($this->hasBeenUsed($old)) {

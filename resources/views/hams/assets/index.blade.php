@@ -73,7 +73,7 @@
                         @foreach ($assets as $asset)
                             <tr>
                                 <td data-label="{{ trans('hams/assets.tag') }}">
-                                    @if ($canManage)<a href="{{ route('hams.assets.show', $asset->id) }}">{{ $asset->asset_tag }}</a>@else{{ $asset->asset_tag }}@endif
+                                    @if ($canOpen)<a href="{{ route('hams.assets.show', $asset->id) }}">{{ $asset->asset_tag }}</a>@else{{ $asset->asset_tag }}@endif
                                     @if ($asset->serial)<small class="room-name">{{ trans('hams/assets.serial') }} {{ $asset->serial }}</small>@endif
                                     @if ($asset->hams_old_label)<small class="room-name">{{ trans('hams/assets.old_label') }} {{ $asset->hams_old_label }}</small>@endif
                                 </td>

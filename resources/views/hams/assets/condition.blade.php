@@ -41,7 +41,7 @@
                     </strong>
                     <small>{{ trans('hams/assets.inspected_in', ['room' => trim($entry->floor_name.' · '.$entry->room_number, ' ·')]) }} &middot; {{ $entry->who }} &middot; {{ $at->format('M j, Y g:i A') }}</small>
                     @if ($entry->note)<p>{{ $entry->note }}</p>@endif
-                    <p><a href="{{ route('hams.inspections.show', $entry->inspection_id) }}">{{ trans('hams/assets.view_inspection') }}</a></p>
+                    @if (auth()->user()->hamsCan('inspect_rooms'))<p><a href="{{ route('hams.inspections.show', $entry->inspection_id) }}">{{ trans('hams/assets.view_inspection') }}</a></p>@endif
                 @else
                     <strong>{{ $entry->summary && $entry->action === 'moved' ? $entry->summary : trans('hams/assets.actions.'.$entry->action) }}</strong>
                     <small>{{ $entry->who }} &middot; {{ $at->format('M j, Y g:i A') }}</small>

@@ -21,15 +21,13 @@ class HamsInspectionController extends Controller
 {
     use ResolvesHamsProperty;
 
-    private const INSPECTORS = ['property', 'staff'];
-
     private const RECENTLY_OPENED_MINUTES = 30;
 
     private const HISTORY_PER_PAGE = 20;
 
     public function index(Request $request): View
     {
-        $property = $this->propertyId(self::INSPECTORS);
+        $property = $this->propertyFor('inspect_rooms');
         $company = DB::table('companies')->where('id', $property)->first(['name', 'property_code', 'hams_inspection_interval_days']);
         $floors = DB::table('locations')->where('company_id', $property)->where('hams_type', 'floor')->whereNull('deleted_at')
             ->orderBy('hams_sort_order')->orderBy('name')->get(['id', 'name']);
@@ -48,7 +46,8 @@ class HamsInspectionController extends Controller
 
     public function updateInterval(Request $request): RedirectResponse
     {
-        $property = $this->propertyId(['property']);
+        $this->propertyId(['property']);
+        $property = $this->propertyFor('inspect_rooms');
         $validated = $request->validate(['interval' => ['required', 'integer', 'min:1', 'max:365']]);
         DB::table('companies')->where('id', $property)->update(['hams_inspection_interval_days' => $validated['interval']]);
 
@@ -57,14 +56,14 @@ class HamsInspectionController extends Controller
 
     public function open(int $room): RedirectResponse
     {
-        $property = $this->propertyId(self::INSPECTORS);
+        $property = $this->propertyFor('inspect_rooms');
 
         return redirect()->route('hams.inspections.checklist', $this->newChecklist($property, $this->inspectableRoom($property, $room)->id));
     }
 
     public function checklist(int $checklist): View|RedirectResponse
     {
-        $property = $this->propertyId(self::INSPECTORS);
+        $property = $this->propertyFor('inspect_rooms');
         $checklist = $this->ownChecklist($property, $checklist);
         $room = $this->room($checklist->room_id);
         if (DB::table('hams_inspections')->where('checklist_id', $checklist->id)->exists()) {
@@ -97,7 +96,7 @@ class HamsInspectionController extends Controller
      */
     public function submit(Request $request, int $checklist): RedirectResponse
     {
-        $property = $this->propertyId(self::INSPECTORS);
+        $property = $this->propertyFor('inspect_rooms');
         $checklist = $this->ownChecklist($property, $checklist);
         $room = $this->room($checklist->room_id);
         // A closure, because with() flashes to the session as soon as it is called.
@@ -172,7 +171,7 @@ class HamsInspectionController extends Controller
      */
     public function history(Request $request, int $room): View
     {
-        $property = $this->propertyId(self::INSPECTORS);
+        $property = $this->propertyFor('inspect_rooms');
         $found = DB::table('locations')->where('id', $room)->where('company_id', $property)->where('hams_type', 'room')->exists();
         if (! $found) {
             $this->logIfAnotherProperty('locations', Location::class, $room, $property);
@@ -204,7 +203,7 @@ class HamsInspectionController extends Controller
      */
     public function show(int $inspection): View
     {
-        $property = $this->propertyId(self::INSPECTORS);
+        $property = $this->propertyFor('inspect_rooms');
         $id = $inspection;
         $inspection = DB::table('hams_inspections')->where('id', $id)->where('company_id', $property)->first();
         if (! $inspection) {

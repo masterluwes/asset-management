@@ -14,11 +14,11 @@
             ]) : (request()->attributes->get('hamsManaged') ? array_filter([
                 'profile' => auth()->user()->hamsRole() ? route('hams.account.show') : route('profile'),
                 'locations' => route('hams.locations.index'),
-                'departments' => $hamsRole === 'property' ? route('hams.departments.index') : null,
+                'departments' => auth()->user()->hamsCan('manage_departments') ? route('hams.departments.index') : null,
                 'assets' => $hamsRole === 'property' ? route('hams.assets.index') : null,
                 'roomAssets' => auth()->user()->hasHamsAccess(['staff']) ? route('hams.assets.rooms') : null,
-                'inspections' => auth()->user()->hasHamsAccess(['property', 'staff']) ? route('hams.inspections.index') : null,
-                'users' => $hamsRole === 'property' ? route('hams.users.index') : null,
+                'inspections' => auth()->user()->hamsCan('inspect_rooms') ? route('hams.inspections.index') : null,
+                'users' => $hamsRole === 'property' && auth()->user()->can('manage-property-users') ? route('hams.users.index') : null,
                 'activity' => auth()->user()->hasHamsAccess(['property', 'staff']) ? route('hams.history.index') : null,
             ]) : array_filter([
                 'profile' => auth()->user()->hamsRole() ? route('hams.account.show') : route('profile'),

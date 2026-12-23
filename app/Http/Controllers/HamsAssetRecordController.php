@@ -55,7 +55,7 @@ class HamsAssetRecordController extends Controller
             'warrantyEnds' => $warrantyEnds,
             'version' => $this->version($record),
             'canEdit' => $this->canManageAssets(),
-            'canRetire' => auth()->user()->hamsRole() === 'property',
+            'canRetire' => auth()->user()->hamsCan('retire_assets'),
             'rooms' => $this->rooms($property),
             'floors' => $this->floors($property),
         ]);
@@ -256,7 +256,7 @@ class HamsAssetRecordController extends Controller
 
     public function retireForm(int $asset): View|RedirectResponse
     {
-        $property = $this->propertyId(['property']);
+        $property = $this->propertyFor('retire_assets');
         $record = $this->asset($property, $asset);
         if ($this->isRetired($record)) {
             return to_route('hams.assets.show', $record->id)->withErrors(['asset' => trans('hams/assets.already_retired')]);
@@ -271,7 +271,7 @@ class HamsAssetRecordController extends Controller
 
     public function retire(Request $request, int $asset): RedirectResponse
     {
-        $property = $this->propertyId(['property']);
+        $property = $this->propertyFor('retire_assets');
         $data = $request->validate([
             'reason' => ['required', Rule::in(self::RETIRE_REASONS)],
             'note' => ['nullable', 'required_if:reason,other', 'string', 'max:500'],
@@ -308,7 +308,7 @@ class HamsAssetRecordController extends Controller
 
     public function reinstate(Request $request, int $asset): RedirectResponse
     {
-        $property = $this->propertyId(['property']);
+        $property = $this->propertyFor('retire_assets');
         $this->logOtherPropertyLocation($property, $request->input('room_id'));
         $data = $request->validate([
             'room_id' => HamsAssetController::roomRule($property),

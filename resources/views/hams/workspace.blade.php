@@ -7,7 +7,7 @@
     @include('hams.session', ['hamsRole' => $role])
     <script>
         window.hamsSession.accessUrl = {{ Illuminate\Support\Js::from(auth()->user()->can('manage-property-access') ? route('hams.access.index') : null) }};
-        window.hamsSession.usersUrl = {{ Illuminate\Support\Js::from(auth()->user()->hamsRole() === 'property' ? route('hams.users.index') : null) }};
+        window.hamsSession.usersUrl = {{ Illuminate\Support\Js::from(auth()->user()->hamsRole() === 'property' && auth()->user()->can('manage-property-users') ? route('hams.users.index') : null) }};
         window.hamsSession.historyUrl = {{ Illuminate\Support\Js::from(route('hams.history.index')) }};
     </script>
     {{-- The file time in the URL makes browsers fetch a script again after it changes. --}}

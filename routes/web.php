@@ -43,6 +43,7 @@ use App\Http\Controllers\UnacceptedAcceptancesController;
 use App\Http\Controllers\UploadedFilesController;
 use App\Http\Controllers\Users\PropertyAccessController;
 use App\Http\Controllers\Users\PropertyUsersController;
+use App\Http\Controllers\Users\RoleRightsController;
 use App\Http\Controllers\ViewAssetsController;
 use App\Livewire\Importer;
 use App\Models\MaintenanceType;
@@ -1275,6 +1276,14 @@ Route::middleware(['auth', 'can:manage-property-access'])->prefix('workspace/acc
         ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')
             ->push(trans('hams.user_access'), route('hams.access.index')));
     Route::post('/', [PropertyAccessController::class, 'store'])->name('store');
+    // What each role can do (TI2-179): the list, the review of a change, then the save with a reason.
+    Route::get('roles', [RoleRightsController::class, 'index'])->name('rights.index')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('hams.access.index')
+            ->push(trans('hams/role-rights.title'), route('hams.access.rights.index')));
+    Route::get('roles/review', [RoleRightsController::class, 'review'])->name('rights.review')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('hams.access.rights.index')
+            ->push(trans('hams/role-rights.review_title'), route('hams.access.rights.review')));
+    Route::post('roles', [RoleRightsController::class, 'update'])->name('rights.update');
     Route::post('{user}/resend', [PropertyAccessController::class, 'resend'])->name('resend');
     Route::get('{user}/revoke', [PropertyAccessController::class, 'confirmRevoke'])->name('revoke.confirm')
         ->breadcrumbs(fn (Trail $trail, $user) => $trail->parent('hams.access.index')

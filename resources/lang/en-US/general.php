@@ -937,6 +937,7 @@ return [
     'permissions_changed' => 'Permissions changed',
     'role_changed' => 'Role changed',
     'department_changed' => 'Department changed',
+    'role_rights_changed' => 'What a role can do changed',
 
     'hams_identifier' => 'Username or HAMS email',
     'hams_development' => 'Development tools',

@@ -1058,6 +1058,27 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
         'staff' => 'Extra work: Room inspections',
     ];
 
+    /**
+     * Permission group of each HAMS role. The first one an account is in is its role.
+     */
+    public const HAMS_ROLE_GROUPS = [
+        'system' => 'Super Admin',
+        'property' => 'Property Admin',
+        'maintenance' => 'Maintenance Personnel',
+        'staff' => 'Staff',
+    ];
+
+    /**
+     * What a Super Admin can turn on or off for each role (TI2-179), and whether it is on until they change it.
+     * A right missing from a role can never be given to it. Super Admin has none here, so nobody can lock out the last one.
+     */
+    public const HAMS_ROLE_RIGHTS = [
+        'property' => ['manage_assets' => true, 'retire_assets' => true, 'add_files' => true, 'inspect_rooms' => true,
+            'manage_rooms' => true, 'manage_departments' => true, 'give_access' => true],
+        'staff' => ['inspect_rooms' => true, 'add_files' => true, 'manage_assets' => false],
+        'maintenance' => ['add_files' => false],
+    ];
+
     public function hamsRole(): ?string
     {
         if ($this->isSuperUser()) {
@@ -1066,7 +1087,7 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
 
         $groups = $this->groups->pluck('name');
 
-        foreach (['Super Admin' => 'system', 'Property Admin' => 'property', 'Maintenance Personnel' => 'maintenance', 'Staff' => 'staff'] as $group => $role) {
+        foreach (self::HAMS_ROLE_GROUPS as $role => $group) {
             if ($groups->contains($group)) {
                 return $role;
             }
@@ -1098,6 +1119,33 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
     public function hasHamsAccess(array $roles): bool
     {
         return in_array($this->hamsRole(), $roles, true) || in_array($this->hamsExtraWork(), $roles, true);
+    }
+
+    /**
+     * The rights of a HAMS role as the Super Admin set them (TI2-179). They are kept on the role's permission group.
+     *
+     * @return array<string, bool>
+     */
+    public static function hamsRoleRights(string $role): array
+    {
+        $saved = (array) json_decode((string) Group::where('name', self::HAMS_ROLE_GROUPS[$role])->value('permissions'), true);
+
+        return collect(self::HAMS_ROLE_RIGHTS[$role] ?? [])
+            ->map(fn (bool $default, string $right) => (bool) ($saved['hams.role.'.$right] ?? $default))->all();
+    }
+
+    /**
+     * Whether the account's main role or extra work has this right, see HAMS_ROLE_RIGHTS.
+     */
+    public function hamsCan(string $right): bool
+    {
+        foreach (array_filter([$this->hamsRole(), $this->hamsExtraWork()]) as $role) {
+            if (self::hamsRoleRights($role)[$right] ?? false) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

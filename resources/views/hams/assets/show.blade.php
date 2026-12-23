@@ -53,9 +53,9 @@
                     <div><dt>{{ trans('hams/assets.created') }}</dt><dd>{{ $asset->created_at }}</dd></div>
                     <div><dt>{{ trans('hams/assets.updated') }}</dt><dd>{{ $asset->updated_at }}</dd></div>
                 </dl>
-                @if ($canEdit && ! $asset->retired)
+                @if (($canEdit || $canRetire) && ! $asset->retired)
                     <div class="filter-actions pad">
-                        <a class="button primary" href="{{ route('hams.assets.edit', $asset->id) }}">{{ trans('hams/assets.edit') }}</a>
+                        @if ($canEdit)<a class="button primary" href="{{ route('hams.assets.edit', $asset->id) }}">{{ trans('hams/assets.edit') }}</a>@endif
                         @if ($canRetire)<a class="button danger" href="{{ route('hams.assets.retire.form', $asset->id) }}">{{ trans('hams/assets.retire') }}</a>@endif
                     </div>
                 @endif

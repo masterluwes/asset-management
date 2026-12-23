@@ -28,7 +28,7 @@ class HamsRoomClassController extends Controller
 
     public function index(): View
     {
-        $property = $this->propertyId(['property']);
+        $property = $this->propertyFor('manage_rooms');
         $classes = self::classes($property)->orderBy('name')->get(['id', 'name']);
 
         return view('hams.locations.classes', [
@@ -43,7 +43,7 @@ class HamsRoomClassController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $property = $this->propertyId(['property']);
+        $property = $this->propertyFor('manage_rooms');
         $name = $this->validName($request, $property);
         try {
             DB::table('hams_room_classes')->insert(['company_id' => $property, 'name' => $name, 'created_at' => now(), 'updated_at' => now()]);
@@ -57,7 +57,7 @@ class HamsRoomClassController extends Controller
     /** Adds the starter classes the property does not have yet. */
     public function starter(): RedirectResponse
     {
-        $property = $this->propertyId(['property']);
+        $property = $this->propertyFor('manage_rooms');
         $existing = self::classes($property)->pluck('name')->map(fn ($name) => mb_strtolower($name))->all();
         $missing = array_values(array_filter(self::STARTER, fn ($name) => ! in_array(mb_strtolower($name), $existing, true)));
         DB::table('hams_room_classes')->insertOrIgnore(array_map(fn ($name) => ['company_id' => $property, 'name' => $name,
@@ -68,7 +68,7 @@ class HamsRoomClassController extends Controller
 
     public function update(Request $request, int $roomClass): RedirectResponse
     {
-        $property = $this->propertyId(['property']);
+        $property = $this->propertyFor('manage_rooms');
         $this->roomClass($property, $roomClass);
         // Its own error bag, so a taken name shows beside this class's rename field and not on the Add field.
         $name = $this->validName($request, $property, $roomClass, 'rename');
@@ -80,7 +80,7 @@ class HamsRoomClassController extends Controller
     /** Removes a class no room uses, with its list of models. */
     public function destroy(int $roomClass): RedirectResponse
     {
-        $property = $this->propertyId(['property']);
+        $property = $this->propertyFor('manage_rooms');
         $class = $this->roomClass($property, $roomClass);
         DB::transaction(function () use ($property, $class) {
             if (DB::table('locations')->where('company_id', $property)->where('hams_type', 'room')->whereNull('deleted_at')
@@ -97,7 +97,7 @@ class HamsRoomClassController extends Controller
     /** Sets how many of a model the class holds; 0 takes the model off the list. */
     public function setItem(Request $request, int $roomClass): RedirectResponse
     {
-        $property = $this->propertyId(['property']);
+        $property = $this->propertyFor('manage_rooms');
         $class = $this->roomClass($property, $roomClass);
         $data = $request->validate([
             'model_id' => HamsAssetController::modelRule(),

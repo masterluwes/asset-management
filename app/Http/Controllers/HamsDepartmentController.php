@@ -39,7 +39,7 @@ class HamsDepartmentController extends Controller
 
     public function index(): View
     {
-        $property = $this->propertyId(['property']);
+        $property = $this->propertyFor('manage_departments');
         $counts = DB::table('assets')->where('company_id', $property)->whereNull('deleted_at')
             ->whereNotNull('hams_department_id')->groupBy('hams_department_id')->pluck(DB::raw('count(*)'), 'hams_department_id');
 
@@ -52,7 +52,7 @@ class HamsDepartmentController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $property = $this->propertyId(['property']);
+        $property = $this->propertyFor('manage_departments');
         $request->merge(['name' => is_string($request->input('name')) ? trim($request->input('name')) : $request->input('name'),
             'code' => is_string($request->input('code')) ? strtoupper(trim($request->input('code'))) : $request->input('code')]);
         $data = $request->validate([
@@ -77,7 +77,7 @@ class HamsDepartmentController extends Controller
      */
     public function starter(): RedirectResponse
     {
-        $property = $this->propertyId(['property']);
+        $property = $this->propertyFor('manage_departments');
         $added = DB::transaction(function () use ($property) {
             DB::table('companies')->where('id', $property)->lockForUpdate()->value('id');
             $existing = self::departments($property)->get(['name', 'hams_code']);
@@ -99,7 +99,7 @@ class HamsDepartmentController extends Controller
 
     public function update(Request $request, int $department): RedirectResponse
     {
-        $property = $this->propertyId(['property']);
+        $property = $this->propertyFor('manage_departments');
         $this->department($property, $department);
         $request->merge(['name' => is_string($request->input('name')) ? trim($request->input('name')) : $request->input('name')]);
         $data = $request->validate(['name' => ['required', 'string', 'max:100']]);
@@ -114,7 +114,7 @@ class HamsDepartmentController extends Controller
     /** Deactivates or reactivates a department; assets that have it keep it either way. */
     public function setActive(Request $request, int $department): RedirectResponse
     {
-        $property = $this->propertyId(['property']);
+        $property = $this->propertyFor('manage_departments');
         $record = $this->department($property, $department);
         $active = $request->validate(['active' => ['required', 'boolean']])['active'];
         DB::table('departments')->where('id', $department)->update(['hams_active' => (bool) $active, 'updated_at' => now()]);

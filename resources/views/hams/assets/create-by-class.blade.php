@@ -16,7 +16,7 @@
         <header class="panel-head"><h2>{{ trans('hams/room-classes.register') }}</h2></header>
         @if ($classes->isEmpty())
             <div class="empty"><strong>{{ trans('hams/room-classes.no_classes') }}</strong><p>{{ trans('hams/room-classes.no_classes_hint') }}</p>
-                @if (auth()->user()->hamsRole() === 'property')<p><a class="button primary" href="{{ route('hams.locations.classes.index') }}">{{ trans('hams/room-classes.title') }}</a></p>@endif</div>
+                @if (auth()->user()->hamsCan('manage_rooms'))<p><a class="button primary" href="{{ route('hams.locations.classes.index') }}">{{ trans('hams/room-classes.title') }}</a></p>@endif</div>
         @else
             <div class="property-fields">
                 <p>{{ trans('hams/room-classes.register_intro') }}</p>
