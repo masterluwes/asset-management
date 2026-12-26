@@ -172,3 +172,5 @@
   .next-room .button {justify-content:center;min-height:52px}
   .due-rooms li {grid-template-columns:52px minmax(0,1fr) auto;padding:8px 14px}
 }
+/* The asset whose label was just scanned. */
+.checklist-item.scanned {box-shadow:inset 4px 0 0 var(--purple)}

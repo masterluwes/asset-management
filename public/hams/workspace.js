@@ -186,7 +186,7 @@ function render(focus = false) {
       '</a> <b aria-hidden="true">/</b> <span aria-current="page">' +
       esc(canSee ? title(current) : "Access denied") +
       '</span></nav></div><div class="top-right">' +
-      '<button type="button" class="search-trigger" aria-keyshortcuts="Control+K">'+icon("search")+'<span>Find a page</span><kbd>Ctrl K</kbd></button>' +
+      '<button type="button" class="search-trigger" aria-keyshortcuts="Control+K">'+icon("search")+'<span>'+(hamsSession?.find ? 'Find a room or asset' : 'Find a page')+'</span><kbd>Ctrl K</kbd></button>' +
       (allowed("notifications")
         ? link("notifications", "", "bell", "icon-button bell")
         : "") +

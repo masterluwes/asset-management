@@ -140,6 +140,20 @@
     note.hidden = !missing && !other;
   }
   items.forEach(showReasons);
+  // Scanning a label goes to that asset in this list instead of leaving it.
+  var scanNote = form.querySelector("[data-scan-note]");
+  document.addEventListener("hams:scan", function (event) {
+    event.preventDefault();
+    var id = (event.detail.match(/\/(?:hardware|asset-registry)\/(\d+)\/?$/) || [])[1];
+    var item = items.filter(function (row) { return id ? row.dataset.asset === id : row.dataset.tag.toLowerCase() === event.detail.toLowerCase(); })[0];
+    scanNote.hidden = !!item;
+    if (!item) return scanNote.scrollIntoView({ block: "center" });
+    item.closest("details").open = true;
+    item.scrollIntoView({ block: "center" });
+    item.querySelector("input[type=radio]").focus();
+    items.forEach(function (row) { row.classList.toggle("scanned", row === item); });
+  });
+
   form.addEventListener("click", function (event) {
     var chip = event.target.closest("[data-reason]");
     if (!chip) return;

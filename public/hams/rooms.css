@@ -143,6 +143,11 @@
 .fill-progress progress::-moz-progress-bar { background: #1f7a4d; }
 .label-chosen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; }
 .label-chosen p { margin: 0; font-size: 15px; font-weight: 600; }
+.label-printer { margin-bottom: 16px; }
+.label-printer small { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; font-weight: 400; }
+.label-custom { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.label-custom[hidden] { display: none; }
+.printer-steps { margin: 0; padding: 12px 16px 12px 34px; border-radius: 8px; background: var(--lavender); font-size: 14px; line-height: 1.6; }
 
 .room-first { padding: 18px 20px; }
 .room-first h2 { margin: 18px 0 10px; font-size: 17px; }

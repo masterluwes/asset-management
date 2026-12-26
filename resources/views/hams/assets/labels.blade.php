@@ -12,6 +12,38 @@
             <a class="button primary" href="{{ route('hams.assets.labels.print', ['rooms' => $chosen, 'new' => 1]) }}" target="_blank" rel="noopener"><i class="fas fa-print" aria-hidden="true"></i>{{ trans('hams/labels.print_new', ['count' => $chosenCount]) }}</a>
         </section>
     @endif
+    @php($sizeName = fn (string $size) => str_replace('x', ' × ', $size).' mm')
+    <section class="panel label-chosen label-printer">
+        <p>{{ $size === 'a4' ? trans('hams/labels.on_sheets') : trans('hams/labels.on_roll', ['size' => $sizeName($size)]) }}<small>{{ trans('hams/labels.scan_hint') }}</small></p>
+        <div class="row-actions">
+            <a class="button small" href="{{ route('hams.assets.labels.print', ['test' => 1]) }}" target="_blank" rel="noopener">{{ trans('hams/labels.test') }}</a>
+            <button type="button" class="button small" data-opens="label-size">{{ trans('hams/labels.change') }}</button>
+        </div>
+    </section>
+    @php($custom = $size !== 'a4' && ! in_array($size, $rollSizes, true))
+    @php($chosenSize = old('size', $custom ? 'other' : $size))
+    <x-hams-dialog id="label-size" :title="trans('hams/labels.change_title')" :open="$errors->hasAny(['size', 'width', 'height'])">
+        <form method="post" action="{{ route('hams.assets.labels.size') }}" class="property-fields">
+            @csrf @method('patch')
+            <label>{{ trans('hams/labels.size') }}<select name="size" required>
+                <option value="a4" @selected($chosenSize === 'a4')>{{ trans('hams/labels.a4') }}</option>
+                <optgroup label="{{ trans('hams/labels.label_printer') }}">
+                    @foreach ($rollSizes as $roll)<option value="{{ $roll }}" @selected($chosenSize === $roll)>{{ $sizeName($roll) }}</option>@endforeach
+                    <option value="other" @selected($chosenSize === 'other')>{{ trans('hams/labels.other_size') }}</option>
+                </optgroup>
+            </select><small>{{ trans('hams/labels.size_hint') }}</small></label>
+            <div class="label-custom" data-custom @if ($chosenSize !== 'other') hidden @endif>
+                @foreach (['width' => [30, 110], 'height' => [15, 110]] as $side => [$least, $most])
+                    <label>{{ trans('hams/labels.'.$side) }}<input type="number" name="{{ $side }}" min="{{ $least }}" max="{{ $most }}" value="{{ old($side, $custom ? explode('x', $size)[$side === 'width' ? 0 : 1] : '') }}" inputmode="numeric">@error($side)<span class="field-error">{{ $message }}</span>@enderror</label>
+                @endforeach
+            </div>
+            <ol class="printer-steps">@foreach (['step_driver', 'step_size', 'step_test'] as $step)<li>{{ trans('hams/labels.'.$step) }}</li>@endforeach</ol>
+            <x-hams-dialog-buttons :label="trans('hams/labels.save')" />
+        </form>
+    </x-hams-dialog>
+    <script>
+        document.querySelector("#label-size select").addEventListener("change", (event) => { document.querySelector("[data-custom]").hidden = event.target.value !== "other"; });
+    </script>
     <section class="panel">
         @if ($floors->isEmpty())
             <div class="empty"><strong>{{ trans('hams/labels.none') }}</strong><p>{{ trans('hams/labels.none_hint') }}</p></div>

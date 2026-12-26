@@ -1209,11 +1209,14 @@ Route::middleware(['auth'])->prefix('asset-registry/added-by-staff')->name('hams
     Route::post('{found}/right', 'looksRight')->where('found', '[0-9]{1,18}')->name('added.right');
     Route::post('{found}/fix', 'fix')->where('found', '[0-9]{1,18}')->name('added.fix');
 });
+// "Find a room or asset" and what a QR scanner reads.
+Route::middleware(['auth'])->get('asset-registry/find', \App\Http\Controllers\HamsFindController::class)->name('hams.assets.find');
 // Print labels: by floor, or for the rooms or assets just registered.
 Route::middleware(['auth'])->prefix('asset-registry/labels')->name('hams.assets.')->controller(\App\Http\Controllers\HamsAssetLabelController::class)->group(function () {
     Route::get('/', 'index')->name('labels');
     Route::get('print', 'print')->name('labels.print');
     Route::post('printed', 'printed')->name('labels.printed');
+    Route::patch('size', 'size')->name('labels.size');
 });
 Route::middleware(['auth'])->get('asset-registry/request-model', [\App\Http\Controllers\HamsAssetController::class, 'requestModelForm'])
     ->name('hams.assets.request-model');

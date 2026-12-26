@@ -5,6 +5,7 @@ return [
     'choose_floor' => 'Choose a floor',
     'no_floors' => 'No floors have been added yet.',
     'no_rooms' => 'This floor has no rooms yet.',
+    'scan_not_here' => 'The label you scanned is not on this room\'s list.',
     'never_inspected' => 'Never inspected',
     'last_inspected' => 'Last inspected :date',
     'floor_due' => ':count due',

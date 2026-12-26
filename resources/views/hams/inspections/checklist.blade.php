@@ -43,6 +43,7 @@
               data-missing-message="{{ trans('hams/inspections.results_missing') }}">
             @csrf
             <p class="feedback error missing-message" role="alert" hidden></p>
+            <p class="feedback warning" role="alert" data-scan-note hidden>{{ trans('hams/inspections.scan_not_here') }}</p>
             @foreach ($areas as $area => $assets)
                 <details class="checklist-area" open data-template="{{ trans('hams/inspections.progress') }}">
                     <summary><span><strong>{{ \App\Http\Controllers\HamsAssetRecordController::areaName($area ?: null) ?? trans('hams/room-classes.no_area') }}</strong>
@@ -52,7 +53,7 @@
                         @foreach ($assets as $asset)
                             @php($last = $conditions[$asset->id] ?? null)
                             @php($inRepair = $asset->deployable !== null && ! $asset->deployable && ! $asset->pending)
-                            <li class="checklist-item @error('results.'.$asset->id) missing @enderror" data-asset="{{ $asset->id }}">
+                            <li class="checklist-item @error('results.'.$asset->id) missing @enderror" data-asset="{{ $asset->id }}" data-tag="{{ $asset->asset_tag }}">
                                 <strong>{{ $asset->label }}</strong>
                                 <span class="asset-tag">{{ $asset->asset_tag }} &middot; {{ $asset->model }}@if ($asset->hams_old_label) &middot; {{ trans('hams/inspections.old_label') }} {{ $asset->hams_old_label }}@endif</span>
                                 @if ($inRepair)<span class="repair-note">{{ trans('hams/inspections.in_repair') }}</span>@endif

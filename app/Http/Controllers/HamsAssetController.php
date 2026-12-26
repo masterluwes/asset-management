@@ -731,6 +731,10 @@ class HamsAssetController extends Controller
             // ?q[]=x arrives as an array; anything but a string means no search.
             'q' => is_string($request->input('q')) ? trim(preg_replace('/\s+/', ' ', mb_substr($request->input('q'), 0, 100))) : '',
         ];
+        // A scanned label in the search box: look for that asset's tag.
+        if ($scanned = HamsFindController::scannedAsset($filters['q'])) {
+            $filters['q'] = (string) DB::table('assets')->where('company_id', $property)->where('id', $scanned)->value('asset_tag') ?: $filters['q'];
+        }
         $this->logOtherPropertyLocation($property, $filters['floor']);
         $this->logOtherPropertyLocation($property, $filters['room']);
 

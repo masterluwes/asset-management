@@ -39,7 +39,7 @@
             </div>
             <div class="top-right">
                 @if ($shellRole)
-                    <button type="button" class="search-trigger" aria-keyshortcuts="Control+K"><i aria-hidden="true" class="fas fa-search"></i><span>{{ trans('hams.find_page') }}</span><kbd>Ctrl K</kbd></button>
+                    <button type="button" class="search-trigger" aria-keyshortcuts="Control+K"><i aria-hidden="true" class="fas fa-search"></i><span>{{ trans($shellRole !== 'system' && request()->attributes->get('hamsManaged') ? 'hams.find_anything' : 'hams.find_page') }}</span><kbd>Ctrl K</kbd></button>
                 @endif
                 @include('hams.partials.account-menu')
             </div>

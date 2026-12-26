@@ -342,22 +342,67 @@ function searchResults(query) {
     ? ids.map((id) => link(id, title(id), pages[id][1])).join("")
     : empty("No matching pages", "Try another page name.", "search");
 }
-// "Find a page" works the same on the workspace home and on server-rendered pages.
+// The top bar's search works the same on the workspace home and on server-rendered pages: pages, and for a property's
+// own people also its rooms and assets.
+let finding = 0;
+function foundLinks(heading, symbol, found) {
+  return found.length ? "<h3>" + heading + "</h3>" + found.map((item) =>
+    '<a href="' + esc(item.url) + '">' + icon(symbol) + "<span>" + esc(item.label) + "<small>" + esc(item.detail) + "</small></span></a>").join("") : "";
+}
+async function findAnything(query) {
+  const matches = document.getElementById("matches"), turn = ++finding;
+  if (!hamsSession?.find || !query.trim()) return void (matches.innerHTML = searchResults(query));
+  // Wait until typing stops; an older answer never replaces a newer one.
+  await new Promise((done) => setTimeout(done, 200));
+  if (turn !== finding) return;
+  try {
+    const answer = await fetch(hamsSession.find + "?q=" + encodeURIComponent(query), { headers: { Accept: "application/json" } });
+    if (!answer.ok) throw new Error();
+    const found = await answer.json();
+    if (turn !== finding) return;
+    const ids = menu().filter((id) => title(id).toLowerCase().includes(query.trim().toLowerCase()));
+    matches.innerHTML = foundLinks("Rooms", "door-closed", found.rooms) + foundLinks("Assets", "cube", found.assets)
+      + (ids.length ? "<h3>Pages</h3>" + ids.map((id) => link(id, title(id), pages[id][1])).join("") : "")
+      || empty("Nothing found", "Check the spelling, or try a room number or tag.");
+  } catch (e) {
+    if (turn === finding) matches.innerHTML = empty("The search did not work", "Check your connection and try again.");
+  }
+}
 document.addEventListener("click", (event) => {
   if (event.target.closest('#dialog :is([data-action="close"], a)')) document.getElementById("dialog").close();
   if (!event.target.closest(".search-trigger")) return;
   dialog(
-    "Find a page",
-    '<label>Page name<input id="page-search" type="search"></label><div class="search-results" id="matches">' +
+    hamsSession?.find ? "Find a room or asset" : "Find a page",
+    '<label>' + (hamsSession?.find ? "Room number, asset, tag or serial" : "Page name") + '<input id="page-search" type="search" autocomplete="off" spellcheck="false"></label><div class="search-results" id="matches" aria-live="polite">' +
       searchResults("") +
       "</div>"
   );
   document.getElementById("page-search").focus();
 });
 document.addEventListener("input", (event) => {
-  if (event.target.id === "page-search")
-    document.getElementById("matches").innerHTML = searchResults(event.target.value);
+  if (event.target.id === "page-search") findAnything(event.target.value);
 });
+// A QR scanner works as a keyboard: it types the label's address very fast and presses Enter. That opens the asset from
+// any page, unless someone is typing in a field. A page can use the scan itself by cancelling "hams:scan".
+let scanned = "", lastKey = 0;
+document.addEventListener("keydown", (event) => {
+  if (!hamsSession?.find || event.ctrlKey || event.metaKey || event.altKey) return;
+  const open = (text) => { location.href = hamsSession.find + "?q=" + encodeURIComponent(text); };
+  if (event.target.id === "page-search") {
+    if (event.key === "Enter" && event.target.value.trim()) { event.preventDefault(); open(event.target.value.trim()); }
+    return;
+  }
+  if (event.target.closest?.("textarea, select, [contenteditable], input:not([type=radio]):not([type=checkbox]):not([type=submit])")) return;
+  if (event.timeStamp - lastKey > 100) scanned = "";
+  lastKey = event.timeStamp;
+  if (event.key.length === 1) scanned += event.key;
+  if (event.key !== "Enter" || scanned.length < 5) return;
+  // Not the Enter of the button or answer that has the focus.
+  event.preventDefault();
+  const text = scanned.trim();
+  scanned = "";
+  if (document.dispatchEvent(new CustomEvent("hams:scan", { detail: text, cancelable: true }))) open(text);
+}, true);
 document.addEventListener("keydown", (event) => {
   const trigger = document.querySelector(".search-trigger");
   if (!trigger || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k") return;

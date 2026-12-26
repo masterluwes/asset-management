@@ -20,21 +20,33 @@
         .label span { display: block; margin-top: 1mm; font-size: 9.5pt; }
         .label b { display: block; margin-top: 1mm; font-size: 8pt; font-weight: 600; overflow-wrap: anywhere; }
         @media screen { .label { outline: 1px dashed #c3c8d8; } .scroll { overflow-x: auto; } }
-        @media print { @page { size: A4; margin: 0; } body { background: #fff; } header { display: none; } .sheet { margin: 0; } }
+        @if ($roll)
+        /* A roll label: every label is a page of its own, a hair shorter than the label so no blank one follows. */
+        .roll { width: {{ $roll['width'] }}mm; margin: 20px auto; }
+        .roll .label { grid-template-columns: {{ $roll['stacked'] ? 'minmax(0, 1fr)' : $roll['qr'].'mm minmax(0, 1fr)' }}; {{ $roll['stacked'] ? 'justify-items: center; align-content: center; text-align: center;' : '' }} gap: 1mm 2mm; width: {{ $roll['width'] }}mm; height: {{ $roll['height'] - 0.2 }}mm; padding: 1.5mm 2mm; background: #fff; break-after: page; }
+        .roll .label:last-child { break-after: auto; }
+        .roll .label svg { width: {{ $roll['qr'] }}mm; height: {{ $roll['qr'] }}mm; }
+        .roll .label strong { font-size: {{ $roll['font'] }}pt; }
+        .roll .label span { margin-top: .5mm; font-size: {{ $roll['font'] * 0.9 }}pt; }
+        .roll .label b { margin-top: .5mm; font-size: {{ $roll['font'] * 0.78 }}pt; }
+        @media screen { .roll .label { margin-bottom: 12px; } }
+        @media print { .roll { margin: 0; } }
+        @endif
+        @media print { @page { size: {{ $roll ? $roll['width'].'mm '.$roll['height'].'mm' : 'A4' }}; margin: 0; } body { background: #fff; } header { display: none; } .sheet { margin: 0; } }
     </style>
 </head>
 <body>
     <header>
         <h1>{{ trans_choice('hams/labels.labels', $labels->total(), ['count' => number_format($labels->total())]) }}@if ($labels->lastPage() > 1) · {{ trans('hams/labels.page', ['page' => $labels->currentPage(), 'pages' => $labels->lastPage()]) }}@endif</h1>
-        <p>{{ trans('hams/labels.sheet_hint') }}</p>
+        <p>{{ $roll ? trans('hams/labels.roll_hint', ['size' => $roll['width'].' × '.$roll['height']]) : trans('hams/labels.sheet_hint') }}</p>
         @if ($labels->previousPageUrl())<a href="{{ $labels->previousPageUrl() }}">{{ trans('hams/labels.previous_page') }}</a>@endif
         @if ($labels->nextPageUrl())<a href="{{ $labels->nextPageUrl() }}">{{ trans('hams/labels.next_page') }}</a>@endif
         <a href="{{ route('hams.assets.labels') }}">{{ trans('hams/labels.back') }}</a>
         <button type="button" data-print>{{ trans('hams/labels.print') }}</button>
     </header>
     <main class="scroll">
-        @foreach ($labels->getCollection()->chunk(24) as $sheet)
-            <div class="sheet">
+        @foreach ($roll ? [$labels->getCollection()] : $labels->getCollection()->chunk(24) as $sheet)
+            <div class="{{ $roll ? 'roll' : 'sheet' }}">
                 @foreach ($sheet as $label)
                     <div class="label">{!! $qr($label->id) !!}<div><strong>{{ $label->name ?: ($label->type ?: $label->model) }}</strong><span>{{ $label->room ? trans('hams/labels.room', ['room' => $label->room]) : trans('hams/labels.no_room') }}</span><b>{{ $label->asset_tag }}</b></div></div>
                 @endforeach
@@ -43,7 +55,8 @@
     </main>
     <script>
         document.querySelector("[data-print]").addEventListener("click", () => {
-            fetch(@json(route('hams.assets.labels.printed')), { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-TOKEN": @json(csrf_token()) }, body: JSON.stringify({ ids: @json($labels->getCollection()->pluck('id')) }) });
+            const ids = @json($labels->getCollection()->pluck('id')->filter()->values());
+            if (ids.length) fetch(@json(route('hams.assets.labels.printed')), { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-TOKEN": @json(csrf_token()) }, body: JSON.stringify({ ids }) });
             window.print();
         });
     </script>
