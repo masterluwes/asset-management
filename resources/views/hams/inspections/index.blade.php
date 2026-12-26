@@ -21,7 +21,8 @@
             <h1>{{ trans('hams/inspections.title') }}</h1>
             <p>{{ $nothingToInspect ? trans('hams/inspections.no_assets_yet') : ($dueTotal ? trans_choice('hams/inspections.due_total', $dueTotal, ['count' => $dueTotal]).($overdue ? ', '.trans('hams/inspections.due_overdue', ['count' => $overdue]) : '') : trans('hams/inspections.no_rooms_due')) }}
                 &middot; {{ trans_choice('hams/inspections.every_days', $property->hams_inspection_interval_days, ['count' => $property->hams_inspection_interval_days]) }}
-                @if ($isAdmin)<button type="button" class="text-button" data-opens="inspection-schedule">{{ trans('hams/inspections.change') }}<span class="sr-only"> {{ trans('hams/inspections.schedule') }}</span></button> &middot; <a href="{{ route('hams.inspections.rounds') }}">{{ trans('hams/inspections.rounds') }}</a>@endif</p>
+                @if ($isAdmin)<button type="button" class="text-button" data-opens="inspection-schedule">{{ trans('hams/inspections.change') }}<span class="sr-only"> {{ trans('hams/inspections.schedule') }}</span></button> &middot; <a href="{{ route('hams.inspections.rounds') }}">{{ trans('hams/inspections.rounds') }}</a>@endif
+                &middot; <a href="{{ route('hams.inspections.sheets') }}">{{ trans('hams/reports.sheets') }}</a></p>
         </div>
         @if ($floors->isNotEmpty())
             <form method="GET" action="{{ route('hams.inspections.index') }}" class="room-search" role="search">

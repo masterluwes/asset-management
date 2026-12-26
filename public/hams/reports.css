@@ -1,0 +1,44 @@
+/* Value and warranties, and the lists and forms to print. */
+.day-tiles div { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--surface-radius); background: var(--paper); box-shadow: var(--shadow); }
+.day-tiles .money { font-size: 28px; }
+.report-table { width: 100%; border-collapse: collapse; }
+.report-table :is(th, td) { padding: 12px; border-bottom: 1px solid var(--line); font-size: 15px; text-align: left; vertical-align: middle; }
+.report-table thead th { background: #f8f9fb; color: var(--muted); font-size: 14px; font-weight: 600; }
+.report-table tbody th { font-weight: 600; }
+.report-table tfoot :is(th, td) { border-bottom: 0; font-weight: 700; }
+.report-table small { display: block; color: var(--muted); font-size: 14px; font-weight: 400; }
+.report-table td { font-variant-numeric: tabular-nums; }
+.report-table :is(th, td):first-child { padding-left: 20px; }
+.property-dashboard .report-table :is(th, td):not(:first-child) { text-align: right; }
+.property-dashboard .report-table :is(th, td):last-child { padding-right: 20px; }
+.day-list li > span small { text-align: right; }
+.sheet-choices { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; padding: 16px 20px; }
+.sheet-choices label { margin: 0; font-size: 14px; font-weight: 600; }
+.sheet-choices select { display: block; min-width: 200px; min-height: 44px; margin-top: 6px; }
+.sheet-choices .button { min-height: 44px; }
+.sheet-choices p { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 14px; }
+.sheet-box { display: block; width: 20px; height: 20px; border: 1.5px solid #555; border-radius: 3px; }
+.sheet-note { width: 34%; border-left: 1px solid var(--line); }
+.sheet-sign { display: flex; gap: 40px; padding: 56px 20px 18px; }
+.sheet-sign p { flex: 1; margin: 0; padding-top: 8px; border-top: 1px solid #555; }
+.sheet-sign small { display: block; color: var(--muted); font-size: 14px; }
+@media (max-width: 767px) {
+  .panel:has(> .report-table) { overflow-x: auto; }
+  .report-table :is(th, td) { padding: 10px; }
+  .sheet-choices label, .sheet-choices .button { flex: 1 1 100%; justify-content: center; }
+}
+@media print { .sheet-choices { display: none; } .sheet-form { break-after: page; break-inside: auto; border: 0; } .page-head { margin: 0 0 10px; } .sheet-form ~ .sheet-form { margin-top: 0; } }
+/* The shared table styles stack cells on a phone and set headings in capitals; here a row stays one row. */
+.panel .report-table { display: table; }
+.panel .report-table thead { display: table-header-group; }
+.panel .report-table tbody { display: table-row-group; }
+.panel .report-table tfoot { display: table-footer-group; }
+.panel .report-table tr { display: table-row; }
+.panel .report-table :is(th, td) { display: table-cell; width: auto; text-transform: none; letter-spacing: 0; }
+.report-table tbody th, .report-table tfoot th { background: none; color: var(--ink); }
+@media (max-width: 767px) {
+  .report-table { min-width: 560px; }
+  .day-tiles .money { font-size: 20px; }
+  .sheet-choices label { justify-content: stretch; }
+  .sheet-choices select { width: 100%; max-width: none; }
+}

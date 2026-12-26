@@ -10,12 +10,12 @@
 .room-asset-name a, .room-asset-name strong { font-size: 15px; font-weight: 600; }
 .room-asset-name a { color: var(--ink); }
 .room-asset-name a:hover { color: var(--purple); text-decoration: underline; }
-.room-asset-name small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
+.room-asset-name small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; }
 .room-assets .asset-tag { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 .room-asset-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 14px; color: var(--muted); font-size: 14px; }
 .room-assets .room-to-add, .room-assets .room-none { grid-template-columns: minmax(0, 1fr) auto; }
 .room-none strong { color: var(--muted); }
-.room-extra, .own-badge { padding: 2px 9px; border-radius: 6px; background: var(--lavender); color: #34406a; font-size: 13px; font-weight: 600; }
+.room-extra, .own-badge { padding: 2px 9px; border-radius: 6px; background: var(--lavender); color: #34406a; font-size: 14px; font-weight: 600; }
 .room-problems { margin-top: 4px; color: var(--muted); font-size: 15px; }
 .room-problems li + li { margin-top: 4px; }
 .room-problems a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
@@ -130,7 +130,7 @@
 .fill-floor > summary small { margin-left: auto; color: var(--muted); font-size: 14px; font-weight: 400; }
 .fill-floor .room-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); padding: 0 20px 14px; }
 .fill-floor .room-choice { min-height: 44px; font-size: 15px; }
-.fill-floor .room-choice small { color: var(--muted); font-size: 13px; }
+.fill-floor .room-choice small { color: var(--muted); font-size: 14px; }
 .fill-floor .fill-all { padding: 0 20px; }
 .fill-floor input[type="checkbox"], [data-whole-floor] input { flex: none; width: 20px; height: 20px; }
 .fill-touched { display: block; color: #804610 !important; }
@@ -157,7 +157,7 @@
 .room-first-pick a.button { margin-left: auto; }
 .room-usual { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .room-usual .button { min-height: 44px; }
-.room-usual small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.room-usual small { color: var(--muted); font-size: 14px; font-weight: 400; }
 .room-done { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border-radius: 8px; background: #edf6f0; color: #1c5a3b; font-size: 14px; }
 .register-panel.register-wide { max-width: none; }
 .register-main { display: grid; gap: 18px; min-width: 0; }

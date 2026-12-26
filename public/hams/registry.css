@@ -20,7 +20,7 @@
 .registry-table { width: 100%; border-collapse: collapse; }
 .registry-table th { padding: 10px 12px; border-block: 1px solid var(--line); background: #f8f9fb; color: var(--muted); font-size: 14px; font-weight: 600; text-align: left; white-space: nowrap; }
 .registry-table th a { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; color: inherit; }
-.registry-table th a i { color: #a3abc2; font-size: 12px; }
+.registry-table th a i { color: #a3abc2; font-size: 14px; }
 .registry-table th[aria-sort] a, .registry-table th[aria-sort] a i { color: var(--ink); }
 .registry-table td { padding: 12px; border-bottom: 1px solid var(--line); font-size: 15px; vertical-align: middle; overflow-wrap: break-word; }
 .registry-table :is(th, td):first-child { padding-left: 18px; }

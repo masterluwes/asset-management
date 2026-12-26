@@ -138,6 +138,8 @@
     var missing = item.querySelector(".result-missing input").checked;
     item.querySelector(".reasons").hidden = missing;
     note.hidden = !missing && !other;
+    // A missing asset has nothing to photograph.
+    item.querySelector("[data-photo]").hidden = missing;
   }
   items.forEach(showReasons);
   // Scanning a label goes to that asset in this list instead of leaving it.
@@ -164,6 +166,45 @@
     showReasons(item);
     if (!chip.dataset.reason) note.focus();
     saveDraft();
+  });
+
+  // Photos are made smaller on the phone and sent at once, so weak hotel wifi only carries a small file.
+  function smaller(file) {
+    return createImageBitmap(file).then(function (image) {
+      var scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.round(image.width * scale);
+      canvas.height = Math.round(image.height * scale);
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      return new Promise(function (done) { canvas.toBlob(function (blob) { done(blob || file); }, "image/jpeg", 0.8); });
+    }).catch(function () { return file; });
+  }
+  form.querySelectorAll("[data-photo]").forEach(function (box) {
+    var input = box.querySelector("input");
+    var text = box.querySelector("[data-photo-text]");
+    var status = box.querySelector("[data-photo-status]");
+    input.addEventListener("change", function (event) {
+      event.stopPropagation();
+      if (!input.files.length) return;
+      status.textContent = text.dataset.sending;
+      smaller(input.files[0]).then(function (photo) {
+        var data = new FormData();
+        data.append("photo", photo, "photo.jpg");
+        data.append("_token", form.querySelector("[name=_token]").value);
+        return fetch(box.dataset.photo, { method: "POST", body: data, headers: { Accept: "application/json" } });
+      }).then(function (response) {
+        if (!response.ok) throw new Error();
+        return response.json();
+      }).then(function (saved) {
+        // A refused photo also answers with status 200.
+        if (!saved.url) throw new Error();
+        var link = box.querySelector("a");
+        link.href = link.querySelector("img").src = saved.url;
+        link.hidden = false;
+        text.textContent = text.dataset.again;
+        status.textContent = "";
+      }).catch(function () { status.textContent = text.dataset.failed; }).finally(function () { input.value = ""; });
+    });
   });
 
   function saveDraft() {

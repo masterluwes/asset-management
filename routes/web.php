@@ -1255,6 +1255,7 @@ Route::middleware(['auth'])->prefix('asset-registry/{asset}/files')->where(['ass
         Route::post('/', 'store')->middleware('throttle:30,60')->name('files.store');
         Route::get('{file}', 'download')->name('files.download');
     });
+Route::middleware(['auth'])->get('asset-registry/value', [\App\Http\Controllers\HamsReportController::class, 'value'])->name('hams.assets.value');
 Route::middleware(['auth'])->get('room-assets', [\App\Http\Controllers\HamsAssetController::class, 'rooms'])
     ->name('hams.assets.rooms');
 
@@ -1269,6 +1270,8 @@ Route::middleware(['auth'])->prefix('inspections')->name('hams.inspections.')
         Route::post('rooms/{room}', 'open')->where('room', '[0-9]{1,18}')->name('open');
         Route::get('checklists/{checklist}', 'checklist')->where('checklist', '[0-9]{1,18}')->name('checklist');
         Route::post('checklists/{checklist}', 'submit')->where('checklist', '[0-9]{1,18}')->name('submit');
+        Route::post('checklists/{checklist}/photo/{asset}', 'photo')->where(['checklist' => '[0-9]{1,18}', 'asset' => '[0-9]{1,18}'])->middleware('throttle:120,60')->name('photo');
+        Route::get('print', [\App\Http\Controllers\HamsReportController::class, 'sheets'])->name('sheets');
         Route::get('checklists/{checklist}/add', [\App\Http\Controllers\HamsFoundAssetController::class, 'create'])->where('checklist', '[0-9]{1,18}')->name('add');
         Route::post('checklists/{checklist}/add', [\App\Http\Controllers\HamsFoundAssetController::class, 'store'])->where('checklist', '[0-9]{1,18}')->name('add.store');
         Route::get('checklists/{checklist}/added/{found}', [\App\Http\Controllers\HamsFoundAssetController::class, 'added'])->where(['checklist' => '[0-9]{1,18}', 'found' => '[0-9]{1,18}'])->name('added');

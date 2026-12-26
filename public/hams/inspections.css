@@ -182,3 +182,15 @@
 .round-people label:has(:focus-visible) {outline:2px solid var(--purple);outline-offset:2px}
 .rounds-save {display:flex;justify-content:flex-end;gap:10px;padding:16px 20px}
 @media(max-width:767px) {.rounds fieldset {grid-template-columns:minmax(0,1fr)} .rounds-save .button {flex:1;justify-content:center;min-height:48px}}
+
+/* A photo of what is wrong. */
+.result-photo {display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:10px}
+.result-photo[hidden],.result-photo a[hidden] {display:none}
+.result-photo label.button {min-height:44px;margin:0;cursor:pointer}
+.result-photo label.button:focus-within {outline:3px solid var(--purple);outline-offset:2px}
+.result-photo img,.recorded-result .problem-photo img {display:block;border-radius:8px;object-fit:cover}
+.result-photo small {font-size:14px}
+.signatures {display:none}
+@media print {.signatures {display:flex;gap:40px;margin-top:60px} .signatures p {flex:1;padding-top:8px;border-top:1px solid #000}}
+.result-badge {justify-self:start}
+@media print {.correct-form {display:none}}

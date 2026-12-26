@@ -79,7 +79,7 @@ class HamsAssetRecordController extends Controller
      *
      * @return array{amount: float, used: int, months: int}|null
      */
-    private static function currentValue(object $asset): ?array
+    public static function currentValue(object $asset): ?array
     {
         if (! $asset->purchase_date || $asset->purchase_cost === null || ! $asset->hams_useful_life_years) {
             return null;

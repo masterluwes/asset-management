@@ -666,6 +666,11 @@ class HamsAssetController extends Controller
         return $name;
     }
 
+    public static function photoUrl(string $name): string
+    {
+        return Storage::disk('public')->url(FileStorage::Assets->publicPath().$name);
+    }
+
     /** The property's supplier names, suggested on the asset forms. */
     public static function supplierNames(int $property)
     {

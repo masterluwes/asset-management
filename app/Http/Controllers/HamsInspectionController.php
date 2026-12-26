@@ -10,6 +10,7 @@ use App\Http\Traits\ResolvesHamsProperty;
 use App\Models\Location;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -153,6 +154,7 @@ class HamsInspectionController extends Controller
             'room' => $room,
             // In the order one walks through a room; the same things in one place are told apart as "1 of 2".
             'areas' => self::numbered($assets)->groupBy('area')->sortBy(fn ($group, string $area) => HamsRoomContents::areaOrder($area ?: null)),
+            'photos' => json_decode((string) $checklist->photos, true) ?: [],
             'conditions' => self::latestConditions($property)->whereIn('r.asset_id', $assets->pluck('id'))->get()->keyBy('asset_id'),
             'canAdd' => self::canAddAssets($property),
             'correcting' => $checklist->corrects_id ? DB::table('hams_inspections')->where('id', $checklist->corrects_id)->first(['submitted_at']) : null,
@@ -187,6 +189,23 @@ class HamsInspectionController extends Controller
     protected static function canAddAssets(int $property): bool
     {
         return auth()->user()->hamsCan('manage_assets') || DB::table('companies')->where('id', $property)->value('hams_staff_add_assets');
+    }
+
+    /** A photo of a problem, sent as soon as it is taken so a long inspection never loses it; a new one replaces it. */
+    public function photo(Request $request, int $checklist, int $asset): JsonResponse
+    {
+        $checklist = $this->ownChecklist($this->propertyFor('inspect_rooms'), $checklist);
+        abort_unless(in_array($asset, json_decode($checklist->asset_ids, true), true), 404);
+        abort_if(DB::table('hams_inspections')->where('checklist_id', $checklist->id)->exists(), 409);
+        $request->validate(['photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.HamsAssetController::PHOTO_KB]],
+            ['photo.*' => trans('hams/inspections.photo_failed')]);
+        $name = HamsAssetController::savePhoto($request->file('photo')->get(), $request->file('photo')->extension());
+        DB::transaction(function () use ($checklist, $asset, $name) {
+            $photos = json_decode((string) DB::table('hams_room_checklists')->where('id', $checklist->id)->lockForUpdate()->value('photos'), true) ?: [];
+            DB::table('hams_room_checklists')->where('id', $checklist->id)->update(['photos' => json_encode([$asset => $name] + $photos)]);
+        });
+
+        return response()->json(['url' => HamsAssetController::photoUrl($name)]);
     }
 
     /**
@@ -233,7 +252,8 @@ class HamsInspectionController extends Controller
         $user = auth()->user();
         $assets = $this->assetQuery($property)->whereIn('assets.id', $loaded)->get()->keyBy('id');
         try {
-            DB::transaction(function () use ($checklist, $property, $user, $loaded, $validated, $assets, $room) {
+            $photos = json_decode((string) $checklist->photos, true) ?: [];
+            DB::transaction(function () use ($checklist, $property, $user, $loaded, $validated, $assets, $room, $photos) {
                 $now = now();
                 $inspection = DB::table('hams_inspections')->insertGetId([
                     'company_id' => $property,
@@ -251,6 +271,7 @@ class HamsInspectionController extends Controller
                     'asset_id' => $id,
                     'result' => $validated['results'][$id],
                     'note' => $validated['notes'][$id] ?? null,
+                    'photo' => $validated['results'][$id] === 'working' ? null : ($photos[$id] ?? null),
                     'asset_tag' => $assets[$id]->asset_tag,
                     'model_name' => $assets[$id]->model,
                     'room_number' => $room->hams_room_number,
@@ -370,7 +391,7 @@ class HamsInspectionController extends Controller
             // Repaired after that inspection: its Defective or Missing no longer counts.
             ->leftJoinSub(HamsRepairs::closed($property), 'closed', 'closed.asset_id', '=', 'r.asset_id')
             ->select(['r.asset_id', DB::raw("CASE WHEN {$p}r.result <> 'working' AND {$p}closed.closed_at >= {$p}i.submitted_at THEN 'repaired' ELSE {$p}r.result END as ".DB::getQueryGrammar()->wrap('condition')),
-                'r.note as condition_note', 'i.submitted_at as condition_at', 'i.inspector_name as condition_by', 'i.id as condition_inspection']);
+                'r.note as condition_note', 'r.photo as condition_photo', 'i.submitted_at as condition_at', 'i.inspector_name as condition_by', 'i.id as condition_inspection']);
     }
 
     /**
@@ -384,8 +405,13 @@ class HamsInspectionController extends Controller
     private function newChecklist(int $property, int $room, ?int $corrects = null): int
     {
         $user = auth()->user();
+        // The phone brings the answers of an unsent checklist back for a day, so its photos come along; a correction starts with the first ones.
+        $photos = $corrects ? json_encode(DB::table('hams_inspection_results')->where('inspection_id', $corrects)->whereNotNull('photo')->pluck('photo', 'asset_id'))
+            : DB::table('hams_room_checklists')->where('room_id', $room)->where('opened_by', $user->id)->where('opened_at', '>', now()->subDay())
+                ->whereNotIn('id', DB::table('hams_inspections')->where('room_id', $room)->select('checklist_id'))->orderByDesc('id')->value('photos');
 
         return DB::table('hams_room_checklists')->insertGetId([
+            'photos' => $photos,
             'company_id' => $property,
             'room_id' => $room,
             'opened_by' => $user->id,
@@ -498,7 +524,7 @@ class HamsInspectionController extends Controller
             ->get();
     }
 
-    protected function assetQuery(int $property): QueryBuilder
+    public static function assetQuery(int $property): QueryBuilder
     {
         $prefix = DB::getTablePrefix();
 

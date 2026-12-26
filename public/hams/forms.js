@@ -312,6 +312,7 @@
         listenForDialogs();
         listenForLeaving();
         document.addEventListener("submit", onSubmit);
+        document.querySelectorAll("[data-print]").forEach((button) => button.addEventListener("click", () => print()));
         addEventListener("online", showConnection);
         addEventListener("offline", showConnection);
         // A page brought back with the Back button gets its buttons back.

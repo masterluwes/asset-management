@@ -30,7 +30,7 @@
 .day-floors a { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 13px 20px; color: var(--ink); font-size: 15px; }
 .day-floors a[href]:hover { background: #f6f7fc; text-decoration: none; }
 .day-floors span { color: var(--muted); font-variant-numeric: tabular-nums; }
-.new-mark { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 20px; background: var(--lavender); color: var(--purple); font-size: 13px; font-weight: 600; }
+.new-mark { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 20px; background: var(--lavender); color: var(--purple); font-size: 14px; font-weight: 600; }
 .registry-table .registry-action { width: 150px; text-align: right; }
 .registry-action .button { min-height: 40px; white-space: nowrap; }
 

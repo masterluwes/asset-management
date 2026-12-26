@@ -25,8 +25,10 @@ class HamsRepairs
     public static function columns(): array
     {
         return ['latest.condition', 'latest.condition_at', 'latest.condition_note', 'latest.condition_by', 'latest.condition_inspection',
-            'fix.problem', 'fix.urgent', 'fix.room_blocked', 'fix.photo as problem_photo', 'fix.reported_at', 'fix.reported_by_name', 'fix.sent_at', 'fix.sent_by_name',
+            'fix.problem', 'fix.urgent', 'fix.room_blocked',  'fix.reported_at', 'fix.reported_by_name', 'fix.sent_at', 'fix.sent_by_name',
             'fix.started_at', 'fix.started_by_name', 'fix.fixed_at', 'fix.fixed_by_name', 'fix.fixed_note',
+            // The photo of the report, else the one from the inspection.
+            DB::raw('COALESCE('.DB::getTablePrefix().'fix.photo, '.DB::getTablePrefix().'latest.condition_photo) as problem_photo'),
             DB::raw(self::state().' as state'), DB::raw(self::since().' as since')];
     }
 

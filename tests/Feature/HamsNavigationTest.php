@@ -44,7 +44,7 @@ class HamsNavigationTest extends TestCase
     {
         $property = Company::factory()->create(['property_code' => 'HBH']);
 
-        $this->assertSame(['calendar', 'profile', 'locations', 'departments', 'assets', 'inspections', 'users', 'activity'], $this->menuLinks($this->member('Property Admin', $property)));
+        $this->assertSame(['calendar', 'profile', 'locations', 'departments', 'assets', 'inspections', 'users', 'reports', 'activity'], $this->menuLinks($this->member('Property Admin', $property)));
         $this->assertSame(['calendar', 'profile', 'locations', 'roomAssets', 'inspections', 'activity'], $this->menuLinks($this->member('Staff', $property)));
         $this->assertSame(['calendar', 'profile', 'locations', 'activity'], $this->menuLinks($this->member('Maintenance Personnel', $property)));
         $this->assertSame(['profile', 'properties', 'provisioning', 'admins', 'assetTypes', 'audit'], $this->menuLinks($this->member('Super Admin')));
