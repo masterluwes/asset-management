@@ -104,6 +104,8 @@ class HamsAssetController extends Controller
             'old_label' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:2000'],
             ...$details,
+            // A cost alone gives no current value. Older assets can still be edited without it.
+            'useful_life_years' => ['required_with:purchase_cost', ...$details['useful_life_years']],
         ], array_map('trans', self::MESSAGES + ['room_ids.*' => 'hams/assets.room_invalid', 'department_id.*' => 'hams/departments.invalid']), $specNames);
         $rooms = $this->chosenRooms($property, $data['room_ids']);
         if (count($rooms) > 1 && (($data['serial'] ?? '') !== '' || ($data['old_label'] ?? '') !== '')) {
@@ -477,6 +479,8 @@ class HamsAssetController extends Controller
         'model_id.*' => 'hams/assets.model_invalid',
         'category_id.*' => 'hams/assets.category_invalid',
         'purchase_date.required' => 'hams/assets.purchase_date_required',
+        'useful_life_years.required_with' => 'hams/assets.useful_life_required',
+        'useful_life_years.*' => 'hams/assets.useful_life_invalid',
         'photo.*' => 'hams/assets.photo_invalid',
         'installed_on.after_or_equal' => 'hams/assets.installed_before_purchase',
         'status_id.*' => 'hams/assets.status_invalid',
@@ -510,6 +514,7 @@ class HamsAssetController extends Controller
             'model_id' => [...self::modelRule(), Rule::exists('models', 'id')->where('category_id', $category)],
             'purchase_date' => [$purchaseDateRequired ? 'required' : 'nullable', 'date_format:Y-m-d', 'before_or_equal:'.HamsTime::today()],
             'purchase_cost' => ['nullable', 'numeric', 'gte:0', 'max:99999999999999999.99'],
+            'useful_life_years' => ['nullable', 'integer', 'between:1,50'],
             'supplier' => ['nullable', 'string', 'max:255'],
             'warranty_months' => ['nullable', 'integer', 'between:0,240'],
             'order_number' => ['nullable', 'string', 'max:191'],
@@ -575,6 +580,7 @@ class HamsAssetController extends Controller
         $columns = [
             'purchase_date' => $blank('purchase_date') ? null : $data['purchase_date'],
             'purchase_cost' => $blank('purchase_cost') ? null : $data['purchase_cost'],
+            'hams_useful_life_years' => $blank('useful_life_years') ? null : (int) $data['useful_life_years'],
             'warranty_months' => $blank('warranty_months') ? null : (int) $data['warranty_months'],
             'supplier_id' => $supplier ? (int) $supplier : null,
             'order_number' => $blank('order_number') ? null : $data['order_number'],

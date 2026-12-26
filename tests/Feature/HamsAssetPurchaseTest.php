@@ -81,7 +81,7 @@ class HamsAssetPurchaseTest extends TestCase
     {
         $this->get('/asset-registry/register')->assertOk()
             ->assertSeeInOrder(['What is it', 'Category', 'Model', 'Where and who', 'Department', 'Purchase', 'Purchase date', 'Date installed', 'Order number', 'Photo']);
-        $this->register(['purchase_cost' => ' 1250.5 ', 'supplier' => ' Carrier PH ', 'warranty_months' => '24',
+        $this->register(['purchase_cost' => ' 1250.5 ', 'useful_life_years' => '5', 'supplier' => ' Carrier PH ', 'warranty_months' => '24',
             'order_number' => ' PO-7781 ', 'installed_on' => '2026-03-20'])->assertSessionHasNoErrors();
         $asset = (int) DB::table('assets')->value('id');
         $supplier = (int) DB::table('suppliers')->where('name', 'Carrier PH')->where('hams_company_id', $this->property)->value('id');
@@ -94,7 +94,7 @@ class HamsAssetPurchaseTest extends TestCase
         $this->get("/asset-registry/$asset/edit")->assertSee('value="Carrier PH"', false)->assertSee('<option value="Carrier PH">', false);
         $this->patch("/asset-registry/$asset", ['model_id' => $this->model, 'category_id' => DB::table('models')->where('id', $this->model)->value('category_id'),
             'status_id' => DB::table('assets')->value('status_id'), 'department_id' => $this->department, 'purchase_cost' => '0',
-            'supplier' => 'carrier ph', 'warranty_months' => '', 'purchase_date' => '2026-03-15', 'order_number' => 'PO-7781',
+            'useful_life_years' => '5', 'supplier' => 'carrier ph', 'warranty_months' => '', 'purchase_date' => '2026-03-15', 'order_number' => 'PO-7781',
             'installed_on' => '2026-03-21', 'version' => $this->version($asset)])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('assets', ['id' => $asset, 'purchase_cost' => 0, 'supplier_id' => $supplier, 'warranty_months' => null]);
         $this->assertSame(1, DB::table('suppliers')->count());
@@ -113,6 +113,7 @@ class HamsAssetPurchaseTest extends TestCase
         foreach ([
             ['purchase_date' => HamsTime::local(now()->addDay())->toDateString()], ['purchase_date' => '15/03/2026'],
             ['purchase_cost' => '-1'], ['purchase_cost' => 'ten'],
+            ['useful_life_years' => '0'], ['useful_life_years' => '51'], ['useful_life_years' => '2.5'],
             ['warranty_months' => '241'], ['warranty_months' => '1.5'],
             ['supplier' => str_repeat('x', 256)], ['order_number' => str_repeat('x', 192)],
             ['installed_on' => HamsTime::local(now()->addDay())->toDateString()],
@@ -131,6 +132,37 @@ class HamsAssetPurchaseTest extends TestCase
         $this->patch("/asset-registry/$asset", ['model_id' => $this->model, 'category_id' => DB::table('models')->where('id', $this->model)->value('category_id'),
             'status_id' => DB::table('assets')->value('status_id'), 'purchase_date' => '', 'version' => $this->version($asset)])
             ->assertSessionHasErrors('purchase_date');
+    }
+
+    public function test_the_useful_life_entered_when_registering_gives_the_current_value()
+    {
+        $this->travelTo('2026-12-26 04:00:00');
+        $this->get('/asset-registry/register')->assertSeeInOrder(['Cost (', 'Useful life (years)', 'Order number']);
+        // A cost needs a useful life, or its value could never be worked out.
+        $this->register(['purchase_cost' => '32000'])->assertSessionHasErrors(['useful_life_years' => 'Enter how many years it will be used, so its current value can be worked out.']);
+        $this->assertSame(0, DB::table('assets')->count());
+
+        $this->register(['purchase_cost' => '32000', 'useful_life_years' => '5'])->assertSessionHasNoErrors();
+        $asset = (int) DB::table('assets')->value('id');
+        $this->assertDatabaseHas('assets', ['id' => $asset, 'hams_useful_life_years' => 5]);
+        $this->get("/asset-registry/$asset")->assertSeeInOrder(['Useful life', '5 years', 'Current value', '27,200.00', '9 of 60 months used']);
+
+        $save = fn (array $changes) => $this->patch("/asset-registry/$asset", $changes + ['model_id' => $this->model, 'department_id' => $this->department,
+            'category_id' => DB::table('models')->where('id', $this->model)->value('category_id'), 'status_id' => DB::table('assets')->value('status_id'),
+            'purchase_date' => '2026-03-15', 'purchase_cost' => '32000', 'version' => $this->version($asset)])->assertSessionHasNoErrors();
+        $save(['useful_life_years' => '10']);
+        $history = json_decode(DB::table('hams_asset_history')->where('action', 'updated')->value('changes'), true);
+        $this->assertEquals(['Useful life (years)' => ['old' => '5', 'new' => '10']], $history);
+
+        // A month counts once it is complete, and the value stops at zero.
+        foreach (['2026-04-14' => ['32,000.00', '0 of 120'], '2026-04-15' => ['31,733.33', '1 of 120'], '2040-01-01' => ['0.00', '120 of 120']] as $day => $shown) {
+            $this->travelTo($day.' 04:00:00');
+            $this->get("/asset-registry/$asset")->assertSeeInOrder(['Current value', $shown[0], $shown[1].' months used']);
+        }
+
+        // An older asset can still be saved without it; the page then says it is missing and shows no value.
+        $save(['useful_life_years' => '']);
+        $this->get("/asset-registry/$asset")->assertDontSee('Current value')->assertSeeInOrder(['missing', 'Useful life']);
     }
 
     public function test_the_photo_is_saved_shown_and_replaced()

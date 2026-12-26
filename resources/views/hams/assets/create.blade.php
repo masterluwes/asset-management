@@ -5,7 +5,7 @@
 @section('page')
     @php
         // Errors shown beside their field are not repeated in the banner; forms.js already sums them up at the top.
-        $besideFields = ['category_id', 'model_id', 'department_id', 'room_ids', 'serial', 'purchase_date', 'installed_on', 'purchase_cost',
+        $besideFields = ['category_id', 'model_id', 'department_id', 'room_ids', 'serial', 'purchase_date', 'installed_on', 'purchase_cost', 'useful_life_years',
             'order_number', 'supplier', 'warranty_months', 'photo', ...collect($specSets)->collapse()->pluck('db_column')];
         $elsewhere = collect($errors->keys())->diff($besideFields);
     @endphp

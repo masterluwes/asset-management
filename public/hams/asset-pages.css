@@ -88,3 +88,7 @@ details.room-floor > .room-grid { max-height: 260px; overflow: auto; padding: 4p
 @media (max-width: 600px) {
 }
 .asset-table [data-row-link] { white-space: nowrap; overflow-wrap: normal; }
+
+/* Purchase group: the value worked out from the cost, date and useful life. */
+.value-preview { grid-column: 1 / -1; margin: 0; padding: 12px 14px; background: var(--canvas); border: 1px solid var(--line); border-radius: 6px; font-weight: 600; }
+.value-preview:empty { display: none; }

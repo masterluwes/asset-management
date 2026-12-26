@@ -40,6 +40,8 @@
             ...$specs->map(fn ($value) => [$value, 'specs'])->all(),
             trans('hams/assets.purchase_date') => [$asset->purchase_date ? \App\Helpers\HamsTime::day($asset->purchase_date) : null, 'purchase_date'],
             trans('hams/assets.cost') => [$asset->purchase_cost !== null ? trim(($snipeSettings->default_currency ?? '').' '.number_format((float) $asset->purchase_cost, 2)) : null, 'purchase_cost'],
+            trans('hams/assets.useful_life') => [$asset->hams_useful_life_years ? trans_choice('hams/assets.useful_life_value', $asset->hams_useful_life_years) : null, 'useful_life_years'],
+            trans('hams/assets.current_value') => [$value ? trim(($snipeSettings->default_currency ?? '').' '.number_format($value['amount'], 2)) : null, null],
             trans('hams/assets.supplier') => [$asset->supplier, 'supplier'],
             trans('hams/assets.order_number') => [$asset->order_number, 'order_number'],
             trans('hams/assets.warranty') => [$warranty, 'warranty_months'],
@@ -58,10 +60,11 @@
                 </header>
                 {{-- Only what is known; what is missing is one line below instead of a grid of "Not recorded". --}}
                 <dl class="asset-details">
-                    @foreach ($known as $label => $value)
+                    @foreach ($known as $label => $fact)
                         <div @class(['wide' => $label === trans('hams/assets.notes')])>
                             <dt>{{ $label }}</dt>
-                            <dd><span>{{ $value }}</span>
+                            <dd><span>{{ $fact }}</span>
+                                @if ($label === trans('hams/assets.current_value'))<small>{{ trans('hams/assets.value_used', $value) }}</small>@endif
                                 @if ($label === trans('hams/assets.warranty') && $warrantyEnds)<small>{{ $months }}</small><span class="warranty-badge" data-covered="{{ $covered ? 'true' : 'false' }}">{{ trans($covered ? 'hams/assets.still_covered' : 'hams/assets.not_covered') }}</span>@endif
                                 @if ($label === trans('hams/assets.manufacturer') && $supportUrl)<a href="{{ $supportUrl }}" target="_blank" rel="noopener noreferrer">{{ trans('hams/assets.support_site') }}</a>@endif
                             </dd>

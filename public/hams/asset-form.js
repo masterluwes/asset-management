@@ -61,3 +61,31 @@ document.querySelectorAll("[data-rooms-total]").forEach((total) => {
   box.addEventListener("change", count);
   count();
 });
+
+// Purchase group: the value today, by the same sum as HamsAssetRecordController::currentValue(). When registering, a cost
+// also makes the useful life required; the server checks that again.
+document.querySelectorAll("[data-value-preview]").forEach((preview) => {
+  const form = preview.closest("form");
+  const { purchase_date: date, purchase_cost: cost, useful_life_years: life } = form.elements;
+  const money = (amount) => `${preview.dataset.currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`.trim();
+
+  function show() {
+    if (life.hasAttribute("data-needed-with-cost")) life.required = cost.value !== "";
+    const ready = [date, cost, life].every((field) => field.value !== "" && field.validity.valid);
+    if (!ready) {
+      preview.textContent = "";
+      return;
+    }
+    const [year, month, day] = date.value.split("-").map(Number);
+    const [thisYear, thisMonth, today] = date.max.split("-").map(Number);
+    const months = Number(life.value) * 12;
+    const passed = (thisYear - year) * 12 + thisMonth - month - (today < day ? 1 : 0);
+    const used = Math.max(0, Math.min(months, passed));
+    preview.textContent = (used === months ? preview.dataset.done : preview.dataset.text)
+      .replace(":amount", money(Number(cost.value) * (1 - used / months)))
+      .replace(":monthly", money(Number(cost.value) / months));
+  }
+
+  [date, cost, life].forEach((field) => field.addEventListener("input", show));
+  show();
+});

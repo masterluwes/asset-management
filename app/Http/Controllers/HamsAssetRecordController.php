@@ -59,6 +59,7 @@ class HamsAssetRecordController extends Controller
             'specs' => HamsAssetController::specFields($record->model_id)->mapWithKeys(fn ($field) => [$field->name => $record->{$field->db_column}]),
             'photo' => self::photoUrl($record),
             'warrantyEnds' => $warrantyEnds,
+            'value' => self::currentValue($details),
             'version' => $this->version($record),
             'canEdit' => $this->canManageAssets(),
             'canRetire' => auth()->user()->hamsCan('retire_assets'),
@@ -70,6 +71,25 @@ class HamsAssetRecordController extends Controller
             'rooms' => $details->retired ? $this->rooms($property) : collect(),
             'floors' => $details->retired ? $this->floors($property) : collect(),
         ]);
+    }
+
+    /**
+     * What the asset is worth today: its cost goes down by the same amount every full month of its useful life, to zero.
+     * public/hams/asset-form.js shows the same sum while the form is filled in.
+     *
+     * @return array{amount: float, used: int, months: int}|null
+     */
+    private static function currentValue(object $asset): ?array
+    {
+        if (! $asset->purchase_date || $asset->purchase_cost === null || ! $asset->hams_useful_life_years) {
+            return null;
+        }
+        [$bought, $today] = [Carbon::parse($asset->purchase_date), Carbon::parse(HamsTime::today())];
+        $months = (int) $asset->hams_useful_life_years * 12;
+        $passed = ($today->year - $bought->year) * 12 + $today->month - $bought->month - ($today->day < $bought->day ? 1 : 0);
+        $used = max(0, min($months, $passed));
+
+        return ['amount' => round((float) $asset->purchase_cost * (1 - $used / $months), 2), 'used' => $used, 'months' => $months];
     }
 
     /**
@@ -520,6 +540,7 @@ class HamsAssetRecordController extends Controller
             'Notes' => $asset->notes ?: null,
             'Purchase date' => $asset->purchase_date ? substr((string) $asset->purchase_date, 0, 10) : null,
             'Cost' => $asset->purchase_cost !== null ? number_format((float) $asset->purchase_cost, 2, '.', '') : null,
+            'Useful life (years)' => $asset->hams_useful_life_years !== null ? (string) $asset->hams_useful_life_years : null,
             'Supplier' => $asset->supplier_id ? DB::table('suppliers')->where('id', $asset->supplier_id)->value('name') : null,
             'Warranty (months)' => $asset->warranty_months !== null ? (string) $asset->warranty_months : null,
             'Order number' => $asset->order_number ?: null,
@@ -556,7 +577,7 @@ class HamsAssetRecordController extends Controller
                 'assets.model_id', 'assets.status_id', 'assets.location_id', 'models.name as model', 'categories.name as type',
                 'status_labels.name as status', 'status_labels.archived as retired', 'status_labels.deployable', 'status_labels.pending', 'room.hams_room_number as room',
                 'room.name as room_name', 'floor.name as floor', 'assets.hams_department_id', 'departments.name as department',
-                'assets.purchase_date', 'assets.purchase_cost', 'assets.warranty_months', 'suppliers.name as supplier',
+                'assets.purchase_date', 'assets.purchase_cost', 'assets.hams_useful_life_years', 'assets.warranty_months', 'suppliers.name as supplier',
                 'assets.order_number', 'assets.hams_installed_on', 'assets.image', 'models.category_id',
                 'manufacturers.name as manufacturer', 'manufacturers.support_url', 'assets.created_at', 'assets.updated_at',
                 'latest.condition', 'latest.condition_note', 'latest.condition_at', 'latest.condition_by', 'latest.condition_inspection',

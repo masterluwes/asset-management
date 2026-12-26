@@ -3,7 +3,7 @@
 @section('title', trans('hams/assets.edit'))
 @section('crumbs')<a href="{{ route('hams.assets.show', $asset->id) }}">{{ $asset->asset_tag }}</a> / @endsection
 @section('page')
-    @include('hams.partials.top-error', ['beside' => ['category_id', 'model_id', '_snipeit_*', 'name', 'status_id', 'serial', 'old_label', 'notes', 'department_id', 'purchase_date', 'installed_on', 'purchase_cost', 'order_number', 'supplier', 'warranty_months', 'photo']])
+    @include('hams.partials.top-error', ['beside' => ['category_id', 'model_id', '_snipeit_*', 'name', 'status_id', 'serial', 'old_label', 'notes', 'department_id', 'purchase_date', 'installed_on', 'purchase_cost', 'useful_life_years', 'order_number', 'supplier', 'warranty_months', 'photo']])
     <section class="panel register-panel">
         <header class="panel-head"><h2>{{ trans('hams/assets.details') }}</h2></header>
         <form method="post" action="{{ route('hams.assets.update', $asset->id) }}" class="property-fields" enctype="multipart/form-data">
