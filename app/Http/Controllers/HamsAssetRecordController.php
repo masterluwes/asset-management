@@ -264,6 +264,9 @@ class HamsAssetRecordController extends Controller
                 'serial' => ($data['serial'] ?? null) ?: null, 'hams_old_label' => ($data['old_label'] ?? null) ?: null,
                 'notes' => ($data['notes'] ?? null) ?: null,
             ] + HamsAssetController::detailColumns($property, $data, $record->supplier_id ? (int) $record->supplier_id : null));
+            if (array_key_exists('area', $data)) {
+                $record->forceFill(['hams_area' => $data['area'] ?: null]);
+            }
             $oldPhoto = $record->image;
             if ($photo) {
                 $record->image = HamsAssetController::savePhoto($photo->get(), $photo->extension());
@@ -534,6 +537,8 @@ class HamsAssetRecordController extends Controller
             'Model' => DB::table('models')->where('id', $asset->model_id)->value('name'),
             'Status' => DB::table('status_labels')->where('id', $asset->status_id)->value('name'),
             'Department' => $asset->hams_department_id ? DB::table('departments')->where('id', $asset->hams_department_id)->value('name') : null,
+            'Area' => self::areaName($asset->hams_area ?? DB::table('models')->join('categories', 'categories.id', '=', 'models.category_id')
+                ->where('models.id', $asset->model_id)->value('categories.hams_area')),
             'Name' => $asset->name ?: null,
             'Serial' => $asset->serial ?: null,
             'Old label' => $asset->hams_old_label ?: null,
@@ -548,6 +553,12 @@ class HamsAssetRecordController extends Controller
             'Photo' => $asset->image ?: null,
         ] + HamsAssetController::specFields($asset->model_id)
             ->mapWithKeys(fn ($field) => [$field->name => ($asset->{$field->db_column} ?? '') === '' ? null : (string) $asset->{$field->db_column}])->all();
+    }
+
+    /** "Bathroom" for bathroom; null for an asset without an area. */
+    public static function areaName(?string $area): ?string
+    {
+        return $area ? trans('hams/room-classes.areas.'.$area) : null;
     }
 
     /** "Floor · Room", the way the asset lists show a location. */
@@ -579,6 +590,7 @@ class HamsAssetRecordController extends Controller
                 'room.name as room_name', 'floor.name as floor', 'assets.hams_department_id', 'departments.name as department',
                 'assets.purchase_date', 'assets.purchase_cost', 'assets.hams_useful_life_years', 'assets.warranty_months', 'suppliers.name as supplier',
                 'assets.order_number', 'assets.hams_installed_on', 'assets.image', 'models.category_id',
+                'assets.hams_area', 'categories.hams_area as usual_area',
                 'manufacturers.name as manufacturer', 'manufacturers.support_url', 'assets.created_at', 'assets.updated_at',
                 'latest.condition', 'latest.condition_note', 'latest.condition_at', 'latest.condition_by', 'latest.condition_inspection',
             ]);

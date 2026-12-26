@@ -92,19 +92,19 @@ class HamsRoomClassTest extends TestCase
     public function test_room_classes_start_from_the_usual_list_and_hold_models()
     {
         $this->get('/floors-and-rooms')->assertOk()->assertSee('/floors-and-rooms/room-classes');
-        $this->get('/floors-and-rooms/room-classes')->assertOk()->assertSee(['No room classes yet', 'Standard, Executive, 1-bedroom, 2-bedroom']);
-        $this->post('/floors-and-rooms/room-classes/starter')->assertSessionHas('success', '4 room classes added.');
-        $this->post('/floors-and-rooms/room-classes/starter')->assertSessionHas('success', 'All the usual room classes are already here.');
+        $this->get('/floors-and-rooms/room-classes')->assertOk()->assertSee(['No room types yet', 'Standard, Executive, 1-bedroom, 2-bedroom']);
+        $this->post('/floors-and-rooms/room-classes/starter')->assertSessionHas('success', fn ($message) => str_starts_with($message, '4 room types added. Not in the shared asset list yet, so left out: '));
+        $this->post('/floors-and-rooms/room-classes/starter')->assertSessionHas('success', 'All the usual room types are already here.');
 
-        $this->post('/floors-and-rooms/room-classes', ['name' => ' Junior  suite '])->assertSessionHas('success', 'Room class Junior suite added.');
-        $this->post('/floors-and-rooms/room-classes', ['name' => 'executive'])->assertSessionHasErrors(['name' => 'This property already has a room class with this name.']);
+        $this->post('/floors-and-rooms/room-classes', ['name' => ' Junior  suite '])->assertSessionHas('success', 'Room type Junior suite added.');
+        $this->post('/floors-and-rooms/room-classes', ['name' => 'executive'])->assertSessionHasErrors(['name' => 'This property already has a room type with this name.']);
         $executive = (int) DB::table('hams_room_classes')->where('name', 'Executive')->value('id');
         $this->get('/floors-and-rooms/room-classes');
         // A taken name on rename is shown beside that class's rename field, not on the Add field.
         $this->patch("/floors-and-rooms/room-classes/$executive", ['name' => 'Standard', 'renaming' => $executive])->assertSessionHasErrorsIn('rename', 'name');
-        $this->get('/floors-and-rooms/room-classes')->assertSee(['value="Standard"  aria-invalid="true"', 'This property already has a room class with this name.'], false)->assertDontSee('value=""  aria-invalid="true"', false)
+        $this->get('/floors-and-rooms/room-classes')->assertSee(['value="Standard"  aria-invalid="true"', 'This property already has a room type with this name.'], false)->assertDontSee('value=""  aria-invalid="true"', false)
             ->assertSee('<dialog id="rename-class-'.$executive.'"', false)->assertSeeInOrder(['id="rename-class-'.$executive.'"', ' data-open '], false);
-        $this->patch("/floors-and-rooms/room-classes/$executive", ['name' => 'Executive king'])->assertSessionHas('success', 'Room class saved as Executive king.');
+        $this->patch("/floors-and-rooms/room-classes/$executive", ['name' => 'Executive king'])->assertSessionHas('success', 'Room type saved as Executive king.');
 
         $this->post("/floors-and-rooms/room-classes/$executive/items", ['model_id' => $this->aircon, 'quantity' => 1])
             ->assertSessionHas('success', 'Each Executive king room now holds 1 × Daikin Split.');
@@ -123,7 +123,7 @@ class HamsRoomClassTest extends TestCase
 
         // A class no room uses can be removed; one in use cannot.
         $this->room('2', '201', $executive);
-        $this->delete("/floors-and-rooms/room-classes/$executive")->assertSessionHasErrors(['class' => 'Rooms still use Executive king. Give those rooms another class first.']);
+        $this->delete("/floors-and-rooms/room-classes/$executive")->assertSessionHasErrors(['class' => 'Rooms still use Executive king. Give those rooms another type first.']);
         $junior = (int) DB::table('hams_room_classes')->where('name', 'Junior suite')->value('id');
         $this->post("/floors-and-rooms/room-classes/$junior/items", ['model_id' => $this->aircon, 'quantity' => 1]);
         // Removing asks first, and only where no room uses the class.
@@ -181,7 +181,7 @@ class HamsRoomClassTest extends TestCase
         $this->room('2', '203', $standard);
         $this->room('4', '401', $executive);
 
-        $this->get('/asset-registry/register')->assertSee('Register by room class');
+        $this->get('/asset-registry/register')->assertSee('Register by room type');
         $page = $this->get('/asset-registry/register-by-room-class?class='.$executive)->assertOk()
             ->assertSee(['1 × Daikin Split', '1 × Hotel TV', '2 · 2 rooms', '3 · no rooms', '4 · 1 room'])->getContent();
         $this->assertMatchesRegularExpression('/value="'.$this->floors['2'].'"\s+checked/', $page);
@@ -242,11 +242,11 @@ class HamsRoomClassTest extends TestCase
 
         $this->register($executive, ['purchase_date' => ''])->assertSessionHasErrors(['purchase_date' => 'Enter the purchase date. It is needed to work out the asset\'s depreciation.']);
         $this->register($executive, ['department_id' => ''])->assertSessionHasErrors('department_id');
-        $this->register($executive, ['floor_ids' => [$this->floors['3']]])->assertSessionHasErrors(['floor_ids' => 'Tick at least one floor with rooms of this class.']);
+        $this->register($executive, ['floor_ids' => [$this->floors['3']]])->assertSessionHasErrors(['floor_ids' => 'Tick at least one floor with rooms of this type.']);
         $this->register($executive, ['floor_ids' => []])->assertSessionHasErrors('floor_ids');
         // Floors unticked before the error stay unticked.
         $this->assertDoesNotMatchRegularExpression('/value="'.$this->floors['2'].'"\s+checked/', $this->get('/asset-registry/register-by-room-class')->getContent());
-        $this->register($empty)->assertSessionHasErrors(['room_class_id' => 'This room class holds nothing yet. Add models to it on the Room classes page first.']);
+        $this->register($empty)->assertSessionHasErrors(['room_class_id' => 'This room type holds nothing yet. Add models to it on the Room types page first.']);
         $this->register($this->roomClass('Theirs', [$this->aircon => 1], $this->property('MNL')))->assertSessionHasErrors('room_class_id');
 
         $heater = AssetModel::factory()->create(['name' => 'Heater', 'fieldset_id' => null,

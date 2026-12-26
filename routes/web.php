@@ -1121,15 +1121,17 @@ Route::middleware(['auth'])->prefix('floors-and-rooms')->name('hams.locations.')
         Route::post('floors', 'storeFloor')->name('floors.store');
         Route::patch('floors/{floor}', 'updateFloor')->where('floor', '[0-9]{1,18}')->name('floors.update');
         Route::delete('floors/{floor}', 'destroyFloor')->where('floor', '[0-9]{1,18}')->name('floors.destroy');
+        Route::get('rooms/create', 'createRoom')->name('rooms.create');
         Route::post('rooms', 'storeRoom')->name('rooms.store');
         Route::post('rooms/range', 'storeRange')->name('rooms.range');
-        // The range preview is shown at this address, so a refused form there comes back here with its errors.
-        Route::get('rooms/range', 'index');
+        // The range preview is shown at this address too, so a refused form there comes back here with its errors.
+        Route::get('rooms/range', 'createRange')->name('rooms.range.create');
+        Route::post('rooms/type', 'setRoomTypes')->name('rooms.type');
         Route::patch('rooms/{room}', 'updateRoom')->where('room', '[0-9]{1,18}')->name('rooms.update');
         Route::delete('rooms/{room}', 'destroyRoom')->where('room', '[0-9]{1,18}')->name('rooms.destroy');
     });
 
-// Room classes of the property and what each holds (TI2-183).
+// Room types (classes in the code) of the property and what each holds (TI2-183).
 Route::middleware(['auth'])->prefix('floors-and-rooms/room-classes')->name('hams.locations.classes.')
     ->controller(\App\Http\Controllers\HamsRoomClassController::class)->group(function () {
         Route::get('/', 'index')->name('index');
@@ -1138,6 +1140,7 @@ Route::middleware(['auth'])->prefix('floors-and-rooms/room-classes')->name('hams
         Route::patch('{roomClass}', 'update')->where('roomClass', '[0-9]{1,18}')->name('update');
         Route::delete('{roomClass}', 'destroy')->where('roomClass', '[0-9]{1,18}')->name('destroy');
         Route::post('{roomClass}/items', 'setItem')->where('roomClass', '[0-9]{1,18}')->name('items');
+        Route::post('{roomClass}/fill', 'fill')->where('roomClass', '[0-9]{1,18}')->name('fill');
     });
 // Departments of the signed-in Property Admin's property (TI2-180); Snipe-IT's own pages keep /departments.
 Route::middleware(['auth'])->prefix('property-departments')->name('hams.departments.')

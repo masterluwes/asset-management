@@ -4,7 +4,7 @@
         <main id="main" class="property-main">
             @if (session('success'))<p class="feedback" role="status">{{ session('success') }}</p>@endif
             {{-- Errors shown beside their field are not repeated here. --}}
-            @if ($errors->any() && ! $errors->hasAny(['name', 'model_id', 'quantity']))<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+            @if ($errors->any() && ! $errors->hasAny(['name', 'model_id', 'quantity', 'area']))<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
             <div class="page-head">
                 <h1>{{ trans('hams/room-classes.title') }}</h1>
                 <div class="page-actions">
@@ -34,12 +34,29 @@
                                 <h3>{{ trans('hams/room-classes.holds') }}</h3>
                                 @if ($held->isEmpty())
                                     <p>{{ trans('hams/room-classes.holds_nothing') }}</p>
+                                    <form method="post" action="{{ route('hams.locations.classes.fill', $class->id) }}" class="formgrid class-item">
+                                        @csrf
+                                        <label>{{ trans('hams/room-classes.copy') }}
+                                            <select name="new_type_copy" required>
+                                                <option value="">{{ trans('hams/room-classes.choose') }}</option>
+                                                @include('hams.locations.class-copy-options', ['ownClasses' => $choices->except($class->id), 'usualClasses' => $usual, 'copied' => ''])
+                                            </select>
+                                        </label>
+                                        <div><button class="button">{{ trans('hams/room-classes.fill') }}</button></div>
+                                    </form>
                                 @else
-                                    <ul class="room-list">
-                                        @foreach ($held as $item)
-                                            <li>{{ $item->quantity }} × {{ $item->model }} <small>{{ $item->type }}</small></li>
+                                    <div class="area-lists">
+                                        @foreach ($held->groupBy(fn ($item) => $item->area ?? '') as $area => $areaItems)
+                                            <section>
+                                                <h4>{{ $area === '' ? trans('hams/room-classes.area_other') : trans('hams/room-classes.areas.'.$area) }}</h4>
+                                                <ul class="room-list">
+                                                    @foreach ($areaItems as $item)
+                                                        <li>{{ $item->quantity }} × {{ $item->model }}@unless (\Illuminate\Support\Str::contains($item->model, $item->type, true)) <small>{{ $item->type }}</small>@endunless</li>
+                                                    @endforeach
+                                                </ul>
+                                            </section>
                                         @endforeach
-                                    </ul>
+                                    </div>
                                 @endif
                                 <form method="post" action="{{ route('hams.locations.classes.items', $class->id) }}" class="formgrid class-item">
                                     @csrf
@@ -47,15 +64,24 @@
                                     <label>{{ trans('hams/assets.model') }}
                                         <select name="model_id" required @if ($itemsSent && $errors->has('model_id')) aria-invalid="true" @endif>
                                             <option value="">{{ trans('hams/assets.choose_model') }}</option>
-                                            @foreach ($models->groupBy('type') as $type => $choices)
+                                            @foreach ($models->groupBy('type') as $type => $typeModels)
                                                 <optgroup label="{{ $type }}">
-                                                    @foreach ($choices as $choice)
+                                                    @foreach ($typeModels as $choice)
                                                         <option value="{{ $choice->id }}" @selected($itemsSent && (string) old('model_id') === (string) $choice->id)>{{ $choice->name }}</option>
                                                     @endforeach
                                                 </optgroup>
                                             @endforeach
                                         </select>
                                         @if ($itemsSent && $errors->has('model_id'))<span class="error">{{ $errors->first('model_id') }}</span>@endif
+                                    </label>
+                                    <label>{{ trans('hams/room-classes.area') }}
+                                        <select name="area" @if ($itemsSent && $errors->has('area')) aria-invalid="true" @endif>
+                                            <option value="">{{ trans('hams/room-classes.area_usual') }}</option>
+                                            @foreach (\App\Helpers\HamsRoomTypes::AREAS as $area)
+                                                <option value="{{ $area }}" @selected($itemsSent && old('area') === $area)>{{ trans('hams/room-classes.areas.'.$area) }}</option>
+                                            @endforeach
+                                        </select>
+                                        @if ($itemsSent && $errors->has('area'))<span class="error">{{ $errors->first('area') }}</span>@endif
                                     </label>
                                     <label>{{ trans('hams/room-classes.quantity') }}
                                         <input type="number" name="quantity" required min="0" max="{{ \App\Http\Controllers\HamsRoomClassController::MAX_QUANTITY }}"
@@ -92,7 +118,7 @@
                             <div class="empty">
                                 <strong>{{ trans('hams/room-classes.none') }}</strong>
                                 <p>{{ trans('hams/room-classes.none_hint') }}</p>
-                                <p class="room-list">{{ implode(', ', \App\Http\Controllers\HamsRoomClassController::STARTER) }}</p>
+                                <p class="room-list">{{ implode(', ', array_keys(\App\Helpers\HamsRoomTypes::USUAL)) }}</p>
                                 <form method="post" action="{{ route('hams.locations.classes.starter') }}">
                                     @csrf
                                     <button class="button primary">{{ trans('hams/room-classes.starter') }}</button>
@@ -110,6 +136,7 @@
                             <small>{{ trans('hams/room-classes.name_hint') }}</small>
                             @error('name')<span class="error">{{ $message }}</span>@enderror
                         </label>
+                        @include('hams.locations.class-copy', ['sent' => old('renaming') === null, 'ownClasses' => $choices, 'usualClasses' => $usual])
                         <x-hams-dialog-buttons :label="trans('hams/room-classes.add')" />
                     </form>
             </x-hams-dialog>

@@ -84,6 +84,7 @@
                         <div><dt>{{ trans('hams/assets.asset') }}</dt><dd>{{ $asset->name ?: $asset->model }}</dd></div>
                         <div><dt>{{ trans('hams/assets.property') }}</dt><dd>{{ $property->name }}</dd></div>
                         <div><dt>{{ trans('hams/assets.location') }}</dt><dd>{{ $asset->room ? $asset->floor.' · '.$asset->room : trans('hams/assets.not_placed') }}@if ($asset->room && $asset->room_name !== $asset->room)<small>{{ $asset->room_name }}</small>@endif</dd></div>
+                        @if ($areaName = \App\Http\Controllers\HamsAssetRecordController::areaName($asset->hams_area ?? $asset->usual_area))<div><dt>{{ trans('hams/room-classes.area') }}</dt><dd>{{ $areaName }}</dd></div>@endif
                         <div><dt>{{ trans('hams/assets.created') }}</dt><dd>{{ \App\Helpers\HamsTime::dateTime($asset->created_at) }}</dd></div>
                         <div><dt>{{ trans('hams/assets.updated') }}</dt><dd>{{ \App\Helpers\HamsTime::dateTime($asset->updated_at) }}</dd></div>
                     </dl>

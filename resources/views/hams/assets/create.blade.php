@@ -6,7 +6,7 @@
     @php
         // Errors shown beside their field are not repeated in the banner; forms.js already sums them up at the top.
         $besideFields = ['category_id', 'model_id', 'department_id', 'room_ids', 'serial', 'purchase_date', 'installed_on', 'purchase_cost', 'useful_life_years',
-            'order_number', 'supplier', 'warranty_months', 'photo', ...collect($specSets)->collapse()->pluck('db_column')];
+            'order_number', 'supplier', 'warranty_months', 'photo', 'area', ...collect($specSets)->collapse()->pluck('db_column')];
         $elsewhere = collect($errors->keys())->diff($besideFields);
     @endphp
     @if ($elsewhere->isNotEmpty())<p class="feedback error" role="alert">{{ $errors->first($elsewhere->first()) }}</p>@endif
@@ -112,6 +112,7 @@
                             <p>{{ trans('hams/assets.no_rooms') }}</p>
                         @endforelse
                     </fieldset>
+                    @include('hams.assets.area-select')
                     <p class="status-note"><strong>{{ trans('hams/assets.status') }}:</strong> {{ trans('hams/assets.status_new') }}</p>
                 </fieldset>
                 @include('hams.assets.purchase-fields')

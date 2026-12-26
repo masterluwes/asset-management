@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\FileStorage;
+use App\Helpers\HamsRoomTypes;
 use App\Helpers\HamsTime;
 use App\Http\Traits\ResolvesHamsProperty;
 use App\Models\Asset;
@@ -146,6 +147,7 @@ class HamsAssetController extends Controller
                 $this->createAsset($property, [
                     'asset_tag' => $tags[$i], 'model_id' => $data['model_id'], 'status_id' => $status,
                     'hams_department_id' => $data['department_id'], 'location_id' => $room, 'rtd_location_id' => $room,
+                    'hams_area' => ($data['area'] ?? null) ?: null,
                     'name' => ($data['name'] ?? null) ?: null, 'serial' => ($data['serial'] ?? null) ?: null,
                     'hams_old_label' => ($data['old_label'] ?? null) ?: null, 'notes' => ($data['notes'] ?? null) ?: null,
                     // Each asset gets its own copy, so replacing one asset's photo never removes another's.
@@ -232,11 +234,11 @@ class HamsAssetController extends Controller
         }
         $prefixes = $items->mapWithKeys(fn ($item) => [$item->model_id => $this->tagPrefix($property, (int) $data['department_id'], (int) $item->model_id)]);
         // Each room gets every model the class holds, as many as its quantity, in room order.
-        $plan = $rooms->flatMap(fn ($room) => $items->flatMap(fn ($item) => array_fill(0, (int) $item->quantity, ['room' => $room, 'model' => (int) $item->model_id])));
+        $plan = $rooms->flatMap(fn ($room) => $items->flatMap(fn ($item) => array_fill(0, (int) $item->quantity, ['room' => $room, 'model' => (int) $item->model_id, 'area' => $item->area])));
         $tagged = fn (bool $lock) => $this->tagPlan($property, $plan, $prefixes, $lock);
         // Everything the preview showed: each room, model and tag, plus the department and purchase details.
         $fingerprint = fn ($rows) => hash('sha256', json_encode([Arr::only($data, ['room_class_id', 'department_id', 'purchase_date', 'supplier', 'order_number']),
-            $rows->map(fn ($row) => [$row['room']->id, $row['model'], $row['tag']])->all()]));
+            $rows->map(fn ($row) => [$row['room']->id, $row['model'], $row['area'], $row['tag']])->all()]));
         $confirmed = $request->input('confirmed');
 
         // Checked again inside the save, with the tags locked: anything different from the preview (another press of
@@ -253,6 +255,7 @@ class HamsAssetController extends Controller
                 $this->createAsset($property, [
                     'asset_tag' => $row['tag'], 'model_id' => $row['model'], 'status_id' => $status, 'hams_department_id' => $data['department_id'],
                     'location_id' => $row['room']->id, 'rtd_location_id' => $row['room']->id,
+                    'hams_area' => $row['area'],
                 ] + $details[$row['model']]);
             }
 
@@ -301,7 +304,7 @@ class HamsAssetController extends Controller
     /**
      * Gives each planned asset its tag: tags of the same department and type are numbered on from the last one used.
      *
-     * @param  \Illuminate\Support\Collection<int, array{room: object, model: int}>  $plan
+     * @param  \Illuminate\Support\Collection<int, array{room: object, model: int, area: string|null}>  $plan
      * @param  \Illuminate\Support\Collection<int, string>  $prefixes  tag start per model
      */
     private function tagPlan(int $property, \Illuminate\Support\Collection $plan, \Illuminate\Support\Collection $prefixes, bool $lock): \Illuminate\Support\Collection
@@ -485,6 +488,7 @@ class HamsAssetController extends Controller
         'installed_on.after_or_equal' => 'hams/assets.installed_before_purchase',
         'status_id.*' => 'hams/assets.status_invalid',
         'room_id.*' => 'hams/assets.room_invalid',
+        'area.*' => 'hams/room-classes.area_invalid',
     ];
 
     public static function models()
@@ -519,6 +523,7 @@ class HamsAssetController extends Controller
             'warranty_months' => ['nullable', 'integer', 'between:0,240'],
             'order_number' => ['nullable', 'string', 'max:191'],
             'installed_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.HamsTime::today(), ...($request->filled('purchase_date') ? ['after_or_equal:purchase_date'] : [])],
+            'area' => ['nullable', Rule::in(HamsRoomTypes::AREAS)],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::PHOTO_KB],
         ];
         $names = [];
