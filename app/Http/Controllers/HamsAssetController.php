@@ -234,7 +234,7 @@ class HamsAssetController extends Controller
     {
         $property = $this->managedProperty();
         // Up to 500 assets are saved in one request, which can take close to PHP's usual 30 seconds. No limit (0) stays none.
-        if ((int) ini_get('max_execution_time') > 0) {
+        if (in_array((int) ini_get('max_execution_time'), range(1, 119), true)) {
             set_time_limit(120);
         }
         $request->merge(array_map(fn ($value) => is_string($value) ? trim($value) : $value, $request->only('supplier', 'order_number')));
