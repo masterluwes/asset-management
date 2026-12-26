@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\FileStorage;
+use App\Helpers\HamsRepairs;
 use App\Helpers\HamsTime;
 use App\Helpers\Helper;
 use App\Helpers\SecurityLog;
@@ -100,10 +101,10 @@ class HamsAssetRecordController extends Controller
             ->where('assets.id', '!=', $asset->id)->whereNull('assets.deleted_at')
             ->join('status_labels', 'status_labels.id', '=', 'assets.status_id')->where('status_labels.archived', 0)
             ->leftJoin('models', 'models.id', '=', 'assets.model_id')
-            ->leftJoinSub(HamsInspectionController::latestConditions($property), 'latest', 'latest.asset_id', '=', 'assets.id')
+            ->where('assets.hams_mistake', false)->tap(fn ($query) => HamsRepairs::join($query, $property))
             ->get(['assets.id', 'assets.asset_tag', 'assets.name', 'models.name as model', 'status_labels.name as status', 'status_labels.archived as retired',
-                'status_labels.deployable', 'status_labels.pending', 'latest.condition'])
-            ->sortBy(fn ($other) => [in_array($other->condition, ['defective', 'missing'], true) ? 0 : 1, mb_strtolower($other->name ?: (string) $other->model), $other->asset_tag])
+                'status_labels.deployable', 'status_labels.pending', ...HamsRepairs::columns()])
+            ->sortBy(fn ($other) => [$other->state === 'ok' ? 1 : 0, mb_strtolower($other->name ?: (string) $other->model), $other->asset_tag])
             ->values();
     }
 
@@ -216,7 +217,8 @@ class HamsAssetRecordController extends Controller
             'version' => $this->version($record),
             ...HamsAssetController::modelChoices($property),
             'specValues' => $record->getAttributes(),
-            'statuses' => HamsAssetController::statuses()->orderBy('name')->get(['id', 'name']),
+            // Repairs have their own buttons, so only statuses in use are offered, and the one it has now.
+            'statuses' => HamsAssetController::statuses()->where(fn ($query) => $query->where('deployable', 1)->orWhere('id', $record->status_id))->orderBy('name')->get(['id', 'name']),
             'departments' => HamsDepartmentController::choices($property, $record->hams_department_id)->orderBy('name')->get(['id', 'name', 'hams_code', 'hams_active']),
             'suppliers' => HamsAssetController::supplierNames($property),
         ]);
@@ -277,6 +279,9 @@ class HamsAssetRecordController extends Controller
                     Storage::disk('public')->delete(FileStorage::Assets->publicPath().$oldPhoto);
                 }
                 self::record($property, $record->id, 'updated', $changes, null, null);
+                if (isset($changes['Status']) && $changes['Status']['old'] === HamsRepairs::status()?->name) {
+                    HamsRepairs::close($property, $record->id);
+                }
             }
 
             return (bool) $changes;
@@ -371,7 +376,7 @@ class HamsAssetRecordController extends Controller
         $previousStatus = (int) $record->status_id;
         $record->forceFill(['status_id' => $retired->id, 'hams_mistake' => $reason === 'mistake']);
         $this->save($record);
-        // shortcut: no defects module exists yet, so there is no open defect to warn about or close; add both here when it lands.
+        HamsRepairs::close($property, $record->id);
         self::record($property, $record->id, 'retired', [
             'Status' => ['old' => DB::table('status_labels')->where('id', $previousStatus)->value('name'), 'new' => $retired->name],
             'Retired on' => ['old' => null, 'new' => $date],
@@ -582,7 +587,7 @@ class HamsAssetRecordController extends Controller
             ->leftJoin('departments', 'departments.id', '=', 'assets.hams_department_id')
             ->leftJoin('suppliers', 'suppliers.id', '=', 'assets.supplier_id')
             ->leftJoin('manufacturers', 'manufacturers.id', '=', 'models.manufacturer_id')
-            ->leftJoinSub(HamsInspectionController::latestConditions((int) $asset->company_id)->where('r.asset_id', $asset->id), 'latest', 'latest.asset_id', '=', 'assets.id')
+            ->tap(fn ($query) => HamsRepairs::join($query, (int) $asset->company_id))
             ->first([
                 'assets.id', 'assets.asset_tag', 'assets.name', 'assets.serial', 'assets.hams_old_label', 'assets.notes',
                 'assets.model_id', 'assets.status_id', 'assets.location_id', 'models.name as model', 'categories.name as type',
@@ -592,7 +597,7 @@ class HamsAssetRecordController extends Controller
                 'assets.order_number', 'assets.hams_installed_on', 'assets.image', 'models.category_id',
                 'assets.hams_area', 'categories.hams_area as usual_area',
                 'manufacturers.name as manufacturer', 'manufacturers.support_url', 'assets.created_at', 'assets.updated_at',
-                'latest.condition', 'latest.condition_note', 'latest.condition_at', 'latest.condition_by', 'latest.condition_inspection',
+                ...HamsRepairs::columns(),
             ]);
     }
 

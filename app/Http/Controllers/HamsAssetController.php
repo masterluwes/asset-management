@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\FileStorage;
 use App\Helpers\HamsCatalog;
+use App\Helpers\HamsRepairs;
 use App\Helpers\HamsRoomContents;
 use App\Helpers\HamsRoomTypes;
 use App\Helpers\HamsTime;
@@ -726,8 +727,8 @@ class HamsAssetController extends Controller
             'room' => $request->integer('room') ?: null,
             'type' => $request->integer('type') ?: null,
             'status' => $request->integer('status') ?: null,
-            // The dashboard's "Open defects": the latest inspection found the asset defective or missing.
-            'condition' => $request->input('condition') === 'open_defects' ? 'open_defects' : null,
+            'department' => $request->integer('department') ?: null,
+            'state' => in_array($request->input('state'), HamsRepairs::STATES, true) ? $request->input('state') : null,
             // ?q[]=x arrives as an array; anything but a string means no search.
             'q' => is_string($request->input('q')) ? trim(preg_replace('/\s+/', ' ', mb_substr($request->input('q'), 0, 100))) : '',
         ];
@@ -744,8 +745,8 @@ class HamsAssetController extends Controller
         // The whole search too, for a room number with a space in it.
         $roomKeys = array_map([HamsLocationController::class, 'roomKey'], [$search, ...$words]);
 
-        $assets = DB::table('assets')
-            ->where('assets.company_id', $property)->whereNull('assets.deleted_at')
+        $found = DB::table('assets')
+            ->where('assets.company_id', $property)->whereNull('assets.deleted_at')->where('assets.hams_mistake', false)
             // Rooms and floors of other properties never join, so their ids simply match nothing.
             ->leftJoin('locations as room', fn ($join) => $join->on('room.id', '=', 'assets.location_id')
                 ->where('room.hams_type', 'room')->where('room.company_id', $property))
@@ -754,15 +755,13 @@ class HamsAssetController extends Controller
             ->leftJoin('categories', 'categories.id', '=', 'models.category_id')
             ->leftJoin('status_labels', 'status_labels.id', '=', 'assets.status_id')
             ->leftJoin('departments', 'departments.id', '=', 'assets.hams_department_id')
-            ->leftJoinSub(HamsInspectionController::latestConditions($property), 'latest', 'latest.asset_id', '=', 'assets.id')
+            ->tap(fn ($query) => HamsRepairs::join($query, $property))
             ->when($roomsOnly, fn ($query) => $query->whereNotNull('room.id'))
             ->when($filters['floor'], fn ($query, $id) => $query->where('floor.id', $id))
             ->when($filters['room'], fn ($query, $id) => $query->where('room.id', $id))
             ->when($filters['type'], fn ($query, $id) => $query->where('categories.id', $id))
-            ->when($filters['condition'], fn ($query) => $query->whereIn('latest.condition', ['defective', 'missing']))
-            // Retired assets are hidden unless a status is chosen; the defects list keeps them, as the dashboard counts them.
-            ->when($filters['status'], fn ($query, $id) => $query->where('assets.status_id', $id),
-                fn ($query) => $query->when(! $filters['condition'], fn ($query) => $query->where(fn ($q) => $q->whereNull('status_labels.archived')->orWhere('status_labels.archived', 0))))
+            ->when($filters['department'], fn ($query, $id) => $query->where('assets.hams_department_id', $id))
+            ->when($filters['status'], fn ($query, $id) => $query->where('assets.status_id', $id))
             // Every word must be in one of these fields, or be the exact room number; that room's assets come first.
             ->when($words, fn ($query) => $query->where(function ($match) use ($words, $roomKeys) {
                 $match->where('room.hams_room_key', $roomKeys[0])->orWhere(function ($all) use ($words) {
@@ -775,22 +774,47 @@ class HamsAssetController extends Controller
                         });
                     }
                 });
-            })->orderByRaw('CASE WHEN room.hams_room_key IN ('.implode(',', array_fill(0, count($roomKeys), '?')).') THEN 0 ELSE 1 END', $roomKeys))
+            }));
+        // How many each chip would show, under the other filters.
+        $never = fn ($query) => $query->whereNull('latest.asset_id')->whereNotNull('room.id')->where(fn ($q) => $q->whereNull('status_labels.archived')->orWhere('status_labels.archived', 0));
+        $counts = DB::query()->fromSub((clone $found)->selectRaw(HamsRepairs::state().' as state'), 'found')->groupBy('state')->selectRaw('state, count(*) as total')->pluck('total', 'state');
+        $counts['all'] = $counts->except('retired')->sum();
+        $counts['never'] = $never(clone $found)->count();
+
+        $sorts = ['room' => null, 'asset' => 'COALESCE('.DB::getTablePrefix().'assets.name, '.DB::getTablePrefix().'models.name)', 'type' => DB::getTablePrefix().'categories.name', 'waiting' => HamsRepairs::since()];
+        $sort = array_key_exists((string) $request->query('sort'), $sorts) ? $request->query('sort') : null;
+        $down = $request->query('dir') === 'desc';
+        $assets = $found
+            // Retired assets are hidden unless asked for.
+            ->when($filters['state'] === 'never', $never)
+            ->when($filters['state'] && $filters['state'] !== 'never', fn ($query) => $query->whereRaw(HamsRepairs::state().' = ?', [$filters['state']]))
+            ->when(! $filters['state'] && ! $filters['status'], fn ($query) => $query->where(fn ($q) => $q->whereNull('status_labels.archived')->orWhere('status_labels.archived', 0)))
+            // A searched room's own assets come first.
+            ->when($words && ! $sort, fn ($query) => $query->orderByRaw('CASE WHEN room.hams_room_key IN ('.implode(',', array_fill(0, count($roomKeys), '?')).') THEN 0 ELSE 1 END', $roomKeys))
+            // What waits for a repair: urgent first, then the longest.
+            ->when(! $sort && in_array($filters['state'], ['send', 'repair', 'missing'], true), fn ($query) => $query->orderByRaw('COALESCE('.DB::getTablePrefix().'fix.urgent, 0) DESC')->orderByRaw(HamsRepairs::since()))
+            ->when($sort && $sorts[$sort], fn ($query) => $query->orderByRaw($sorts[$sort].($down ? ' DESC' : ' ASC')))
             // Unplaced assets last; then floor order, room in natural order (shorter numbers first), tag.
-            ->orderByRaw('floor.id IS NULL')->orderBy('floor.hams_sort_order')->orderBy('floor.name')
-            ->orderByRaw('LENGTH(room.hams_room_key)')->orderBy('room.hams_room_key')
+            ->orderByRaw('floor.id IS NULL')->orderBy('floor.hams_sort_order', $sort === 'room' && $down ? 'desc' : 'asc')->orderBy('floor.name')
+            ->orderByRaw('LENGTH(room.hams_room_key)'.($sort === 'room' && $down ? ' DESC' : ''))->orderBy('room.hams_room_key', $sort === 'room' && $down ? 'desc' : 'asc')
             ->orderByRaw('LENGTH(assets.asset_tag)')->orderBy('assets.asset_tag')->orderBy('assets.id')
             ->select([
                 'assets.id', 'assets.asset_tag', 'assets.serial', 'assets.hams_old_label', 'assets.name',
                 'models.name as model', 'categories.name as type', 'status_labels.name as status', 'departments.name as department',
                 'status_labels.archived as retired', 'status_labels.deployable', 'status_labels.pending', 'room.hams_room_number as room', 'room.name as room_name',
-                'floor.name as floor', 'latest.condition', 'latest.condition_at', 'latest.condition_note',
+                'floor.name as floor', ...HamsRepairs::columns(),
             ])
             ->paginate(self::PER_PAGE)->withQueryString();
 
+        // An asset page's link back opens the list as it was left.
+        $request->session()->put('hams.asset_list', $request->fullUrl());
         $locations = DB::table('locations')->where('company_id', $property)->whereNotNull('hams_type')->whereNull('deleted_at');
 
         return view('hams.assets.index', [
+            'counts' => $counts,
+            'sort' => $sort,
+            'down' => $down,
+            'departments' => HamsDepartmentController::choices($property, $filters['department'])->orderBy('name')->get(['id', 'name']),
             'page' => $roomsOnly ? 'rooms' : 'registry',
             // Property Admins and Staff with "Manage assets" open an asset to edit or move it.
             'canManage' => $this->canManageAssets(),
@@ -801,7 +825,6 @@ class HamsAssetController extends Controller
             'rooms' => $locations->where('hams_type', 'room')->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key')
                 ->get(['id', 'parent_id', 'hams_room_number', 'name']),
             'types' => HamsCatalog::types($property)->orderBy('name')->get(['id', 'name']),
-            'statuses' => DB::table('status_labels')->whereNull('deleted_at')->orderBy('name')->get(['id', 'name', 'archived']),
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
         ]);
     }

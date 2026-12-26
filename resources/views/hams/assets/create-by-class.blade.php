@@ -2,7 +2,7 @@
 @section('title', trans('hams/room-classes.check_title'))
 @section('subtitle', trans('hams/room-classes.check_intro'))
 @push('head')<link rel="stylesheet" href="{{ asset('hams/rooms.css') }}?v={{ filemtime(public_path('hams/rooms.css')) }}"><script defer src="{{ asset('hams/asset-form.js') }}?v={{ filemtime(public_path('hams/asset-form.js')) }}"></script>@endpush
-@section('crumbs')<a href="{{ route('hams.assets.index') }}">{{ trans('hams/assets.title') }}</a> / @endsection
+@section('crumbs')<a href="{{ session('hams.asset_list', route('hams.assets.index')) }}">{{ trans('hams/assets.title') }}</a> / @endsection
 @php
     // Without an earlier try, every room is ticked except one where an asset was retired or moved out.
     $sent = is_array(old('rooms')) ? array_map('strval', array_filter(old('rooms'), 'is_scalar')) : null;

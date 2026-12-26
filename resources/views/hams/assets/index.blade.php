@@ -1,119 +1,133 @@
 @extends('hams.assets.layout')
+@php
+    $state = $filters['state'];
+    $waits = in_array($state, ['send', 'repair', 'missing'], true);
+    $more = count(array_filter([$filters['room'], $filters['department'], $filters['status']]));
+    // The other filters stay when a chip, a heading or a page is chosen.
+    $with = fn (array $change) => route($pageRoute, array_filter(array_merge($filters, ['sort' => $sort, 'dir' => $sort && $down ? 'desc' : null], $change)));
+    $floorName = fn ($name) => ctype_digit((string) $name) ? trans('hams/assets.floor_label', ['floor' => $name]) : $name;
+    $columns = $waits
+        ? ['room' => trans('hams/assets.room'), 'asset' => trans('hams/assets.asset'), null => trans('hams/repairs.wrong'), 'waiting' => trans('hams/repairs.'.['send' => 'waiting', 'repair' => 'since', 'missing' => 'missing_for'][$state])]
+        : ['room' => trans('hams/assets.room'), 'asset' => trans('hams/assets.asset'), 'type' => trans('hams/assets.type'), null => trans('hams/departments.department')];
+    $tickable = $canManage && $state !== 'retired';
+@endphp
 @section('title', trans($page === 'rooms' ? 'hams/assets.rooms_title' : 'hams/assets.title'))
-@push('head')<script defer src="{{ asset('hams/asset-list.js') }}"></script>@endpush
+@section('subtitle', trans_choice('hams/assets.total', $counts['all'], ['count' => number_format($counts['all']), 'property' => $property->name]))
+@push('head')
+    <link rel="stylesheet" href="{{ asset('hams/registry.css') }}?v={{ filemtime(public_path('hams/registry.css')) }}">
+    <script defer src="{{ asset('hams/asset-list.js') }}?v={{ filemtime(public_path('hams/asset-list.js')) }}"></script>
+@endpush
+@if ($canManage)
+    @section('actions')
+        @if ($page === 'registry')<a class="button" href="{{ route('hams.assets.labels') }}"><i class="fas fa-print" aria-hidden="true"></i>{{ trans('hams/repairs.print_labels') }}</a>@endif
+        <a class="button primary" href="{{ route('hams.assets.create') }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ trans('hams/assets.register') }}</a>
+    @endsection
+@endif
 @section('page')
-            <div class="intro-row">
-                <p class="location-intro">{{ trans($page === 'rooms' ? 'hams/assets.rooms_intro' : 'hams/assets.intro', ['property' => $property->name]) }}</p>
-                @if ($canManage)<a class="button primary" href="{{ route('hams.assets.create') }}"><i class="fas fa-plus" aria-hidden="true"></i> {{ trans('hams/assets.register') }}</a>@endif
-            </div>
+    @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+    @if ($canManage && ($unchecked = \App\Http\Controllers\HamsFoundAssetController::unchecked((int) request()->attributes->get('hamsCompanyIds')[0])->count()))
+        <p class="feedback warning added-notice">{{ trans_choice('hams/assets.added_waiting', $unchecked, ['count' => $unchecked]) }} <a href="{{ route('hams.assets.added') }}">{{ trans('hams/assets.added_check') }}</a></p>
+    @endif
 
-            @if ($canManage && ($unchecked = \App\Http\Controllers\HamsFoundAssetController::unchecked((int) request()->attributes->get('hamsCompanyIds')[0])->count()))
-                <p class="feedback warning added-notice">{{ trans_choice('hams/assets.added_waiting', $unchecked, ['count' => $unchecked]) }} <a href="{{ route('hams.assets.added') }}">{{ trans('hams/assets.added_check') }}</a></p>
-            @endif
-            <section class="panel">
-                <form method="get" action="{{ route($pageRoute) }}" id="asset-filters" class="asset-filters">
-                    <label class="asset-search">{{ trans('hams/assets.search') }}
-                        <span class="search-row">
-                            <input type="search" name="q" maxlength="100" value="{{ $filters['q'] }}" autocomplete="off" aria-describedby="asset-search-hint">
-                            {{-- On a phone the other filters are folded away with their Apply button. --}}
-                            <button class="button primary search-go">{{ trans('hams/assets.search_button') }}</button>
-                        </span>
-                        <small id="asset-search-hint">{{ trans('hams/assets.search_hint') }}</small>
-                    </label>
-                    <button type="button" class="button filter-toggle" aria-expanded="false" aria-controls="asset-filters">
-                        <i class="fas fa-filter" aria-hidden="true"></i> {{ trans('hams/assets.filters') }}
-                        @if ($active = count(array_filter(\Illuminate\Support\Arr::except($filters, 'q'))))<span class="filter-count">{{ $active }}</span>@endif
-                    </button>
-                    <label>{{ trans('hams/assets.floor') }}
-                        <select name="floor" data-floor-picker>
-                            <option value="">{{ trans('hams/assets.any_floor') }}</option>
-                            @foreach ($floors as $floor)
-                                <option value="{{ $floor->id }}" @selected($filters['floor'] === (int) $floor->id)>{{ $floor->name }}</option>
-                            @endforeach
-                        </select>
-                    </label>
+    <section class="panel registry">
+        <form method="get" action="{{ route($pageRoute) }}" id="asset-filters" class="registry-filters" data-registry-filters>
+            @if ($state)<input type="hidden" name="state" value="{{ $state }}">@endif
+            <label class="registry-search"><span class="sr-only">{{ trans('hams/assets.search') }}</span>
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input type="search" name="q" maxlength="100" value="{{ $filters['q'] }}" autocomplete="off" placeholder="{{ trans('hams/assets.search_placeholder') }}">
+            </label>
+            <label><span class="sr-only">{{ trans('hams/assets.floor') }}</span>
+                <select name="floor" data-floor-picker data-send>
+                    <option value="">{{ trans('hams/assets.any_floor') }}</option>
+                    @foreach ($floors as $floor)<option value="{{ $floor->id }}" @selected($filters['floor'] === (int) $floor->id)>{{ $floorName($floor->name) }}</option>@endforeach
+                </select>
+            </label>
+            <label><span class="sr-only">{{ trans('hams/assets.type') }}</span>
+                <select name="type" data-send>
+                    <option value="">{{ trans('hams/assets.any_type') }}</option>
+                    @foreach ($types as $type)<option value="{{ $type->id }}" @selected($filters['type'] === (int) $type->id)>{{ $type->name }}</option>@endforeach
+                </select>
+            </label>
+            <details class="registry-more" @if ($more) open @endif>
+                <summary class="button"><i class="fas fa-sliders-h" aria-hidden="true"></i>{{ trans('hams/repairs.more_filters') }}@if ($more)<span class="filter-count">{{ $more }}</span>@endif</summary>
+                <div>
                     <label>{{ trans('hams/assets.room') }}
                         <select name="room" data-room-picker>
                             <option value="">{{ trans('hams/assets.any_room') }}</option>
-                            @foreach ($rooms as $room)
-                                <option value="{{ $room->id }}" data-floor="{{ $room->parent_id }}" @selected($filters['room'] === (int) $room->id)>{{ $room->hams_room_number }}{{ $room->name !== $room->hams_room_number ? ' · '.$room->name : '' }}</option>
-                            @endforeach
+                            @foreach ($rooms as $room)<option value="{{ $room->id }}" data-floor="{{ $room->parent_id }}" @selected($filters['room'] === (int) $room->id)>{{ $room->hams_room_number }}{{ $room->name !== $room->hams_room_number ? ', '.$room->name : '' }}</option>@endforeach
                         </select>
                     </label>
-                    <label>{{ trans('hams/assets.type') }}
-                        <select name="type">
-                            <option value="">{{ trans('hams/assets.any_type') }}</option>
-                            @foreach ($types as $type)
-                                <option value="{{ $type->id }}" @selected($filters['type'] === (int) $type->id)>{{ $type->name }}</option>
-                            @endforeach
+                    <label>{{ trans('hams/departments.department') }}
+                        <select name="department">
+                            <option value="">{{ trans('hams/assets.any_department') }}</option>
+                            @foreach ($departments as $department)<option value="{{ $department->id }}" @selected($filters['department'] === (int) $department->id)>{{ $department->name }}</option>@endforeach
                         </select>
                     </label>
-                    <label>{{ trans('hams/assets.status') }}
-                        <select name="status">
-                            <option value="">{{ trans('hams/assets.any_status') }}</option>
-                            @foreach ($statuses as $status)
-                                <option value="{{ $status->id }}" @selected($filters['status'] === (int) $status->id)>{{ $status->name }}</option>
-                            @endforeach
-                        </select>
-                    </label>
-                    <label>{{ trans('hams/assets.condition') }}
-                        <select name="condition">
-                            <option value="">{{ trans('hams/assets.any_condition') }}</option>
-                            <option value="open_defects" @selected($filters['condition'] === 'open_defects')>{{ trans('hams/assets.open_defects') }}</option>
-                        </select>
-                    </label>
-                    <div class="filter-actions">
-                        <button class="button primary">{{ trans('hams/assets.apply') }}</button>
-                        <a class="button" href="{{ route($pageRoute) }}">{{ trans('hams/assets.clear') }}</a>
-                    </div>
-                </form>
-            </section>
+                </div>
+            </details>
+            <noscript><button class="button">{{ trans('hams/assets.search_button') }}</button></noscript>
+        </form>
 
-            <section class="panel">
-                <header class="panel-head"><h2>{{ trans('hams/assets.results') }}</h2><p class="result-count" role="status">{{ trans_choice('hams/assets.count', $assets->total(), ['count' => number_format($assets->total())]) }}</p></header>
-                @if ($assets->isEmpty())
-                    <div class="empty">
-                        <strong>{{ trans('hams/assets.none') }}</strong>
-                        <p>{{ trans('hams/assets.none_hint') }}</p>
-                        <a class="button" href="{{ route($pageRoute) }}">{{ trans('hams/assets.clear') }}</a>
-                    </div>
-                @else
-                    <table class="sample-table wide-table asset-table" data-row-links>
-                        <thead><tr>
-                            <th>{{ trans('hams/assets.tag') }}</th><th>{{ trans('hams/assets.asset') }}</th><th>{{ trans('hams/assets.type') }}</th><th>{{ trans('hams/departments.department') }}</th>
-                            <th>{{ trans('hams/assets.location') }}</th><th>{{ trans('hams/assets.status') }}</th>
-                        </tr></thead>
-                        <tbody>
-                        @foreach ($assets as $asset)
-                            <tr>
-                                <td data-label="{{ trans('hams/assets.tag') }}">
-                                    {{-- Everyone who sees the list can open the asset page; asset-list.js makes the whole row open it too. --}}<a href="{{ route('hams.assets.show', $asset->id) }}" data-row-link>{{ $asset->asset_tag }}</a>
-                                    @if ($asset->serial)<small class="room-name">{{ trans('hams/assets.serial') }} {{ $asset->serial }}</small>@endif
-                                    @if ($asset->hams_old_label)<small class="room-name">{{ trans('hams/assets.old_label') }} {{ $asset->hams_old_label }}</small>@endif
-                                </td>
-                                <td data-label="{{ trans('hams/assets.asset') }}">{{ $asset->name ?: $asset->model }}</td>
-                                <td data-label="{{ trans('hams/assets.type') }}">{{ $asset->type }}</td>
-                                <td data-label="{{ trans('hams/departments.department') }}">{{ $asset->department ?: '—' }}</td>
-                                <td data-label="{{ trans('hams/assets.location') }}">
-                                    @if ($asset->room)
-                                        {{ $asset->floor }} &middot; {{ $asset->room }}
-                                        @if ($asset->room_name !== $asset->room)<small class="room-name">{{ $asset->room_name }}</small>@endif
-                                    @else
-                                        <span class="room-name">{{ trans('hams/assets.not_placed') }}</span>
-                                    @endif
-                                </td>
-                                <td data-label="{{ trans('hams/assets.status') }}">
-                                    <x-hams-asset-badge :asset="$asset" />
-                                    @php($problem = in_array($asset->condition, ['defective', 'missing'], true) && ! $asset->retired)
-                                    @if ($problem && $asset->condition_note)<span class="problem-note">{{ \Illuminate\Support\Str::limit($asset->condition_note, 80) }}</span>@endif
-                                    @include('hams.inspections.condition', ['condition' => $asset->condition ? $asset : null])
-                                    @if ($problem)<small class="room-name">{{ trans('hams/assets.status_is', ['status' => $asset->status]) }}</small>@endif
-                                </td>
-                            </tr>
-                        @endforeach
-                        </tbody>
-                    </table>
-                    @include('hams.properties.pager', ['items' => $assets])
+        <nav class="registry-chips" aria-label="{{ trans('hams/assets.status') }}">
+            <a href="{{ $with(['state' => null, 'sort' => null, 'dir' => null]) }}" @if (! $state) aria-current="true" @endif>{{ trans('hams/repairs.all') }} <b>{{ number_format($counts['all']) }}</b></a>
+            @foreach (\App\Helpers\HamsRepairs::STATES as $choice)
+                @if (($counts[$choice] ?? 0) || $state === $choice)
+                    <a href="{{ $with(['state' => $choice, 'sort' => null, 'dir' => null]) }}" @if ($state === $choice) aria-current="true" @endif>{{ trans('hams/repairs.states.'.$choice) }} <b>{{ number_format($counts[$choice] ?? 0) }}</b></a>
                 @endif
-            </section>
+            @endforeach
+        </nav>
+
+        @if ($assets->isEmpty())
+            <div class="empty">
+                <strong>{{ trans('hams/assets.none') }}</strong>
+                <p>{{ trans('hams/assets.none_hint') }}</p>
+                <a class="button" href="{{ route($pageRoute) }}">{{ trans('hams/assets.clear') }}</a>
+            </div>
+        @else
+            <table class="registry-table" data-row-links>
+                <thead><tr>
+                    @if ($tickable)<th class="tick"><input type="checkbox" data-tick-all form="registry-ticked" aria-label="{{ trans('hams/repairs.tick_all') }}"></th>@endif
+                    @foreach ($columns as $key => $label)
+                        <th scope="col" @if ($key !== '' && $sort === $key) aria-sort="{{ $down ? 'descending' : 'ascending' }}" @endif>
+                            @if ($key !== '')<a href="{{ $with(['sort' => $key, 'dir' => $sort === $key && ! $down ? 'desc' : null]) }}" aria-label="{{ trans('hams/repairs.sort_by', ['column' => $label]) }}">{{ $label }}<i class="fas {{ $sort === $key ? ($down ? 'fa-sort-down' : 'fa-sort-up') : 'fa-sort' }}" aria-hidden="true"></i></a>@else{{ $label }}@endif
+                        </th>
+                    @endforeach
+                    @if (! $waits)<th scope="col">{{ trans('hams/assets.status') }}</th>@endif
+                </tr></thead>
+                <tbody>
+                    @foreach ($assets as $asset)
+                        <tr>
+                            @if ($tickable)<td class="tick"><input type="checkbox" name="ids[]" value="{{ $asset->id }}" form="registry-ticked" data-state="{{ $asset->state }}" aria-label="{{ trans('hams/repairs.tick', ['tag' => $asset->asset_tag]) }}"></td>@endif
+                            <td class="registry-room">
+                                @if ($asset->room)<strong>{{ $asset->room }}</strong><small>{{ $floorName($asset->floor) }}</small>@else<small>{{ trans('hams/assets.not_placed') }}</small>@endif
+                            </td>
+                            <td class="registry-asset">
+                                <a href="{{ route('hams.assets.show', $asset->id) }}" data-row-link>{{ $asset->name ?: $asset->model }}</a>
+                                <small>{{ $asset->asset_tag }}@if ($asset->serial), {{ trans('hams/assets.serial') }} {{ $asset->serial }}@endif @if ($asset->hams_old_label), {{ trans('hams/assets.old_label') }} {{ $asset->hams_old_label }}@endif</small>
+                            </td>
+                            @if ($waits)
+                                <td class="registry-wrong">{{ ($asset->problem ?: $asset->condition_note) ?: trans('hams/repairs.no_note') }}
+                                    @if ($asset->urgent)<span class="inventory-condition" data-tone="danger">{{ trans('hams/repairs.urgent') }}</span>@endif
+                                    @if ($asset->room_blocked)<span class="inventory-condition" data-tone="danger">{{ trans('hams/repairs.room_blocked') }}</span>@endif
+                                    @if ($state === 'repair')<small>{{ trans('hams/repairs.'.($asset->fixed_at ? 'ready' : ($asset->started_at ? 'started' : 'not_started'))) }}</small>@endif
+                                </td>
+                                <td @class(['registry-days', 'long' => $asset->since && \App\Helpers\HamsRepairs::dayCount($asset->since) >= 14])>{{ \App\Helpers\HamsRepairs::days($asset->since) ?? '—' }}</td>
+                            @else
+                                <td class="registry-type">{{ $asset->type }}</td>
+                                <td class="registry-department">{{ $asset->department ?: '—' }}</td>
+                                <td class="registry-status"><x-hams-asset-badge :asset="$asset" />
+                                    @if (in_array($asset->state, ['send', 'missing', 'repair'], true) && ($asset->problem ?: $asset->condition_note))<small>{{ \Illuminate\Support\Str::limit($asset->problem ?: $asset->condition_note, 80) }}</small>@endif</td>
+                            @endif
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+            <nav class="registry-pages" aria-label="{{ trans('hams/labels.page', ['page' => $assets->currentPage(), 'pages' => $assets->lastPage()]) }}">
+                <span role="status">{{ trans('hams/repairs.range', ['from' => number_format($assets->firstItem()), 'to' => number_format($assets->lastItem()), 'total' => number_format($assets->total())]) }}</span>
+                @if ($assets->previousPageUrl())<a class="button" href="{{ $assets->previousPageUrl() }}">{{ trans('hams/labels.previous_page') }}</a>@endif
+                @if ($assets->nextPageUrl())<a class="button" href="{{ $assets->nextPageUrl() }}">{{ trans('hams/labels.next_page') }}</a>@endif
+            </nav>
+        @endif
+    </section>
+    @if ($tickable)@include('hams.assets.ticked-bar')@endif
 @stop

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\HamsRepairs;
 use App\Helpers\HamsRoomContents;
 use App\Helpers\HamsTime;
 use App\Helpers\SecurityLog;
@@ -362,9 +363,14 @@ class HamsInspectionController extends Controller
      */
     public static function latestConditions(int $property): QueryBuilder
     {
+        $p = DB::getTablePrefix();
+
         return DB::table('hams_inspection_results as r')->join('hams_inspections as i', 'i.id', '=', 'r.inspection_id')
             ->whereIn('r.id', DB::table('hams_inspection_results')->selectRaw('MAX(id)')->where('company_id', $property)->groupBy('asset_id'))
-            ->select(['r.asset_id', 'r.result as condition', 'r.note as condition_note', 'i.submitted_at as condition_at', 'i.inspector_name as condition_by', 'i.id as condition_inspection']);
+            // Repaired after that inspection: its Defective or Missing no longer counts.
+            ->leftJoinSub(HamsRepairs::closed($property), 'closed', 'closed.asset_id', '=', 'r.asset_id')
+            ->select(['r.asset_id', DB::raw("CASE WHEN {$p}r.result <> 'working' AND {$p}closed.closed_at >= {$p}i.submitted_at THEN 'repaired' ELSE {$p}r.result END as ".DB::getQueryGrammar()->wrap('condition')),
+                'r.note as condition_note', 'i.submitted_at as condition_at', 'i.inspector_name as condition_by', 'i.id as condition_inspection']);
     }
 
     /**

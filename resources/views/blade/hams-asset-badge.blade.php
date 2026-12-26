@@ -1,8 +1,8 @@
 @props(['asset'])
-{{-- The main badge of an asset: the problem its latest inspection found, else its status. A broken TV must not look fine
-     because its status is still "In use". A retired asset stays Retired. --}}
-@if (in_array($asset->condition, ['defective', 'missing'], true) && ! $asset->retired)
-    <span class="inventory-condition" data-tone="{{ $asset->condition === 'missing' ? 'missing' : 'danger' }}">{{ trans('hams/inspections.results.'.$asset->condition) }}</span>
+{{-- The one badge of an asset, from its state (HamsRepairs): red to send for repair, amber in repair, brown missing, grey
+     retired, else its status in green. A broken TV must not look fine because its status is still "In use". --}}
+@if (in_array($asset->state, ['send', 'repair', 'missing'], true))
+    <span class="inventory-condition" data-tone="{{ ['send' => 'danger', 'repair' => 'warning', 'missing' => 'missing'][$asset->state] }}">{{ trans('hams/repairs.states.'.$asset->state) }}</span>
 @else
     <x-hams-asset-status :asset="$asset" />
 @endif

@@ -105,9 +105,9 @@ class HamsAssetPageTest extends TestCase
         $this->found('defective', 'Not cooling <b>', $this->property);
         $page = $this->get("/asset-registry/$this->asset")->assertOk()
             ->assertSeeInOrder(['asset-problem', 'Defective: Not cooling &lt;b&gt;', 'Reported by Ben Cruz on May 1, 2026', 'View inspection', 'Status: In use'], false)
-            ->assertDontSee('Send for repair');
+            ->assertSee('Send for repair');
         // The other tabs have no problem block, so their heading carries the badge. The green one is gone from every tab.
-        $this->get("/asset-registry/$this->asset/history")->assertSee('data-tone="danger">Defective<', false);
+        $this->get("/asset-registry/$this->asset/history")->assertSee('data-tone="danger">To send for repair<', false);
         $this->assertDoesNotMatchRegularExpression('/inventory-condition[^>]*>In use</', $page->getContent());
         $this->assertDoesNotMatchRegularExpression('/inventory-condition[^>]*>In use</', $this->get("/asset-registry/$this->asset/history")->getContent());
 
@@ -165,7 +165,7 @@ class HamsAssetPageTest extends TestCase
         $this->asset = $broken;
         $this->found('defective', 'Loose door', $this->property);
 
-        $this->get("/asset-registry/$own")->assertOk()->assertSeeInOrder(['Also in Room 301', 'B-BROKEN', 'Defective', 'A-WORKING', 'Working', 'C-NEW', 'In use'])
+        $this->get("/asset-registry/$own")->assertOk()->assertSeeInOrder(['Also in Room 301', 'B-BROKEN', 'To send for repair', 'A-WORKING', 'Working', 'C-NEW', 'In use'])
             ->assertSee(route('hams.assets.show', $broken), false)->assertDontSee('D-RETIRED')->assertDontSee('E-DELETED')->assertDontSee('F-ELSEWHERE')->assertDontSee('G-OTHER-HOTEL');
 
         // An asset in no room has no such card.

@@ -2,7 +2,7 @@
 @section('title', trans('hams/labels.title'))
 @section('subtitle', trans('hams/labels.intro'))
 @push('head')<link rel="stylesheet" href="{{ asset('hams/rooms.css') }}?v={{ filemtime(public_path('hams/rooms.css')) }}">@endpush
-@section('crumbs')<a href="{{ route('hams.assets.index') }}">{{ trans('hams/assets.title') }}</a> / @endsection
+@section('crumbs')<a href="{{ session('hams.asset_list', route('hams.assets.index')) }}">{{ trans('hams/assets.title') }}</a> / @endsection
 @section('page')
     @include('hams.partials.setup-steps', ['step' => null])
     @if ($registered)<p class="feedback" role="status">{{ trans_choice('hams/labels.registered', $registered, ['count' => number_format($registered)]) }}</p>@endif

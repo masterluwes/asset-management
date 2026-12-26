@@ -85,8 +85,8 @@ class HamsAssetTest extends TestCase
 
     private function tags(string $query = ''): array
     {
-        $html = $this->get('/asset-registry'.$query)->assertOk()->getContent();
-        preg_match_all('/data-label="Tag">\s*(?:<a [^>]*>)?([^<\s]+)/', $html, $matches);
+        $page = $this->get('/asset-registry'.$query)->assertOk();
+        preg_match_all('/data-row-link>[^<]*<\/a>\s*<small>([^<\s,]+)/', $page->getContent(), $matches);
 
         return $matches[1];
     }

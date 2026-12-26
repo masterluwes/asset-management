@@ -1,7 +1,8 @@
 @extends('hams.assets.layout')
 @include('hams.assets.heading')
-@if (($canEdit || $canRetire) && ! $asset->retired)
+@if (! $asset->retired)
     @section('actions')
+        @if (! $canEdit && $asset->state === 'ok')<button type="button" class="button" data-opens="report-problem"><i class="fas fa-flag" aria-hidden="true"></i>{{ trans('hams/repairs.report') }}</button>@endif
         @if ($canEdit)
             <a class="button" href="{{ route('hams.assets.move.form', $asset->id) }}"><i class="fas fa-exchange-alt" aria-hidden="true"></i>{{ trans('hams/assets.move_short') }}</a>
             <a class="button" href="{{ route('hams.assets.edit', $asset->id) }}"><i class="fas fa-pen" aria-hidden="true"></i>{{ trans('hams/assets.edit') }}</a>
@@ -10,6 +11,7 @@
         @if ($canRetire)
             <button type="button" class="button" popovertarget="asset-more"><i class="fas fa-ellipsis-h" aria-hidden="true"></i>{{ trans('hams/assets.more') }}</button>
             <div popover id="asset-more" class="actions-menu">
+                @if ($canEdit && $asset->state === 'ok')<button type="button" class="button" data-opens="send-for-repair"><i class="fas fa-wrench" aria-hidden="true"></i>{{ trans('hams/repairs.send') }}</button>@endif
                 @if ($canEdit)<a class="button" href="{{ route('hams.assets.label', $asset->id) }}" target="_blank" rel="noopener"><i class="fas fa-print" aria-hidden="true"></i>{{ trans('hams/assets.print_label') }}</a>@endif
                 <a class="button revoke" href="{{ route('hams.assets.retire.form', $asset->id) }}"><i class="fas fa-archive" aria-hidden="true"></i>{{ trans('hams/assets.retire') }}</a>
             </div>
@@ -17,7 +19,7 @@
         @endif
     @endsection
 @endif
-@section('crumbs')@if (auth()->user()->hamsRole() === 'property')<a href="{{ route('hams.assets.index') }}">{{ trans('hams/assets.title') }}</a> / @endif @endsection
+@section('crumbs')@if (auth()->user()->hamsRole() === 'property')<a href="{{ session('hams.asset_list', route('hams.assets.index')) }}">{{ trans('hams/assets.title') }}</a> / @endif @endsection
 @section('page')
     @include('hams.assets.tabs', ['assetId' => $asset->id])
     @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
@@ -57,7 +59,7 @@
             <section class="panel">
                 <header class="panel-head">
                     <h2>{{ trans('hams/assets.details') }}</h2>
-                    <span class="details-status">{{ trans('hams/assets.status_is', ['status' => $asset->status]) }}</span>
+                    <span class="details-status">{{ trans('hams/assets.status_is', ['status' => $asset->state === 'repair' ? trans('hams/repairs.in_repair') : $asset->status]) }}</span>
                 </header>
                 {{-- Only what is known; what is missing is one line below instead of a grid of "Not recorded". --}}
                 <dl class="asset-details">
@@ -150,7 +152,7 @@
                                         <small>{{ $other->asset_tag }}</small>
                                     </div>
                                     {{-- "Working" only when an inspection said so and its status does not say otherwise. --}}
-                                    @if ($other->condition === 'working' && $other->deployable)
+                                    @if ($other->condition === 'working' && $other->state === 'ok')
                                         <span class="inventory-condition" data-working="true">{{ trans('hams/inspections.results.working') }}</span>
                                     @else
                                         <x-hams-asset-badge :asset="$other" />

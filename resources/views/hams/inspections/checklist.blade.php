@@ -63,7 +63,7 @@
                                         <span>{{ trans('hams/inspections.last_by', ['date' => \App\Helpers\HamsTime::date($last->condition_at), 'name' => $last->condition_by]) }}</span>
                                         @if ($last->condition_note)<p>{{ trans('hams/inspections.last_note', ['note' => $last->condition_note]) }}</p>@endif
                                     @else
-                                        <span>{{ trans('hams/inspections.not_inspected_before') }}</span>
+                                        <span>{{ trans('hams/inspections.never_inspected') }}</span>
                                     @endif
                                 </div>
                                 <fieldset class="result-choice">

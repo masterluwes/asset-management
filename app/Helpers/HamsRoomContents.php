@@ -2,7 +2,6 @@
 
 namespace App\Helpers;
 
-use App\Http\Controllers\HamsInspectionController;
 use App\Http\Controllers\HamsRoomClassController;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -71,12 +70,12 @@ class HamsRoomContents
 
         return DB::table('assets')->join('models', 'models.id', '=', 'assets.model_id')->join('categories', 'categories.id', '=', 'models.category_id')
             ->leftJoin('status_labels', 'status_labels.id', '=', 'assets.status_id')
-            ->leftJoinSub(HamsInspectionController::latestConditions($property), 'latest', 'latest.asset_id', '=', 'assets.id')
+            ->tap(fn ($query) => HamsRepairs::join($query, $property))
             ->where('assets.company_id', $property)->whereNull('assets.deleted_at')
             ->where(fn ($query) => $query->whereNull('status_labels.archived')->orWhere('status_labels.archived', 0))
             ->orderByRaw('LENGTH(assets.asset_tag)')->orderBy('assets.asset_tag')
             ->select(['assets.id', 'assets.asset_tag', 'assets.location_id', 'models.name as model', 'categories.id as type_id', 'categories.name as type',
-                'status_labels.name as status', 'status_labels.pending', 'status_labels.deployable', 'latest.condition', 'latest.condition_note', 'latest.condition_at',
+                'status_labels.name as status', 'status_labels.pending', 'status_labels.deployable', ...HamsRepairs::columns(),
                 DB::raw("COALESCE({$prefix}assets.hams_area, {$prefix}categories.hams_area, '') as area")]);
     }
 }

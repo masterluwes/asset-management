@@ -159,7 +159,7 @@ class HamsLocationController extends Controller
             'type' => self::className($room->hams_room_class_id),
             'areas' => $rows->groupBy(fn (object $row) => (string) $row->area),
             'counts' => ['added' => $assets->count() - (int) $rows->sum('extra'), 'extra' => (int) $rows->sum('extra'), 'to_add' => (int) $rows->sum('to_add')],
-            'problems' => $assets->whereIn('condition', ['defective', 'missing'])->sortBy('condition_at')->values(),
+            'problems' => $assets->whereIn('state', ['send', 'repair', 'missing'])->sortBy('since')->values(),
             'inspected' => HamsInspectionController::rooms($property, $room->parent_id, $company->hams_inspection_interval_days, true)->firstWhere('id', $room->id),
             'canManage' => auth()->user()->hamsCan('manage_rooms'),
             'canRegister' => $this->canManageAssets(),

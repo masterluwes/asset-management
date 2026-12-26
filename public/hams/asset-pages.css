@@ -16,6 +16,17 @@
 .asset-problem .button { min-height: 44px; }
 .problem-note { display: block; margin-top: 4px; overflow-wrap: anywhere; }
 
+.asset-problem[data-state="repair"] { border-color: #ecd3a6; background: #fffaf0; }
+.asset-problem[data-state="repair"] .asset-problem-icon { background: #8a4b04; }
+.asset-problem[data-state="missing"] .asset-problem-icon { background: #5f1412; }
+.asset-problem p a { display: inline-block; margin-left: 6px; font-weight: 600; }
+.asset-problem > .problem-actions { display: flex; flex: 0 1 auto; flex-wrap: wrap; gap: 8px; }
+.asset-problem > .problem-actions:not(:has(*)) { display: none; }
+.repair-steps { margin: 4px 0 0; padding: 0; color: var(--muted); font-size: 15px; list-style: none; }
+.problem-flags { display: flex; flex-wrap: wrap; gap: 6px; }
+.problem-photo img { display: block; margin-top: 10px; border-radius: 8px; object-fit: cover; }
+@media (max-width: 767px) { .asset-problem > .problem-actions { flex-basis: 100%; } .problem-actions > *, .problem-actions .button { flex: 1 1 auto; justify-content: center; white-space: nowrap; } .problem-actions form .button { width: 100%; } }
+
 /* The Details card: readable sizes, only what is known, and what is missing in one line. */
 .details-status { color: var(--muted); font-size: 15px; }
 .asset-details { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 22px 24px; margin: 0; padding: 22px 20px; background: var(--paper); }

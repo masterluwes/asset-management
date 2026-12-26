@@ -40,7 +40,8 @@
                         <h2 id="room-problems">{{ trans_choice('hams/rooms.to_fix', $problems->count(), ['count' => $problems->count()]) }}</h2>
                         <ul class="room-problems">
                             @foreach ($problems as $asset)
-                                <li><a href="{{ route('hams.assets.show', $asset->id) }}">{{ $asset->type }}</a>: {{ $asset->condition_note ?: trans('hams/inspections.results.'.$asset->condition) }}@if ($asset->pending) &middot; {{ trans('hams/rooms.in_repair') }}@endif</li>
+                                <li><a href="{{ route('hams.assets.show', $asset->id) }}">{{ $asset->type }}</a>: @if ($what = $asset->problem ?: $asset->condition_note){{ rtrim($what, '.') }}. @endif{{ $asset->state === 'repair' && $asset->sent_at ? trans('hams/repairs.in_repair_since', ['date' => \App\Helpers\HamsTime::date($asset->sent_at)]) : trans('hams/repairs.states.'.$asset->state) }}.
+                                    @if ($asset->room_blocked)<span class="inventory-condition" data-tone="danger">{{ trans('hams/repairs.room_blocked') }}</span>@endif</li>
                             @endforeach
                         </ul>
                     </div>
@@ -70,8 +71,12 @@
                                     <div class="room-asset-state">
                                         {{-- The ones over the usual number are the extra ones. --}}
                                         @if ($i >= $row->assets->count() - $row->extra)<span class="room-extra">{{ trans('hams/rooms.extra') }}</span>@endif
-                                        @if (in_array($asset->condition, ['defective', 'missing'], true))<span class="inventory-condition" data-tone="{{ $asset->condition === 'missing' ? 'missing' : 'danger' }}">{{ trans('hams/inspections.results.'.$asset->condition) }}</span>@endif
-                                        @if ($asset->pending)<span class="inventory-condition" data-tone="repair">{{ trans('hams/rooms.in_repair') }}</span>@endif
+                                        @if ($asset->state !== 'ok')<x-hams-asset-badge :asset="$asset" />@endif
+                                        @if ($canRegister && $asset->state === 'send')
+                                            <form method="post" action="{{ route('hams.assets.send') }}">@csrf<input type="hidden" name="ids[]" value="{{ $asset->id }}"><button class="button small">{{ trans('hams/repairs.send') }}<span class="sr-only"> {{ $asset->asset_tag }}</span></button></form>
+                                        @elseif ($canRegister && $asset->state === 'repair')
+                                            <form method="post" action="{{ route('hams.assets.back', $asset->id) }}">@csrf<button class="button small">{{ trans('hams/repairs.back') }}<span class="sr-only"> {{ $asset->asset_tag }}</span></button></form>
+                                        @endif
                                     </div>
                                 </li>
                             @endforeach

@@ -9,7 +9,7 @@
         <strong>{{ trans('hams/assets.not_placed') }}</strong> &middot;
     @endif
     <span class="asset-tag">{{ $asset->asset_tag }}</span>
-    @unless (request()->routeIs('hams.assets.show') && ! $asset->retired && in_array($asset->condition, ['defective', 'missing'], true))
+    @unless (request()->routeIs('hams.assets.show') && in_array($asset->state, ['send', 'missing', 'repair'], true))
         <x-hams-asset-badge :asset="$asset" />
     @endunless
 @endsection

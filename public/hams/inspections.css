@@ -85,9 +85,6 @@
 .quiet-rooms {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 20px;padding:16px 20px}
 .quiet-rooms h2 {margin:0;font-size:16px}
 .quiet-rooms p {margin:0;color:var(--muted);font-size:15px}
-.form-dialog .check-line {display:flex;align-items:flex-start;gap:10px}
-.form-dialog .check-line input {flex:none;width:20px;height:20px;min-height:0;margin-top:2px}
-.check-line small {display:block;font-weight:400}
 
 /* The checklist: one area after another, large answers, usual reasons one tap away. */
 .checklist-head {margin:0 0 16px}
@@ -174,3 +171,14 @@
 }
 /* The asset whose label was just scanned. */
 .checklist-item.scanned {box-shadow:inset 4px 0 0 var(--purple)}
+
+/* Who inspects which floor. */
+.rounds fieldset {display:grid;grid-template-columns:140px minmax(0,1fr);align-items:center;gap:12px;margin:0;padding:12px 20px;border:0;border-bottom:1px solid var(--line)}
+.rounds legend {float:left;color:var(--ink);margin:0;padding:0;border:0;font-size:16px;font-weight:600}
+.round-people {display:flex;flex-wrap:wrap;gap:8px}
+.round-people label {display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:0;padding:0 14px;border:1px solid var(--line-strong);border-radius:8px;font-size:15px;font-weight:500;cursor:pointer}
+.round-people input {width:18px;height:18px;margin:0;accent-color:var(--purple)}
+.round-people label:has(:checked) {border-color:var(--purple);background:var(--lavender)}
+.round-people label:has(:focus-visible) {outline:2px solid var(--purple);outline-offset:2px}
+.rounds-save {display:flex;justify-content:flex-end;gap:10px;padding:16px 20px}
+@media(max-width:767px) {.rounds fieldset {grid-template-columns:minmax(0,1fr)} .rounds-save .button {flex:1;justify-content:center;min-height:48px}}

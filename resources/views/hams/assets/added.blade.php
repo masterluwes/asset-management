@@ -2,7 +2,7 @@
 @section('title', trans('hams/assets.added_title'))
 @section('subtitle', $found->isEmpty() ? '' : trans_choice('hams/assets.added_intro', $found->count(), ['count' => $found->count()]))
 @push('head')<link rel="stylesheet" href="{{ asset('hams/rooms.css') }}?v={{ filemtime(public_path('hams/rooms.css')) }}">@endpush
-@section('crumbs')<a href="{{ route('hams.assets.index') }}">{{ trans('hams/assets.title') }}</a> / @endsection
+@section('crumbs')<a href="{{ session('hams.asset_list', route('hams.assets.index')) }}">{{ trans('hams/assets.title') }}</a> / @endsection
 @section('page')
     @include('hams.partials.top-error', ['beside' => []])
     <section class="panel">
