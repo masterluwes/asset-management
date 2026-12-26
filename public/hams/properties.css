@@ -105,14 +105,11 @@ fieldset legend {font-size:13px;color:#8c2138}
 .asset-tabs [aria-current] {color:var(--purple);border-color:var(--purple)}
 /* Asset page (TI2-185): empty values, photo and QR code. */
 .not-recorded {color:var(--muted);font-style:italic;margin-right:6px}
-.facts-heading {margin:0;font-size:14px;color:var(--muted)}
-.asset-photo img,.asset-photo-current {display:block;max-width:100%;max-height:280px;border-radius:8px;object-fit:contain}
+.asset-photo-current {display:block;max-width:100%;max-height:280px;border-radius:8px;object-fit:contain}
 .asset-photo-current {max-height:120px;margin:6px 0}
-.asset-qr {display:grid;justify-items:start;gap:8px}
-.asset-qr img {image-rendering:pixelated;background:#fff;padding:6px;border:1px solid var(--line)}
 /* Phone: small links are big enough to tap (44px). */
 @media(max-width:650px){.asset-tabs {gap:0}.asset-tabs a {flex:1;justify-content:center;padding:0 8px}}
-.asset-facts dd a,.asset-photo a,.event strong a {display:inline-flex;align-items:center;min-height:44px}
+.asset-facts dd a,.event strong a {display:inline-flex;align-items:center;min-height:44px}
 /* My profile (TI2-23) */
 .account-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px;align-items:start}
 .account-grid .register-panel {max-width:none}

@@ -61,7 +61,7 @@ class HamsAssetPageTest extends TestCase
         $this->member();
         $this->get("/asset-registry/$this->asset")->assertOk()
             ->assertSee('Hotel MNL-01')->assertSee('Samsung')->assertSee('https://support.example.test')
-            ->assertSee('Purchase date')->assertSee('Not recorded')->assertSee('Add it')->assertSee('No photo yet')
+            ->assertSee('Purchase date')->assertSee('details missing:')->assertSee('Add them')->assertSee('All details')->assertDontSee('Not recorded')->assertSee('No photo yet')
             ->assertSee(route('hams.assets.qr', $this->asset))->assertSee('Print label')
             ->assertSee('Details')->assertSee('History')->assertSee('Condition')->assertSee('Files');
         $this->get("/asset-registry/$this->asset/history")->assertOk()->assertSee('No history recorded yet.');
@@ -140,7 +140,7 @@ class HamsAssetPageTest extends TestCase
     {
         // Maintenance Personnel read everything but change nothing: no Add it links, no label, no upload.
         $this->member('Maintenance Personnel');
-        $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('Not recorded')->assertDontSee('Add it')
+        $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('details missing:')->assertDontSee('Add them')->assertDontSee('Add it')
             ->assertDontSee('Print label')->assertDontSee('Edit details')->assertDontSee('>Condition<', false);
         $this->get("/asset-registry/$this->asset/history")->assertOk();
         $this->get("/asset-registry/$this->asset/qr")->assertOk();
@@ -167,7 +167,7 @@ class HamsAssetPageTest extends TestCase
         $this->member();
 
         $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('Mar 14, 2025')->assertSee('15,999.50')
-            ->assertSee('Abenson')->assertSee('PO-2025-0142')->assertSee('12 months · ended Mar 14, 2026')
+            ->assertSee('Abenson')->assertSee('PO-2025-0142')->assertSee('Ended Mar 14, 2026')->assertSee('12 months')->assertSee('No longer covered')
             ->assertSee('Mar 20, 2025')->assertSee('tv.jpg')->assertDontSee('No photo yet');
     }
 

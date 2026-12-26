@@ -10,10 +10,42 @@
 .asset-problem { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 16px; padding: 16px; border: 1px solid #f3c7c2; border-radius: var(--surface-radius); background: #fff5f4; }
 .asset-problem-icon { display: grid; flex: none; width: 40px; height: 40px; place-items: center; border-radius: 8px; background: var(--red); color: #fff; }
 .asset-problem > div { flex: 1 1 220px; min-width: 0; }
-.asset-problem h2 { margin: 0; color: var(--ink); font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
-.asset-problem p { margin: 4px 0 0; color: var(--muted); }
+.asset-problem h2 { margin: 0; color: var(--ink); font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
+.asset-problem p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
 .asset-problem .button { min-height: 44px; }
 .problem-note { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+
+/* The Details card: readable sizes, only what is known, and what is missing in one line. */
+.details-status { color: var(--muted); font-size: 15px; }
+.asset-details { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 22px 24px; margin: 0; padding: 22px 20px; background: var(--paper); }
+.asset-details .wide { grid-column: 1 / -1; }
+.asset-details dt { color: var(--muted); font-size: 14px; font-weight: 400; }
+.asset-details dd { margin: 4px 0 0; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.asset-details .wide dd { font-weight: 400; }
+.asset-details .wide dd span { white-space: pre-line; }
+.asset-details small { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; font-weight: 400; }
+.asset-details dd a { display: flex; align-items: center; min-height: 32px; width: max-content; font-size: 14px; }
+.warranty-badge { display: block; width: max-content; margin-top: 6px; padding: 2px 9px; border-radius: 6px; background: var(--green-soft); color: #17653f; font-size: 13px; }
+.warranty-badge[data-covered="false"] { background: var(--amber-soft); color: #8a4b04; }
+.details-missing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 20px; border-top: 1px solid var(--line); background: #f3f5fb; }
+.details-missing p { flex: 1 1 260px; margin: 0; color: var(--muted); font-size: 14px; }
+.details-missing strong { color: var(--ink); }
+.details-missing .button { min-height: 44px; }
+.details-more { border-top: 1px solid var(--line); }
+.details-more > summary { border-radius: 0; min-height: 48px; padding: 0 20px; color: var(--purple); font-size: 14px; cursor: pointer; }
+.details-more > summary::-webkit-details-marker { display: none; }
+.details-more > summary::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.details-more[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.details-more > summary:focus-visible { outline: 3px solid var(--purple); outline-offset: -3px; }
+
+.asset-media { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.asset-media > div { display: grid; align-content: center; justify-items: center; gap: 10px; padding: 20px 14px; text-align: center; }
+.asset-media > div + div { border-left: 1px solid var(--line); }
+.asset-media p { margin: 0; color: var(--muted); font-size: 14px; }
+.asset-media img { image-rendering: pixelated; }
+.asset-media .asset-media-photo { max-width: 100%; max-height: 220px; border-radius: 8px; object-fit: contain; image-rendering: auto; }
+.asset-media-empty { display: grid; width: 120px; height: 120px; place-items: center; border: 1px dashed var(--line-strong); border-radius: 8px; color: var(--muted); font-size: 28px; }
+.asset-media .button { min-height: 44px; }
 
 #move { scroll-margin-top: 84px; }
 #move:focus { outline: 3px solid var(--purple); outline-offset: 2px; }
