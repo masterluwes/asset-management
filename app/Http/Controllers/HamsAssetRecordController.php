@@ -57,6 +57,7 @@ class HamsAssetRecordController extends Controller
             'version' => $this->version($record),
             'canEdit' => $this->canManageAssets(),
             'canRetire' => auth()->user()->hamsCan('retire_assets'),
+            'returnsTo' => $details->retired ? $this->statusAfterReinstating($record) : null,
             'rooms' => $this->rooms($property),
             'floors' => $this->floors($property),
         ]);
@@ -322,30 +323,40 @@ class HamsAssetRecordController extends Controller
             'version' => ['required', 'string'],
         ], array_map('trans', HamsAssetController::MESSAGES));
 
-        DB::transaction(function () use ($property, $asset, $data) {
+        $status = DB::transaction(function () use ($property, $asset, $data) {
             $record = $this->lockedForChange($property, $asset, $data['version']);
             if (! $this->isRetired($record)) {
                 throw ValidationException::withMessages(['asset' => trans('hams/assets.not_retired')]);
             }
-            // Back to the status it had before retirement, or the first usable status if that one is gone.
-            $previous = json_decode((string) DB::table('hams_asset_history')->where('asset_id', $record->id)
-                ->where('action', 'retired')->orderByDesc('id')->value('changes'), true)['meta']['status_id'] ?? null;
-            $status = HamsAssetController::statuses()->where('id', $previous)->value('id')
-                ?? HamsAssetController::statuses()->orderByDesc('deployable')->orderBy('id')->value('id');
+            $status = $this->statusAfterReinstating($record);
             if (! $status) {
                 throw ValidationException::withMessages(['reason' => trans('hams/assets.status_invalid')]);
             }
             $from = $this->place($record->location_id);
             $before = DB::table('status_labels')->where('id', $record->status_id)->value('name');
-            $record->forceFill(['status_id' => $status, 'location_id' => $data['room_id'], 'rtd_location_id' => $data['room_id']]);
+            $record->forceFill(['status_id' => $status->id, 'location_id' => $data['room_id'], 'rtd_location_id' => $data['room_id']]);
             $this->save($record);
             self::record($property, $record->id, 'reinstated', [
-                'Status' => ['old' => $before, 'new' => DB::table('status_labels')->where('id', $status)->value('name')],
+                'Status' => ['old' => $before, 'new' => $status->name],
                 'Room' => ['old' => $from, 'new' => $this->place($data['room_id'])],
             ], null, $data['reason']);
+
+            return $status->name;
         });
 
-        return to_route('hams.assets.show', $asset)->with('success', trans('hams/assets.reinstated'));
+        return to_route('hams.assets.show', $asset)->with('success', trans('hams/assets.reinstated', ['status' => $status]));
+    }
+
+    /**
+     * The status a retired asset returns to: the one it had before retirement, or the first usable status if that one is gone.
+     */
+    private function statusAfterReinstating(Asset $asset): ?object
+    {
+        $previous = json_decode((string) DB::table('hams_asset_history')->where('asset_id', $asset->id)
+            ->where('action', 'retired')->orderByDesc('id')->value('changes'), true)['meta']['status_id'] ?? null;
+
+        return HamsAssetController::statuses()->where('id', $previous)->first(['id', 'name'])
+            ?? HamsAssetController::statuses()->orderByDesc('deployable')->orderBy('id')->first(['id', 'name']);
     }
 
     /**
@@ -486,6 +497,7 @@ class HamsAssetRecordController extends Controller
             ->leftJoin('departments', 'departments.id', '=', 'assets.hams_department_id')
             ->leftJoin('suppliers', 'suppliers.id', '=', 'assets.supplier_id')
             ->leftJoin('manufacturers', 'manufacturers.id', '=', 'models.manufacturer_id')
+            ->leftJoinSub(HamsInspectionController::latestConditions((int) $asset->company_id)->where('r.asset_id', $asset->id), 'latest', 'latest.asset_id', '=', 'assets.id')
             ->first([
                 'assets.id', 'assets.asset_tag', 'assets.name', 'assets.serial', 'assets.hams_old_label', 'assets.notes',
                 'assets.model_id', 'assets.status_id', 'assets.location_id', 'models.name as model', 'categories.name as type',
@@ -494,6 +506,7 @@ class HamsAssetRecordController extends Controller
                 'assets.purchase_date', 'assets.purchase_cost', 'assets.warranty_months', 'suppliers.name as supplier',
                 'assets.order_number', 'assets.hams_installed_on', 'assets.image', 'models.category_id',
                 'manufacturers.name as manufacturer', 'manufacturers.support_url', 'assets.created_at', 'assets.updated_at',
+                'latest.condition', 'latest.condition_note', 'latest.condition_at', 'latest.condition_by', 'latest.condition_inspection',
             ]);
     }
 

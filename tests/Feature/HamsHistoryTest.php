@@ -146,6 +146,29 @@ class HamsHistoryTest extends TestCase
             ->assertDontSee('<summary>'.trans('hams.history.details').'</summary>', false);
     }
 
+    public function test_the_room_filter_lists_rooms_in_natural_order()
+    {
+        foreach (['1001', '102', 'G-02', '11'] as $number) {
+            $this->place(['name' => 'A '.$number, 'hams_type' => 'room', 'hams_room_number' => $number, 'parent_id' => $this->floor]);
+        }
+        $this->place(['name' => 'Room 9', 'hams_type' => 'room', 'hams_room_number' => '9'], Company::factory()->create());
+
+        $rooms = $this->actingAs($this->propertyAdmin)->get(route('hams.history.index'))->assertOk()->viewData('options')['rooms'];
+        $this->assertSame(['11', '101', '102', '1001', 'G-02'], $rooms->values()->all());
+    }
+
+    public function test_maintenance_history_says_only_repairs_show_here_and_links_to_the_problems()
+    {
+        $page = fn (array $filters = []) => $this->get(route('hams.history.index', $filters))->assertOk()
+            ->assertSee(trans('hams.history.maintenance_empty'))->assertSee(route('hams.assets.rooms', ['condition' => 'open_defects']))
+            ->assertDontSee(trans('hams.history.none_yet'))->assertDontSee(trans('hams.history.nothing'));
+        $this->actingAs($this->member('Maintenance Personnel', $this->property));
+        $page();
+        $page(['from' => '2001-01-01']);
+
+        $this->actingAs($this->propertyAdmin)->get(route('hams.history.index'))->assertOk()->assertDontSee(trans('hams.history.maintenance_empty'));
+    }
+
     public function test_an_empty_filtered_list_offers_to_clear_the_filters()
     {
         $this->actingAs($this->propertyAdmin)->get(route('hams.history.index', ['from' => '2001-01-01', 'to' => '2001-01-02']))->assertOk()
@@ -271,7 +294,7 @@ class HamsHistoryTest extends TestCase
         $this->actingAs($this->member('Staff', $this->property))->get(route('hams.history.index'))
             ->assertOk()->assertSee('Room renamed')->assertDontSee('Mia Cruz');
         $this->actingAs($this->member('Maintenance Personnel', $this->property))->get(route('hams.history.index'))
-            ->assertOk()->assertSee(trans('hams.history.none_yet'))->assertDontSee('Room renamed')->assertDontSee('Mia Cruz');
+            ->assertOk()->assertSee(trans('hams.history.maintenance_empty'))->assertDontSee('Room renamed')->assertDontSee('Mia Cruz');
     }
 
     public function test_filters_narrow_the_list_and_an_empty_result_keeps_the_filters()

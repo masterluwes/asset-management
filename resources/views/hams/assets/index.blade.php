@@ -100,8 +100,11 @@
                                     @endif
                                 </td>
                                 <td data-label="{{ trans('hams/assets.status') }}">
-                                    <x-hams-asset-status :asset="$asset" />
+                                    <x-hams-asset-badge :asset="$asset" />
+                                    @php($problem = in_array($asset->condition, ['defective', 'missing'], true) && ! $asset->retired)
+                                    @if ($problem && $asset->condition_note)<span class="problem-note">{{ \Illuminate\Support\Str::limit($asset->condition_note, 80) }}</span>@endif
                                     @include('hams.inspections.condition', ['condition' => $asset->condition ? $asset : null])
+                                    @if ($problem)<small class="room-name">{{ trans('hams/assets.status_is', ['status' => $asset->status]) }}</small>@endif
                                 </td>
                             </tr>
                         @endforeach

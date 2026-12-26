@@ -3,6 +3,18 @@
 .page-title { display: grid; gap: 6px; min-width: 0; }
 .page-head .page-subtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; color: var(--muted); font-size: 14px; }
 .page-subtitle .asset-tag { color: var(--ink); font-weight: 600; }
+
+/* The problem the latest inspection found, before anything else. */
+.inventory-condition[data-tone="missing"] { background: #5f1412; color: #fff; }
+.inventory-condition[data-tone="missing"]::before { background: #fff; }
+.asset-problem { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 16px; padding: 16px; border: 1px solid #f3c7c2; border-radius: var(--surface-radius); background: #fff5f4; }
+.asset-problem-icon { display: grid; flex: none; width: 40px; height: 40px; place-items: center; border-radius: 8px; background: var(--red); color: #fff; }
+.asset-problem > div { flex: 1 1 220px; min-width: 0; }
+.asset-problem h2 { margin: 0; color: var(--ink); font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
+.asset-problem p { margin: 4px 0 0; color: var(--muted); }
+.asset-problem .button { min-height: 44px; }
+.problem-note { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+
 #move { scroll-margin-top: 84px; }
 #move:focus { outline: 3px solid var(--purple); outline-offset: 2px; }
 

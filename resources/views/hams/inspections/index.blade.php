@@ -14,6 +14,7 @@
                 <input id="go-to-room" name="room" maxlength="20" value="{{ $wanted }}" @if ($wanted !== '' && ! $found) aria-invalid="true" aria-describedby="go-to-room-error" @endif>
                 <button class="button primary">{{ trans('hams/inspections.go') }}</button>
                 @if ($wanted !== '' && ! $found)<p class="feedback error" id="go-to-room-error" role="alert">{{ trans('hams/inspections.room_not_found', ['room' => $wanted]) }}</p>@endif
+                @if ($closedRoom)<p class="feedback warning" role="status">{{ trans('hams/inspections.room_out_of_service', ['room' => $closedRoom]) }}</p>@endif
             </form>
         </section>
     @endif
@@ -48,7 +49,7 @@
         <section class="panel" id="rooms-due">
             <header class="panel-head"><h2>{{ trans('hams/inspections.rooms_due', ['count' => $dueRooms->count()]) }}</h2></header>
             @if ($dueRooms->isEmpty())
-                <div class="empty"><strong>{{ trans('hams/inspections.no_rooms_due') }}</strong></div>
+                <div class="empty"><strong>{{ trans($nothingToInspect ? 'hams/inspections.no_assets_yet' : 'hams/inspections.no_rooms_due') }}</strong></div>
             @else
                 <ul class="tap-list room-list">
                     @foreach ($dueRooms as $room)

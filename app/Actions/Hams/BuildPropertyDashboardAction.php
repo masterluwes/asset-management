@@ -18,7 +18,7 @@ class BuildPropertyDashboardAction
 
     /**
      * @param  bool  $placedOnly  count only assets placed in a room, as the Staff and Maintenance asset list does
-     * @return array{property: object, assetCount: int, assetsThisMonth: int, roomCount: int, dueCount: int, overdueCount: int, dueRooms: Collection, defectCount: int, oldestDefectAt: ?string, defectAssets: Collection, inRepairCount: int, inRepairStatusId: ?int, repairAssets: Collection, statuses: Collection, activity: Collection}
+     * @return array{property: object, assetCount: int, assetsThisMonth: int, roomCount: int, dueCount: int, overdueCount: int, dueRooms: Collection, nothingToInspect: bool, defectCount: int, oldestDefectAt: ?string, defectAssets: Collection, inRepairCount: int, inRepairStatusId: ?int, repairAssets: Collection, statuses: Collection, activity: Collection}
      */
     public static function run(int $property, bool $placedOnly = false): array
     {
@@ -34,9 +34,7 @@ class BuildPropertyDashboardAction
         $inRepair = $statuses->filter(fn ($status) => ! $status->deployable && ! $status->pending && ! $status->archived);
 
         $rooms = HamsInspectionController::rooms($property, null, $company->hams_inspection_interval_days);
-        $due = $rooms->where('due', true)->sortBy('last_inspected_at')->values();
-        $dueRooms = $due->take(self::LIST_SIZE);
-        $floors = DB::table('locations')->whereIn('id', $dueRooms->pluck('parent_id'))->pluck('name', 'id');
+        $due = HamsInspectionController::dueFirst($rooms);
 
         // An asset has an open defect while its latest inspection found it defective or missing.
         $defects = HamsInspectionController::latestConditions($property)->whereIn('r.result', ['defective', 'missing'])
@@ -51,10 +49,11 @@ class BuildPropertyDashboardAction
             'roomCount' => $rooms->count(),
             'dueCount' => $due->count(),
             'overdueCount' => $due->filter(fn ($room) => $room->last_inspected_at !== null)->count(),
-            'dueRooms' => $dueRooms->each(fn ($room) => $room->floor = $floors[$room->parent_id] ?? null),
+            'dueRooms' => $due->take(self::LIST_SIZE),
+            'nothingToInspect' => $rooms->sum('asset_count') === 0,
             'defectCount' => (clone $defects)->count(),
             'oldestDefectAt' => (clone $defects)->min('i.submitted_at'),
-            'defectAssets' => self::describe((clone $defects)->orderBy('i.submitted_at')->orderBy('a.id'), 'a')
+            'defectAssets' => self::describe((clone $defects)->orderByDesc('i.submitted_at')->orderBy('a.id'), 'a')
                 ->addSelect(['r.result as condition', 'i.submitted_at as found_at'])->get(),
             'inRepairCount' => (int) $inRepair->sum('total'),
             'inRepairStatusId' => $inRepair->count() === 1 ? $inRepair->first()->id : null,

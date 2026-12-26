@@ -9,6 +9,7 @@
 .tap[aria-current="true"] {border-color:#294182;background:#eaeef8;font-weight:600}
 .due-badge {padding:2px 10px;border-radius:999px;background:#fff3cd;color:#7a5200;font-size:13px;font-weight:600}
 .problem-badge {padding:2px 10px;border-radius:999px;background:#fde8e8;color:#9b1c1c;font-size:13px;font-weight:600}
+.quiet-badge {padding:2px 10px;border-radius:999px;background:#e4e7ee;color:#454d61;font-size:13px;font-weight:600}
 .interval-form {display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:16px}
 .interval-form label {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:15px}
 .interval-form .required-mark {display:none} /* always has a number, and the * would sit inside the sentence */
@@ -67,6 +68,11 @@
 .room-list form {display:flex;flex:1}
 .room-list .room-choice {flex:1;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px;padding:14px 16px;border:0;border-radius:0}
 .room-list .room-choice:hover {background:var(--lavender)}
+/* Out of service: shown, so nobody wonders where the room went, but there is nothing to tap. */
+.room-list li.closed {background:#f1f2f6}
+.room-list li.closed:hover {border-color:var(--line-strong)}
+.room-list li.closed .room-choice {background:none;cursor:default}
+.room-list li.closed .room-title strong {color:#5b6170}
 .room-title strong {margin-right:6px;font-size:18px}
 .room-title .room-name {display:inline}
 .room-choice small {color:#5b6170}

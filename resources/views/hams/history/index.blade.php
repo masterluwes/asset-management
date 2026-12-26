@@ -65,8 +65,13 @@
     <section class="panel history-results">
         @if ($rows->isEmpty())
             <div class="history-empty" role="status">
+                @if ($role === 'maintenance')
+                    <p>{{ trans('hams.history.maintenance_empty') }}</p>
+                    <a class="button" href="{{ route('hams.assets.rooms', ['condition' => 'open_defects']) }}">{{ trans('hams.history.see_problems') }}</a>
+                @else
                 <p>{{ $filtering ? trans('hams.history.nothing') : trans('hams.history.none_yet') }}</p>
-                @if ($filtering)
+                @endif
+                @if ($filtering && $role !== 'maintenance')
                     <a class="button" href="{{ route('hams.history.index') }}">{{ trans('hams.history.clear_filters') }}</a>
                 @endif
             </div>

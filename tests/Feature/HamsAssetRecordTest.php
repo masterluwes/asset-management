@@ -245,7 +245,9 @@ class HamsAssetRecordTest extends TestCase
         $this->get('/asset-registry')->assertDontSee('MNL-01-00001');
         $this->get('/room-assets')->assertDontSee('MNL-01-00001');
         $this->get('/asset-registry?status='.$this->retired)->assertSee('MNL-01-00001');
-        $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('Reinstate asset')->assertDontSee('Edit details');
+        // It goes back to the status it had, and the page names that status before and after saving.
+        $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('Reinstate asset')->assertSee('Its status will be In storage.')
+            ->assertDontSee('back in use')->assertDontSee('Edit details');
         $this->get("/asset-registry/$this->asset/edit")->assertRedirect("/asset-registry/$this->asset");
         $this->patch("/asset-registry/$this->asset", $this->edit(['notes' => 'x', 'status_id' => $this->inUse]))->assertSessionHasErrors('asset');
         $this->post("/asset-registry/$this->asset/move", ['room_id' => $this->room302, 'version' => $this->version()])->assertSessionHasErrors('asset');
@@ -256,7 +258,7 @@ class HamsAssetRecordTest extends TestCase
         $this->member();
         $this->post("/asset-registry/$this->asset/reinstate", ['room_id' => $this->room302, 'version' => $this->version()])->assertSessionHasErrors('reason');
         $this->post("/asset-registry/$this->asset/reinstate", ['room_id' => $this->room302, 'reason' => 'Retired by mistake', 'version' => $this->version()])
-            ->assertSessionHas('success', 'Asset reinstated.');
+            ->assertSessionHas('success', 'Asset reinstated. Its status is now In storage.');
         $this->assertDatabaseHas('assets', ['id' => $this->asset, 'status_id' => $this->storage, 'location_id' => $this->room302, 'asset_tag' => 'MNL-01-00001']);
         $this->assertDatabaseHas('hams_asset_history', ['asset_id' => $this->asset, 'action' => 'reinstated', 'reason' => 'Retired by mistake']);
         $this->get('/room-assets?room='.$this->room302)->assertSee('MNL-01-00001');

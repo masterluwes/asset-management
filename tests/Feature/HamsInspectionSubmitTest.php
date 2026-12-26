@@ -132,6 +132,23 @@ class HamsInspectionSubmitTest extends TestCase
         $this->assertDatabaseCount('hams_inspections', 0);
     }
 
+    public function test_the_draft_on_a_shared_phone_belongs_to_one_user(): void
+    {
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $keys = [];
+        foreach (['Ana', 'Ben'] as $name) {
+            $user = $this->member($this->property, 'Staff', $name);
+            $checklist = $this->openedChecklist($room);
+            $keys[$name] = 'hams-inspection-user-'.$user->id.'-room-'.$room;
+
+            $this->get(route('hams.inspections.checklist', $checklist))->assertOk()->assertSee('data-draft-key="'.$keys[$name].'"', false);
+            // Sending the inspection clears this user's own draft, not the other one's.
+            $this->submit($checklist, ['results' => [$tv => 'working']])->assertSessionHas('clearDraft', $keys[$name]);
+        }
+        $this->assertNotSame($keys['Ana'], $keys['Ben']);
+    }
+
     public function test_an_empty_room_has_nothing_to_submit(): void
     {
         $this->member($this->property);
@@ -158,10 +175,10 @@ class HamsInspectionSubmitTest extends TestCase
         $this->member($this->property);
         $done = $this->room('301');
         $tv = $this->asset($done, 'TV-1');
-        $this->room('302');
+        $this->furnishedRoom('302');
         $fourth = $this->floor($this->property, '4');
-        $this->room('401', floor: $fourth);
-        $this->room('402', floor: $fourth);
+        $this->furnishedRoom('401', floor: $fourth);
+        $this->furnishedRoom('402', floor: $fourth);
         $this->submit($this->openedChecklist($done), ['results' => [$tv => 'working']]);
 
         $page = $this->get(route('hams.inspections.index'))->assertOk()->assertSee('1 due')->assertSee('2 due');
@@ -178,7 +195,7 @@ class HamsInspectionSubmitTest extends TestCase
         $this->submit($this->openedChecklist($room), ['results' => [$tv => 'working', $minibar => 'missing']]);
 
         $this->get(route('hams.assets.index'))->assertOk()
-            ->assertSeeInOrder(['MB-1', 'Last inspection: Missing', 'Needs defect report', 'TV-1', 'Last inspection: Working']);
+            ->assertSeeInOrder(['MB-1', 'data-tone="missing">Missing<', 'Last inspection: Missing', 'Needs defect report', 'Status: In use', 'TV-1', '>In use<', 'Last inspection: Working'], false);
         $this->followingRedirects()->open($room)
             ->assertSeeInOrder(['MB-1', 'Last inspection: Missing', 'Needs defect report', 'TV-1', 'Last inspection: Working']);
     }

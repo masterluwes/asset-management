@@ -36,16 +36,13 @@ class HamsInspectionController extends Controller
         if (! $floor && $request->filled('floor')) {
             $this->logIfAnotherProperty('locations', Location::class, $request->integer('floor'), $property);
         }
-        // "Go to room number" opens the floor of that room of the property.
+        // "Go to room number" opens the floor of that room of the property, also when the room is out of service.
         $wanted = is_string($request->query('room')) ? mb_substr(trim($request->query('room')), 0, 20) : '';
         $found = $wanted === '' ? null : DB::table('locations')->where('company_id', $property)->where('hams_type', 'room')->whereNull('deleted_at')
-            ->where('hams_out_of_service', false)->whereIn('parent_id', $floors->pluck('id'))->where('hams_room_number', $wanted)->first(['id', 'parent_id']);
+            ->whereIn('parent_id', $floors->pluck('id'))->where('hams_room_key', HamsLocationController::roomKey($wanted))
+            ->first(['id', 'parent_id', 'hams_room_number', 'hams_out_of_service']);
         $floor = $found ? $floors->firstWhere('id', $found->parent_id) : $floor;
-        $rooms = self::rooms($property, null, $company->hams_inspection_interval_days);
-        // The dashboard's "Rooms due": every due room of the property, in the dashboard's order, so the numbers match.
-        $dueRooms = ! $floor && $request->boolean('due') ? $rooms->where('due', true)
-            ->sortBy('last_inspected_at')->values()->each(fn ($room) => $room->floor = $floors->firstWhere('id', $room->parent_id)?->name)
-            : null;
+        $rooms = self::rooms($property, null, $company->hams_inspection_interval_days, true);
 
         return view('hams.inspections.index', [
             'property' => $company,
@@ -55,7 +52,10 @@ class HamsInspectionController extends Controller
             'rooms' => $floor ? $rooms->where('parent_id', $floor->id) : collect(),
             'wanted' => $wanted,
             'found' => $found?->id,
-            'dueRooms' => $dueRooms,
+            'closedRoom' => $found?->hams_out_of_service ? $found->hams_room_number : null,
+            // The dashboard's "Rooms due": every due room of the property, in the dashboard's order, so the numbers match.
+            'dueRooms' => ! $floor && $request->boolean('due') ? self::dueFirst($rooms) : null,
+            'nothingToInspect' => $rooms->sum('asset_count') === 0,
         ]);
     }
 
@@ -94,6 +94,7 @@ class HamsInspectionController extends Controller
 
         return view('hams.inspections.checklist', [
             'checklist' => $checklist,
+            'draftKey' => self::draftKey($checklist->room_id),
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
             'room' => $room,
             'assets' => $assets->groupBy('type'),
@@ -117,7 +118,7 @@ class HamsInspectionController extends Controller
         // A closure, because with() flashes to the session as soon as it is called.
         $submitted = fn () => redirect()->route('hams.inspections.index', ['floor' => $room->floor_id])
             ->with('success', trans('hams/inspections.submitted', ['room' => $room->hams_room_number]))
-            ->with('clearDraft', 'hams-inspection-'.$checklist->room_id);
+            ->with('clearDraft', self::draftKey($checklist->room_id));
 
         if (DB::table('hams_inspections')->where('checklist_id', $checklist->id)->exists()) {
             return $submitted();
@@ -277,13 +278,21 @@ class HamsInspectionController extends Controller
     }
 
     /**
-     * Each asset's latest inspection result with its note, when it was submitted and by whom, for the property's assets.
+     * Each asset's latest inspection result with its note, inspection, when it was submitted and by whom, for the property's assets.
      */
     public static function latestConditions(int $property): QueryBuilder
     {
         return DB::table('hams_inspection_results as r')->join('hams_inspections as i', 'i.id', '=', 'r.inspection_id')
             ->whereIn('r.id', DB::table('hams_inspection_results')->selectRaw('MAX(id)')->where('company_id', $property)->groupBy('asset_id'))
-            ->select(['r.asset_id', 'r.result as condition', 'r.note as condition_note', 'i.submitted_at as condition_at', 'i.inspector_name as condition_by']);
+            ->select(['r.asset_id', 'r.result as condition', 'r.note as condition_note', 'i.submitted_at as condition_at', 'i.inspector_name as condition_by', 'i.id as condition_inspection']);
+    }
+
+    /**
+     * Where the phone keeps unsent answers: per user, because staff share phones.
+     */
+    private static function draftKey(int $room): string
+    {
+        return 'hams-inspection-user-'.auth()->id().'-room-'.$room;
     }
 
     private function newChecklist(int $property, int $room): int
@@ -324,29 +333,46 @@ class HamsInspectionController extends Controller
     }
 
     /**
-     * Rooms that can be inspected (of one floor, or the whole property), with when each was last inspected and whether it is due.
+     * The due rooms of a rooms() list, for the dashboard and "all due rooms": overdue first, then never inspected,
+     * each in the list's own order (floor, then room number).
      */
-    public static function rooms(int $property, ?int $floor, int $intervalDays): Collection
+    public static function dueFirst(Collection $rooms): Collection
     {
-        $rooms = DB::table('locations')->where('company_id', $property)->when($floor, fn ($query) => $query->where('parent_id', $floor))->where('hams_type', 'room')
-            ->whereNull('deleted_at')->where('hams_out_of_service', false)
-            ->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key')
-            ->get(['id', 'parent_id', 'hams_room_number', 'name']);
+        return $rooms->where('due', true)->sortBy(fn ($room) => $room->last_inspected_at === null)->values()
+            ->each(fn ($room) => $room->floor = $room->floor_name);
+    }
+
+    /**
+     * Rooms that can be inspected (of one floor, or the whole property) by floor and room number, with when each was last
+     * inspected, how many assets it has and whether it is due. A room without assets has nothing to inspect, so it is never
+     * due; out-of-service rooms, also never due, are left out unless asked for.
+     */
+    public static function rooms(int $property, ?int $floor, int $intervalDays, bool $withOutOfService = false): Collection
+    {
+        $rooms = DB::table('locations as room')->leftJoin('locations as floor', 'floor.id', '=', 'room.parent_id')
+            ->where('room.company_id', $property)->when($floor, fn ($query) => $query->where('room.parent_id', $floor))->where('room.hams_type', 'room')
+            ->whereNull('room.deleted_at')->when(! $withOutOfService, fn ($query) => $query->where('room.hams_out_of_service', false))
+            ->orderBy('floor.hams_sort_order')->orderBy('floor.name')->orderByRaw('LENGTH(room.hams_room_key)')->orderBy('room.hams_room_key')
+            ->get(['room.id', 'room.parent_id', 'room.hams_room_number', 'room.name', 'room.hams_out_of_service', 'floor.name as floor_name']);
         $lastInspected = DB::table('hams_inspections')->whereIn('room_id', $rooms->pluck('id'))->groupBy('room_id')
             ->selectRaw('room_id, max(submitted_at) as last_inspected')->pluck('last_inspected', 'room_id');
-        // Assets now in each room whose latest result is Defective or Missing; retired ones are no longer inspected.
-        $problems = DB::table('assets')->joinSub(self::latestConditions($property), 'latest', 'latest.asset_id', '=', 'assets.id')
-            ->leftJoin('status_labels', 'status_labels.id', '=', 'assets.status_id')
+        // Assets now in each room; retired ones are no longer inspected.
+        $assets = DB::table('assets')->leftJoin('status_labels', 'status_labels.id', '=', 'assets.status_id')
             ->where(fn ($query) => $query->whereNull('status_labels.archived')->orWhere('status_labels.archived', 0))
-            ->whereNull('assets.deleted_at')->whereIn('assets.location_id', $rooms->pluck('id'))
+            ->where('assets.company_id', $property)->whereNull('assets.deleted_at')->whereIn('assets.location_id', $rooms->pluck('id'));
+        $assetCounts = (clone $assets)->groupBy('assets.location_id')->selectRaw('assets.location_id, count(*) as total')->pluck('total', 'location_id');
+        // Those whose latest result is Defective or Missing.
+        $problems = $assets->joinSub(self::latestConditions($property), 'latest', 'latest.asset_id', '=', 'assets.id')
             ->whereIn('latest.condition', ['defective', 'missing'])
             ->groupBy('assets.location_id', 'latest.condition')
             ->selectRaw('assets.location_id, latest.condition, count(*) as total')->get()->groupBy('location_id');
 
-        return $rooms->each(function ($room) use ($intervalDays, $lastInspected, $problems) {
+        return $rooms->each(function ($room) use ($intervalDays, $lastInspected, $assetCounts, $problems) {
             $last = $lastInspected[$room->id] ?? null;
             $room->last_inspected_at = $last ? now()->parse($last) : null;
-            $room->due = ! $last || $room->last_inspected_at->lte(now()->subDays($intervalDays));
+            $room->asset_count = (int) ($assetCounts[$room->id] ?? 0);
+            $room->due = $room->asset_count > 0 && ! $room->hams_out_of_service
+                && (! $last || $room->last_inspected_at->lte(now()->subDays($intervalDays)));
             $room->problems = collect($problems[$room->id] ?? [])->pluck('total', 'condition')->map(fn ($total) => (int) $total)->all();
         });
     }

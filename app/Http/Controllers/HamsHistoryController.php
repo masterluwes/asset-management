@@ -385,7 +385,8 @@ class HamsHistoryController extends Controller
 
         return [
             'floors' => $places->where('hams_type', 'floor')->pluck('name', 'id'),
-            'rooms' => $places->where('hams_type', 'room')->mapWithKeys(fn ($room) => [$room->id => $room->hams_room_number ?: $room->name]),
+            'rooms' => $places->where('hams_type', 'room')->mapWithKeys(fn ($room) => [$room->id => $room->hams_room_number ?: $room->name])
+                ->sort(SORT_NATURAL | SORT_FLAG_CASE),
             'assets' => $hotel ? DB::table('assets')->where('company_id', $property)->orderBy('asset_tag')->pluck('asset_tag', 'id') : collect(),
             'people' => $people->mapWithKeys(fn ($user) => [$user->id => $this->person($user, null)])->sort(),
             'actions' => $visible ? (clone $visible)->distinct()->orderBy('action')->get(['source', 'action'])

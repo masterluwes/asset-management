@@ -6,6 +6,11 @@
     localStorage.removeItem(marker.dataset.clearDraft);
   });
 
+  // Older drafts were kept per room only. Phones are shared, so nobody can tell whose they are: drop them, never restore them.
+  Object.keys(localStorage).forEach(function (stored) {
+    if (/^hams-inspection-\d+$/.test(stored)) localStorage.removeItem(stored);
+  });
+
   var form = document.querySelector(".inspection-form");
   if (!form) return;
 

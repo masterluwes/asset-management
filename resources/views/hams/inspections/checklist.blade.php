@@ -27,7 +27,7 @@
             </div>
         @else
             <form method="POST" action="{{ route('hams.inspections.submit', $checklist->id) }}" class="inspection-form" data-check-connection data-offline="{{ trans('hams/inspections.offline') }}"
-                  data-draft-key="hams-inspection-{{ $checklist->room_id }}" data-has-input="{{ old('results') || old('notes') ? '1' : '0' }}"
+                  data-draft-key="{{ $draftKey }}" data-has-input="{{ old('results') || old('notes') ? '1' : '0' }}"
                   data-missing-message="{{ trans('hams/inspections.results_missing') }}">
                 @csrf
                 @php($total = $assets->flatten()->count())

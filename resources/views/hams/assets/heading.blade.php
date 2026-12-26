@@ -3,5 +3,5 @@
 @section('subtitle')
     <span class="asset-tag">{{ $asset->asset_tag }}</span>
     <span>{{ $asset->room ? (ctype_digit((string) $asset->floor) ? trans('hams/assets.floor_label', ['floor' => $asset->floor]) : $asset->floor).' · '.trans('hams/assets.room_label', ['room' => $asset->room]) : trans('hams/assets.not_placed') }}</span>
-    <x-hams-asset-status :asset="$asset" />
+    <x-hams-asset-badge :asset="$asset" />
 @endsection

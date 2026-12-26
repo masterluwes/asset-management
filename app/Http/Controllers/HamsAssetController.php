@@ -668,6 +668,12 @@ class HamsAssetController extends Controller
         $this->logOtherPropertyLocation($property, $filters['floor']);
         $this->logOtherPropertyLocation($property, $filters['room']);
 
+        // "room 301" is a search for 301: the word only says what the number is.
+        $search = preg_replace('/\broom (?=\S*\d)/iu', '', $filters['q']);
+        $words = array_values(array_unique(array_filter(explode(' ', $search), fn (string $word) => $word !== '')));
+        // The whole search too, for a room number with a space in it.
+        $roomKeys = array_map([HamsLocationController::class, 'roomKey'], [$search, ...$words]);
+
         $assets = DB::table('assets')
             ->where('assets.company_id', $property)->whereNull('assets.deleted_at')
             // Rooms and floors of other properties never join, so their ids simply match nothing.
@@ -687,14 +693,19 @@ class HamsAssetController extends Controller
             // Retired assets are hidden unless a status is chosen; the defects list keeps them, as the dashboard counts them.
             ->when($filters['status'], fn ($query, $id) => $query->where('assets.status_id', $id),
                 fn ($query) => $query->when(! $filters['condition'], fn ($query) => $query->where(fn ($q) => $q->whereNull('status_labels.archived')->orWhere('status_labels.archived', 0))))
-            ->when($filters['q'] !== '', function ($query) use ($filters) {
-                $needle = '%'.addcslashes(str_replace(' ', '', $filters['q']), '%_\\').'%';
-                $query->where(function ($match) use ($needle) {
-                    foreach (['assets.asset_tag', 'assets.serial', 'assets.hams_old_label', 'assets.name', 'models.name', 'categories.name'] as $column) {
-                        $match->orWhereRaw("REPLACE($column, ' ', '') LIKE ?", [$needle]);
+            // Every word must be in one of these fields, or be the exact room number; that room's assets come first.
+            ->when($words, fn ($query) => $query->where(function ($match) use ($words, $roomKeys) {
+                $match->where('room.hams_room_key', $roomKeys[0])->orWhere(function ($all) use ($words) {
+                    foreach ($words as $word) {
+                        $all->where(function ($any) use ($word) {
+                            $any->where('room.hams_room_key', HamsLocationController::roomKey($word));
+                            foreach (['assets.asset_tag', 'assets.serial', 'assets.hams_old_label', 'assets.name', 'models.name', 'categories.name'] as $column) {
+                                $any->orWhereRaw("REPLACE($column, ' ', '') LIKE ?", ['%'.addcslashes($word, '%_\\').'%']);
+                            }
+                        });
                     }
                 });
-            })
+            })->orderByRaw('CASE WHEN room.hams_room_key IN ('.implode(',', array_fill(0, count($roomKeys), '?')).') THEN 0 ELSE 1 END', $roomKeys))
             // Unplaced assets last; then floor order, room in natural order (shorter numbers first), tag.
             ->orderByRaw('floor.id IS NULL')->orderBy('floor.hams_sort_order')->orderBy('floor.name')
             ->orderByRaw('LENGTH(room.hams_room_key)')->orderBy('room.hams_room_key')
@@ -703,7 +714,7 @@ class HamsAssetController extends Controller
                 'assets.id', 'assets.asset_tag', 'assets.serial', 'assets.hams_old_label', 'assets.name',
                 'models.name as model', 'categories.name as type', 'status_labels.name as status', 'departments.name as department',
                 'status_labels.archived as retired', 'status_labels.deployable', 'status_labels.pending', 'room.hams_room_number as room', 'room.name as room_name',
-                'floor.name as floor', 'latest.condition', 'latest.condition_at',
+                'floor.name as floor', 'latest.condition', 'latest.condition_at', 'latest.condition_note',
             ])
             ->paginate(self::PER_PAGE)->withQueryString();
 

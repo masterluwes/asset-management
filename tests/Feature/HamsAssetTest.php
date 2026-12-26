@@ -147,7 +147,7 @@ class HamsAssetTest extends TestCase
         $this->assertSame(['MNL-0010'], $this->tags('?room='.$room201));
         $this->assertSame(['MNL-0002', 'MNL-0003', 'MNL-0100'], $this->tags('?type='.DB::table('models')->where('id', $this->television)->value('category_id')));
         $this->assertSame(['MNL-0099'], $this->tags('?status='.$this->retired));
-        $this->assertSame(['MNL-0010'], $this->tags('?q='.urlencode(' 0 01 0 ')));
+        $this->assertSame(['MNL-0010'], $this->tags('?q='.urlencode(' mnl  0010 ')));
         $this->assertSame(['MNL-0002'], $this->tags('?q=sn-abc'));
         $this->assertSame(['MNL-0010'], $this->tags('?q=old77'));
         // By the model's name and by the type's name.
@@ -161,6 +161,32 @@ class HamsAssetTest extends TestCase
         $this->get('/asset-registry?q=zzz')->assertOk()->assertSee('No assets found')->assertSee('Clear filters');
         $this->get('/asset-registry?floor=abc&room=%27%20OR%201=1')->assertOk()->assertSee('4 assets');
         $this->get('/asset-registry?q[]=x')->assertOk()->assertSee('4 assets');
+    }
+
+    public function test_search_finds_a_room_by_its_number_first_and_matches_each_word()
+    {
+        $property = $this->property('MNL-01');
+        $floor = $this->floor($property, '3', 1);
+        $ground = $this->floor($property, 'Ground', 0);
+        DB::table('models')->where('id', $this->television)->update(['name' => 'Samsung 43in']);
+        DB::table('models')->where('id', $this->minibar)->update(['name' => 'Dometic Mini']);
+        $this->asset($property, $this->room($property, $ground, 'G-01'), 'MNL-0001', ['serial' => 'SN-3010']);
+        $this->asset($property, $room = $this->room($property, $floor, '301'), 'MNL-0002');
+        $this->asset($property, $room, 'MNL-0003', ['model_id' => $this->minibar]);
+        $this->asset($property, $this->room($property, $floor, '1301'), 'MNL-0004');
+        $other = $this->property('CEB');
+        $this->asset($other, $this->room($other, $this->floor($other, '3', 1), '301'), 'CEB-0001');
+        $this->member($property);
+
+        foreach (['301', 'room 301', ' Room  301 '] as $search) {
+            $this->assertSame(['MNL-0002', 'MNL-0003', 'MNL-0001'], $this->tags('?q='.urlencode($search)), $search);
+        }
+        $this->assertSame(['MNL-0001'], $this->tags('?q=g-01'));
+        // Every word must match, in any field and any order.
+        $this->assertSame(['MNL-0003'], $this->tags('?q='.urlencode('301 dometic')));
+        $this->assertSame(['MNL-0001', 'MNL-0002', 'MNL-0004'], $this->tags('?q='.urlencode('43in samsung')));
+        $this->assertSame([], $this->tags('?q='.urlencode('301 daikin')));
+        $this->assertSame([], $this->tags('?q='.urlencode('room 999')));
     }
 
     public function test_property_admin_registers_assets_with_automatic_tags()

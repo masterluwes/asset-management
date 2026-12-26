@@ -10,6 +10,7 @@
 @section('page')
     @include('hams.assets.tabs', ['assetId' => $asset->id])
     @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+    @include('hams.assets.problem')
     @php
         $months = $asset->warranty_months !== null ? trans_choice('hams/assets.warranty_value', $asset->warranty_months, ['count' => $asset->warranty_months]) : null;
         $warranty = $months && $warrantyEnds
@@ -22,6 +23,7 @@
             <section class="panel">
                 <header class="panel-head">
                     <h2>{{ trans('hams/assets.details') }}</h2>
+                    <span>{{ trans('hams/assets.status_is', ['status' => $asset->status]) }}</span>
                 </header>
                 <dl class="facts asset-facts">
                     <div><dt>{{ trans('hams/assets.tag') }}</dt><dd><span class="asset-tag">{{ $asset->asset_tag }}</span>@if ($tagParts)<small class="room-name">{{ trans('hams/departments.tag_parts', $tagParts) }}</small>@endif</dd></div>
@@ -108,7 +110,7 @@
                     <form method="post" action="{{ route('hams.assets.reinstate', $asset->id) }}" class="property-fields">
                         @csrf
                         <input type="hidden" name="version" value="{{ $version }}">
-                        <p>{{ trans('hams/assets.reinstate_intro') }}</p>
+                        <p>{{ trans('hams/assets.reinstate_intro', ['status' => $returnsTo?->name ?? '—']) }}</p>
                         @include('hams.assets.room-picker', ['current' => null])
                         <label>{{ trans('hams/assets.reason') }}<textarea name="reason" required maxlength="500" rows="2">{{ (is_string(old('reason')) ? old('reason') : '') }}</textarea></label>
                         <button class="button primary">{{ trans('hams/assets.reinstate') }}</button>

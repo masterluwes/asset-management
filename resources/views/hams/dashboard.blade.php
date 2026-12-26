@@ -94,7 +94,7 @@
             @if ($dashboard['roomCount'] === 0)
                 <div class="empty"><strong>{{ trans('hams/dashboard.no_rooms') }}</strong>@if (auth()->user()->hamsCan('manage_rooms'))<a class="button primary" href="{{ route('hams.locations.index') }}">{{ trans('hams/dashboard.add_rooms') }}</a>@endif</div>
             @elseif ($dashboard['dueRooms']->isEmpty())
-                <div class="empty"><strong>{{ trans('hams/dashboard.no_rooms_due') }}</strong></div>
+                <div class="empty"><strong>{{ trans($dashboard['nothingToInspect'] ? 'hams/inspections.no_assets_yet' : 'hams/dashboard.no_rooms_due') }}</strong></div>
             @else
                 <table class="sample-table">
                     <thead><tr>

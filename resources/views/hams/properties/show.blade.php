@@ -8,8 +8,9 @@
                 <header class="panel-head"><h2>Property users ({{ $users->total() }})</h2></header>
                 @forelse ($users as $member)
                     <div class="member">
-                        <strong>{{ $member->username }}</strong>
-                        <small>{{ trans('general.hams_roles.'.($member->hamsRole() ?? '')) }} &middot; {{ $member->activated ? 'Active' : 'Revoked' }}</small>
+                        <strong>{{ trim($member->first_name.' '.$member->last_name) ?: $member->username }}</strong>
+                        <small>{{ $member->email ?: $member->username }}</small>
+                        <small>{{ trans('general.hams_roles.'.($member->hamsRole() ?? '')) }} &middot; {{ trans('hams.statuses.'.$member->hamsStatus()) }}</small>
                         @if ($member->activated && !$member->isSuperUser())
                             <details><summary class="button small danger">Revoke access</summary>
                                 <form method="post" action="{{ route('hams.properties.revoke', [$hotel->id, $member->id]) }}">
@@ -53,7 +54,8 @@
                                 @php($data = json_decode($value, true))
                                 <p>{{ $label }} &middot;
                                     @if (isset($data['user_id']))
-                                        User #{{ $data['user_id'] }} {{ ($data['active'] ?? true) ? 'Active' : 'Revoked' }}
+                                        {{-- Only an invitation has no "active": the person had not accepted yet. --}}
+                                        {{ $people[$data['user_id']] ?? trans('hams.history.unknown_person') }} &middot; {{ trans('hams.statuses.'.(isset($data['active']) ? ($data['active'] ? 'active' : 'revoked') : 'invited')) }}
                                     @else
                                         {{ $data['name'] }} / {{ $data['property_code'] }} / {{ $data['property_active'] ? 'Active' : 'Inactive' }}
                                     @endif

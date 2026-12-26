@@ -66,7 +66,12 @@ class HamsPropertyController extends Controller
         $events = DB::table('hams_property_history')->where('company_id', $property)
             ->orderByDesc('id')->paginate(20, ['*'], 'history');
 
-        return view('hams.properties.show', compact('hotel', 'users', 'events') + ['choices' => $this->choices()]);
+        // Name and email of the people the history is about, also when their account is gone from this property.
+        $ids = $events->getCollection()->map(fn ($event) => json_decode((string) $event->new_value)->user_id ?? null)->filter()->unique();
+        $people = DB::table('users')->whereIn('id', $ids)->get(['id', 'first_name', 'last_name', 'username', 'email'])->keyBy('id')
+            ->map(fn ($user) => (trim($user->first_name.' '.$user->last_name) ?: $user->username).($user->email ? ' ('.$user->email.')' : ''));
+
+        return view('hams.properties.show', compact('hotel', 'users', 'events', 'people') + ['choices' => $this->choices()]);
     }
 
     private function fields(Request $request, ?object $hotel): array

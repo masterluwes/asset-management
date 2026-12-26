@@ -19,24 +19,24 @@ class HamsDashboardTest extends TestCase
         $this->setUpHamsRooms();
     }
 
-    public function test_a_new_property_shows_every_figure_at_zero_and_every_room_as_not_inspected(): void
+    public function test_a_new_property_shows_its_other_figures_at_zero_and_every_room_as_not_inspected(): void
     {
-        $this->room('301');
-        $this->room('302');
+        $this->furnishedRoom('301');
+        $this->furnishedRoom('302');
         $this->member($this->property, 'Property Admin');
 
         $dashboard = $this->get(route('hams.workspace'))->assertOk()
             ->assertSee('property-dashboard', false)->assertSee('Not inspected yet')->assertSee('No activity yet.')
             ->viewData('dashboard');
 
-        $this->assertSame([0, 2, 2, 0, 0, 0], [$dashboard['assetCount'], $dashboard['roomCount'], $dashboard['dueCount'],
+        $this->assertSame([2, 2, 2, 0, 0, 0], [$dashboard['assetCount'], $dashboard['roomCount'], $dashboard['dueCount'],
             $dashboard['overdueCount'], $dashboard['defectCount'], $dashboard['inRepairCount']]);
     }
 
     public function test_figures_fill_in_from_inspections_and_asset_statuses(): void
     {
         $fresh = $this->room('301');
-        $late = $this->room('302');
+        $late = $this->furnishedRoom('302');
         $tv = $this->asset($fresh, 'TV-1');
         $broken = $this->asset($fresh, 'TV-2', ['status_id' => Statuslabel::factory()->create(['name' => 'For maintenance', 'deployable' => 0, 'pending' => 0, 'archived' => 0])->id]);
         $other = $this->property('CEB');
@@ -49,7 +49,7 @@ class HamsDashboardTest extends TestCase
 
         $dashboard = $this->get(route('hams.workspace'))->assertOk()->assertSee('Mara Cruz inspected Room 301')->viewData('dashboard');
 
-        $this->assertSame([2, 1, 1, 1, 1], [$dashboard['assetCount'], $dashboard['dueCount'], $dashboard['overdueCount'],
+        $this->assertSame([3, 1, 1, 1, 1], [$dashboard['assetCount'], $dashboard['dueCount'], $dashboard['overdueCount'],
             $dashboard['defectCount'], $dashboard['inRepairCount']]);
         $this->assertSame(['302'], $dashboard['dueRooms']->pluck('hams_room_number')->all());
 
@@ -134,6 +134,30 @@ class HamsDashboardTest extends TestCase
         // Not the retired one, and not the one outside a room: the same number as their asset list.
         $this->assertSame(1, $dashboard['assetCount']);
         $this->get(route('hams.assets.rooms'))->assertSee('1 asset');
+    }
+
+    public function test_the_newest_problems_come_first_and_the_oldest_age_stays_the_oldest(): void
+    {
+        $other = $this->property('CEB');
+        $foreign = $this->asset($this->room('101', [], $other, $this->floor($other, 'Floor 1')), 'CEB-TV', ['company_id' => $other]);
+        foreach (['TV-OLD' => 20, 'TV-NEW' => 1, 'TV-MID' => 9] as $tag => $days) {
+            $room = $this->room($tag);
+            $this->defect($this->asset($room, $tag), $room, $this->property, $days);
+        }
+        $this->defect($foreign, 1, $other, 0);
+        $this->member($this->property, 'Maintenance Personnel');
+
+        $dashboard = $this->get(route('hams.workspace'))->assertOk()->assertSee('Oldest 2 weeks')->viewData('dashboard');
+
+        $this->assertSame(['TV-NEW', 'TV-MID', 'TV-OLD'], $dashboard['defectAssets']->pluck('asset_tag')->all());
+    }
+
+    private function defect(int $asset, int $room, int $property, int $daysAgo): void
+    {
+        $inspection = DB::table('hams_inspections')->insertGetId(['company_id' => $property, 'room_id' => $room, 'checklist_id' => ++$this->nextChecklistId,
+            'inspector_id' => 1, 'inspector_name' => 'Someone', 'inspector_role' => 'staff', 'submitted_at' => now()->subDays($daysAgo)]);
+        DB::table('hams_inspection_results')->insert(['inspection_id' => $inspection, 'company_id' => $property, 'asset_id' => $asset, 'result' => 'defective',
+            'asset_tag' => 'TAG', 'model_name' => 'TV', 'room_number' => '1', 'floor_name' => '1', 'created_at' => now()]);
     }
 
     public function test_maintenance_see_the_assets_for_repair_and_the_problems_found(): void

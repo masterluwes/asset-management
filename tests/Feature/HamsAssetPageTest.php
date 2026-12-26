@@ -104,6 +104,38 @@ class HamsAssetPageTest extends TestCase
         $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('No photo yet')->assertDontSee('gone.jpg');
     }
 
+    private function found(string $result, ?string $note, int $property): void
+    {
+        $inspection = DB::table('hams_inspections')->insertGetId(['company_id' => $property, 'room_id' => DB::table('assets')->where('id', $this->asset)->value('location_id'),
+            'checklist_id' => DB::table('hams_inspections')->count() + 1, 'inspector_id' => 1, 'inspector_name' => 'Ben Cruz', 'inspector_role' => 'staff', 'submitted_at' => '2026-05-01 02:30:00']);
+        DB::table('hams_inspection_results')->insert(['inspection_id' => $inspection, 'company_id' => $property, 'asset_id' => $this->asset, 'result' => $result, 'note' => $note,
+            'asset_tag' => 'MNL-01-00001', 'model_name' => 'TV', 'room_number' => '301', 'floor_name' => '3', 'created_at' => now()]);
+    }
+
+    public function test_a_defective_or_missing_asset_shows_its_problem_before_its_status()
+    {
+        $this->member();
+        $this->get("/asset-registry/$this->asset")->assertOk()->assertDontSee('asset-problem')->assertSee('>In use<', false);
+
+        $this->found('defective', 'Not cooling <b>', $this->property);
+        $page = $this->get("/asset-registry/$this->asset")->assertOk()
+            ->assertSeeInOrder(['data-tone="danger">Defective<', 'asset-problem', 'Defective: Not cooling &lt;b&gt;', 'Reported by Ben Cruz on May 1, 2026', 'View inspection', 'Status: In use'], false)
+            ->assertDontSee('Send for repair');
+        // The green badge is gone from every tab's heading.
+        $this->assertDoesNotMatchRegularExpression('/inventory-condition[^>]*>In use</', $page->getContent());
+        $this->assertDoesNotMatchRegularExpression('/inventory-condition[^>]*>In use</', $this->get("/asset-registry/$this->asset/history")->getContent());
+
+        // Maintenance Personnel have no inspection to open, but do have the room's assets.
+        $this->member('Maintenance Personnel');
+        $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('Defective: Not cooling')->assertDontSee('View inspection')->assertSee('Open Room 301');
+
+        $this->found('missing', null, $this->property);
+        $this->get("/asset-registry/$this->asset")->assertSee('data-tone="missing">Missing<', false)->assertDontSee('Not cooling');
+
+        $this->found('working', null, $this->property);
+        $this->get("/asset-registry/$this->asset")->assertDontSee('asset-problem')->assertSee('>In use<', false);
+    }
+
     public function test_requires_permission()
     {
         // Maintenance Personnel read everything but change nothing: no Add it links, no label, no upload.
