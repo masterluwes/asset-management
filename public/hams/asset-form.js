@@ -45,7 +45,7 @@ document.querySelectorAll("[data-rooms-total]").forEach((total) => {
   function count() {
     let all = 0;
     floors.forEach((floor) => {
-      const ticked = floor.querySelectorAll("input[type=checkbox]:checked").length;
+      const ticked = floor.querySelectorAll("input[name='room_ids[]']:checked").length;
       const badge = floor.querySelector("[data-floor-ticked]");
       badge.textContent = badge.dataset.label.replace(":count", ticked);
       badge.hidden = ticked === 0;
@@ -54,6 +54,20 @@ document.querySelectorAll("[data-rooms-total]").forEach((total) => {
     total.textContent = all === 0 ? labels.none : all === 1 ? labels.one : labels.many.replace(":count", all);
   }
 
+  // "Whole floor" ticks or unticks every room of its floor.
+  floors.forEach((floor) => {
+    const all = floor.querySelector("[data-whole-floor]");
+    const boxes = [...floor.querySelectorAll("input[name='room_ids[]']")];
+    const tick = all.querySelector("input");
+    const follow = () => {
+      tick.checked = boxes.every((room) => room.checked);
+      tick.indeterminate = !tick.checked && boxes.some((room) => room.checked);
+    };
+    all.hidden = false;
+    tick.addEventListener("change", () => boxes.forEach((room) => { room.checked = tick.checked; }));
+    floor.addEventListener("change", follow);
+    follow();
+  });
   floors.forEach((floor) => floor.addEventListener("toggle", () => {
     // Browsers without <details name> support still close the other floors.
     if (floor.open) floors.forEach((other) => { if (other !== floor) other.open = false; });
@@ -73,7 +87,7 @@ document.querySelectorAll("[data-value-preview]").forEach((preview) => {
     if (life.hasAttribute("data-needed-with-cost")) life.required = cost.value !== "";
     const ready = [date, cost, life].every((field) => field.value !== "" && field.validity.valid);
     if (!ready) {
-      preview.textContent = "";
+      preview.textContent = cost.value !== "" && life.value !== "" && date.value === "" ? preview.dataset.needsDate : "";
       return;
     }
     const [year, month, day] = date.value.split("-").map(Number);
@@ -89,3 +103,95 @@ document.querySelectorAll("[data-value-preview]").forEach((preview) => {
   [date, cost, life].forEach((field) => field.addEventListener("input", show));
   show();
 });
+
+// Check before you register: totals follow the ticks, and Register sends a few whole rooms at a time so the page can
+// show how far it is. The server works out each room again, so stopping and pressing Register once more adds nothing twice.
+const fill = document.querySelector("[data-fill-rooms]");
+if (fill) {
+  const button = document.querySelector("[data-fill-button]");
+  const rooms = [...fill.querySelectorAll("input[name='rooms[]']")];
+  const table = fill.querySelector(".fill-types");
+  const progress = fill.querySelector("[data-fill-progress]");
+  const bar = progress.querySelector("progress");
+  const text = progress.querySelector("[data-fill-text]");
+  const number = (count) => count.toLocaleString("en-US");
+  const words = (count, one, many) => count === 1 ? one : many.replace(":count", number(count));
+  const assets = (list) => list.reduce((sum, room) => sum + Number(room.dataset.count), 0);
+  const BATCH = 120;
+
+  function show() {
+    const ticked = rooms.filter((room) => room.checked);
+    const total = assets(ticked);
+    fill.querySelector("[data-fill-total]").textContent = number(total);
+    const places = fill.querySelector("[data-fill-rooms-total]");
+    places.textContent = words(ticked.length, places.dataset.one, places.dataset.many);
+    button.textContent = total ? words(total, button.dataset.one, button.dataset.many) : button.dataset.none;
+    button.disabled = total === 0;
+    const departments = {};
+    for (const room of ticked) for (const [name, count] of Object.entries(JSON.parse(room.dataset.departments))) departments[name] = (departments[name] || 0) + count;
+    const list = fill.querySelector("[data-fill-departments]");
+    list.textContent = Object.entries(departments).map(([name, count]) => `${name || list.dataset.unknown} ${number(count)}`).join(", ");
+    for (const row of table.querySelectorAll("[data-class-row]")) {
+      const own = ticked.filter((room) => room.dataset.class === row.dataset.classRow);
+      row.querySelector("[data-class-rooms]").textContent = words(own.length, table.dataset.roomsOne, table.dataset.roomsMany);
+      row.querySelector("[data-class-assets]").textContent = words(assets(own), table.dataset.assetsOne, table.dataset.assetsMany);
+    }
+    for (const floor of fill.querySelectorAll("[data-fill-floor]")) {
+      const boxes = [...floor.querySelectorAll("input[name='rooms[]']")];
+      const on = boxes.filter((room) => room.checked).length;
+      const count = floor.querySelector("[data-floor-count]");
+      count.textContent = count.dataset.label.replace(":ticked", on).replace(":count", boxes.length);
+      const all = floor.querySelector("[data-tick-floor]");
+      all.closest("label").hidden = false;
+      all.checked = on === boxes.length;
+      all.indeterminate = on > 0 && !all.checked;
+    }
+  }
+
+  fill.addEventListener("change", (event) => {
+    if (event.target.matches("[data-tick-floor]")) {
+      for (const room of event.target.closest("[data-fill-floor]").querySelectorAll("input[name='rooms[]']")) room.checked = event.target.checked;
+    }
+    if (event.target.matches("[data-department-all]")) {
+      for (const select of fill.querySelectorAll("[data-department-one]")) select.value = event.target.value;
+    }
+    show();
+  });
+  const stay = (event) => event.preventDefault();
+  fill.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const waiting = rooms.filter((room) => room.checked);
+    const total = assets(waiting);
+    let done = 0;
+    const shared = new FormData(fill);
+    shared.delete("rooms[]");
+    button.disabled = true;
+    bar.hidden = false;
+    bar.max = total;
+    window.addEventListener("beforeunload", stay);
+    try {
+      while (waiting.length) {
+        text.textContent = progress.dataset.text.replace(":done", number(done)).replace(":total", number(total));
+        progress.scrollIntoView({ block: "nearest" });
+        const batch = [waiting.shift()];
+        while (waiting.length && assets(batch) + Number(waiting[0].dataset.count) <= BATCH) batch.push(waiting.shift());
+        const body = new FormData();
+        for (const [key, value] of shared) body.append(key, value);
+        for (const room of batch) body.append("rooms[]", room.value);
+        const answer = await fetch(fill.action, { method: "POST", headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" }, body });
+        const saved = await answer.json();
+        if (!answer.ok) throw new Error(Object.values(saved.errors || {})[0]?.[0] || "");
+        done += saved.assets;
+        bar.value = done;
+        for (const room of batch) room.checked = false;
+      }
+      window.removeEventListener("beforeunload", stay);
+      location.href = `${fill.dataset.labelsUrl}?registered=${done}`;
+    } catch (error) {
+      window.removeEventListener("beforeunload", stay);
+      show();
+      text.textContent = [error.message, progress.dataset.stopped.replace(":done", number(done))].filter(Boolean).join(" ");
+    }
+  });
+  show();
+}

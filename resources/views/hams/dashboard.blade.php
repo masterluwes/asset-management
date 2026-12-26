@@ -15,6 +15,7 @@
     $activityIcon = ['inspected' => 'clipboard-check', 'registered' => 'plus', 'retired' => 'archive', 'moved' => 'exchange-alt', 'file_added' => 'paperclip'];
 @endphp
 <div class="property-dashboard">
+    @include('hams.partials.setup-steps', ['step' => null])
     <div class="dash-intro">
         <p>{{ trans('hams/dashboard.intro', ['date' => \App\Helpers\HamsTime::local(now())->format('l, F j'), 'property' => $dashboard['property']->name]) }}</p>
         <div class="dash-actions">

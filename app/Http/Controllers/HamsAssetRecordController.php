@@ -9,7 +9,6 @@ use App\Helpers\SecurityLog;
 use App\Http\Traits\ResolvesHamsProperty;
 use App\Models\Asset;
 use App\Models\Setting;
-use App\View\Label as LabelView;
 use Carbon\Carbon;
 use Com\Tecnick\Barcode\Barcode;
 use Illuminate\Database\Query\Builder;
@@ -162,20 +161,13 @@ class HamsAssetRecordController extends Controller
     }
 
     /**
-     * Print label: Snipe-IT's own label tool for this one asset, the same as its "Label" button.
-     * The tag is always printed as text too, so a person can read it when the QR code is damaged.
+     * Print label: the same HAMS label as on the Print labels page, for this one asset.
      */
-    public function label(int $asset): LabelView
+    public function label(int $asset): RedirectResponse
     {
         $record = self::asset($this->managedProperty(), $asset);
-        $settings = clone Setting::getSettings();
-        if (! str_contains((string) $settings->label2_fields, '=asset_tag')) {
-            $settings->label2_fields = trans('hams/assets.tag').'=asset_tag;'.$settings->label2_fields;
-        }
 
-        return (new LabelView)->with('assets', collect([$record]))->with('settings', $settings)
-            ->with('template', request()->input('template'))->with('offset', request()->input('offset'))
-            ->with('bulkedit', false)->with('count', 0);
+        return to_route('hams.assets.labels.print', ['ids' => [$record->id]]);
     }
 
     /**

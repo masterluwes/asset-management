@@ -2,8 +2,8 @@
 @php
     $value = fn (string $field, $current = null) => is_string(old($field)) ? old($field) : $current;
     $current = $asset ?? null;
-    // Registering needs a purchase date; an edit keeps it required once the asset has one.
-    $dateRequired = ! $current || $current->purchase_date;
+    // Old assets may have no known purchase date; an edit keeps it required once the asset has one.
+    $dateRequired = (bool) $current?->purchase_date;
 @endphp
 <fieldset class="form-section">
     <legend>{{ trans('hams/assets.group_purchase') }}</legend>
@@ -28,7 +28,7 @@
             @error('useful_life_years')<span class="error">{{ $message }}</span>@enderror
         </label>
         {{-- public/hams/asset-form.js fills this in once the date, cost and useful life are known. --}}
-        <p class="value-preview" role="status" data-value-preview data-currency="{{ $snipeSettings->default_currency }}" data-text="{{ trans('hams/assets.value_preview') }}" data-done="{{ trans('hams/assets.value_preview_done') }}"></p>
+        <p class="value-preview" role="status" data-value-preview data-currency="{{ $snipeSettings->default_currency }}" data-text="{{ trans('hams/assets.value_preview') }}" data-done="{{ trans('hams/assets.value_preview_done') }}" data-needs-date="{{ trans('hams/assets.value_needs_date') }}"></p>
         <label>{{ trans('hams/assets.order_number') }}
             <input name="order_number" id="order_number" maxlength="191" autocomplete="off" value="{{ $value('order_number', $current?->order_number) }}" @error('order_number') aria-invalid="true" @enderror>
             @error('order_number')<span class="error">{{ $message }}</span>@enderror

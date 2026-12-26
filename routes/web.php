@@ -1203,6 +1203,12 @@ Route::middleware(['auth'])->get('asset-registry/register-by-room-class', [\App\
     ->name('hams.assets.create-by-class');
 Route::middleware(['auth'])->post('asset-registry/register-by-room-class', [\App\Http\Controllers\HamsAssetController::class, 'storeByClass'])
     ->name('hams.assets.store-by-class');
+// Print labels: by floor, or for the rooms or assets just registered.
+Route::middleware(['auth'])->prefix('asset-registry/labels')->name('hams.assets.')->controller(\App\Http\Controllers\HamsAssetLabelController::class)->group(function () {
+    Route::get('/', 'index')->name('labels');
+    Route::get('print', 'print')->name('labels.print');
+    Route::post('printed', 'printed')->name('labels.printed');
+});
 Route::middleware(['auth'])->get('asset-registry/request-model', [\App\Http\Controllers\HamsAssetController::class, 'requestModelForm'])
     ->name('hams.assets.request-model');
 Route::middleware(['auth', 'throttle:10,60'])->post('asset-registry/request-model', [\App\Http\Controllers\HamsAssetController::class, 'requestModel'])

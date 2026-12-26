@@ -111,3 +111,60 @@
   .form-actions .button { flex: 1; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .switch-row input, .switch-row input::after { transition: none; } }
+
+/* Check before you register, labels, and the register form. */
+.fill-main { display: grid; gap: 20px; min-width: 0; }
+.fill-types { width: 100%; border-collapse: collapse; }
+.fill-types th, .fill-types td { padding: 14px 20px; text-align: left; font-size: 15px; }
+.fill-types th { width: 50%; font-size: 16px; font-weight: 600; }
+.fill-types th small { display: block; margin-top: 3px; color: var(--muted); font-size: 14px; font-weight: 400; }
+.fill-types tr + tr > * { border-top: 1px solid var(--line); }
+.fill-types td:last-child { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fill-main .pad { margin: 0; color: var(--muted); font-size: 15px; }
+.fill-floor { border-top: 1px solid var(--line); }
+.fill-floor > summary, .fill-details > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 20px; font-size: 16px; font-weight: 600; cursor: pointer; }
+.fill-floor > summary::before, .fill-details > summary::before { content: ""; order: 1; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.fill-floor[open] > summary::before, .fill-details[open] > summary::before { transform: rotate(225deg); }
+.fill-floor > summary small { margin-left: auto; color: var(--muted); font-size: 14px; font-weight: 400; }
+.fill-floor .room-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); padding: 0 20px 14px; }
+.fill-floor .room-choice { min-height: 44px; font-size: 15px; }
+.fill-floor .room-choice small { color: var(--muted); font-size: 13px; }
+.fill-floor .fill-all { padding: 0 20px; }
+.fill-floor input[type="checkbox"], [data-whole-floor] input { flex: none; width: 20px; height: 20px; }
+.fill-touched { display: block; color: #804610 !important; }
+.type-total .fill-departments { padding: 14px 20px; color: var(--muted); font-size: 15px; }
+.type-editor aside label { display: grid; gap: 5px; margin: 0; font-size: 14px; font-weight: 600; }
+.type-editor aside select { min-height: 44px; }
+.fill-progress progress { width: 100%; height: 10px; border: 0; border-radius: 5px; overflow: hidden; background: #e1e4ee; appearance: none; }
+.fill-progress progress::-webkit-progress-bar { background: #e1e4ee; }
+.fill-progress progress::-webkit-progress-value { background: #1f7a4d; }
+.fill-progress progress::-moz-progress-bar { background: #1f7a4d; }
+.label-chosen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; }
+.label-chosen p { margin: 0; font-size: 15px; font-weight: 600; }
+
+.room-first { padding: 18px 20px; }
+.room-first h2 { margin: 18px 0 10px; font-size: 17px; }
+.room-first-pick { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.room-first-pick label { flex: 0 1 280px; display: grid; gap: 6px; margin: 0; font-size: 15px; }
+.room-first-pick select, .room-first-pick .button { min-height: 44px; }
+.room-first-pick a.button { margin-left: auto; }
+.room-usual { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.room-usual .button { min-height: 44px; }
+.room-usual small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.room-done { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border-radius: 8px; background: #edf6f0; color: #1c5a3b; font-size: 14px; }
+.register-wide { max-width: none; }
+.register-main { display: grid; gap: 18px; min-width: 0; }
+.register-columns { display: grid; gap: 18px; }
+@media (min-width: 1180px) {
+  .register-columns { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: 32px; }
+}
+@media (max-width: 767px) {
+  .fill-types th, .fill-types td { padding: 12px 14px; }
+  .fill-floor > summary, .fill-details > summary { padding: 0 14px; }
+  .fill-floor .room-grid, .fill-floor .fill-all { padding-inline: 14px; }
+  .fill-floor .room-grid { grid-template-columns: minmax(0, 1fr); }
+  .room-first-pick > * { flex: 1 1 100%; justify-content: center; }
+  .room-first-pick a.button { margin-left: 0; }
+  .room-usual li, .room-usual .button { flex: 1 1 auto; }
+  .label-floors li { grid-template-columns: minmax(0, 1fr) auto; }
+}

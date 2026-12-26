@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Helpers\Helper;
-use App\Http\Controllers\HamsAssetRecordController;
 use App\Models\AssetModel;
 use App\Models\Category;
 use App\Models\Group;
@@ -67,22 +66,8 @@ class HamsAssetPageTest extends TestCase
         $this->get("/asset-registry/$this->asset/history")->assertOk()->assertSee('No history recorded yet.');
         $this->get("/asset-registry/$this->asset/files")->assertOk()->assertSee('No files yet')->assertSee('Add files');
         $this->get("/asset-registry/$this->asset/qr")->assertOk()->assertHeader('Content-Type', 'image/png');
-        $this->get("/asset-registry/$this->asset/label")->assertOk()->assertSee('MNL-01-00001');
-    }
-
-    public function test_the_printed_label_shows_the_tag_as_text_without_changing_the_label_settings()
-    {
-        $this->settings->set(['label2_fields' => 'Serial=serial;']);
-        $this->member();
-        // The action itself, because rendering it would print the PDF into the test output.
-        request()->attributes->set('hamsCompanyIds', [$this->property]);
-        $fields = fn () => app(HamsAssetRecordController::class)->label($this->asset)->getData()['settings']->label2_fields;
-
-        $this->assertSame('Tag=asset_tag;Serial=serial;', $fields());
-        $this->assertDatabaseHas('settings', ['label2_fields' => 'Serial=serial;']);
-        // An administrator who already prints the tag gets it once.
-        $this->settings->set(['label2_fields' => 'Asset=asset_tag;Serial=serial;']);
-        $this->assertSame('Asset=asset_tag;Serial=serial;', $fields());
+        $this->get("/asset-registry/$this->asset/label")->assertRedirect('/asset-registry/labels/print?ids%5B0%5D='.$this->asset);
+        $this->get('/asset-registry/labels/print?ids[]='.$this->asset)->assertOk()->assertSee('MNL-01-00001');
     }
 
     public function test_costs_are_labelled_in_philippine_pesos()

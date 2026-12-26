@@ -3,6 +3,7 @@
 @push('head')<script defer src="{{ asset('hams/departments.js') }}"></script>@endpush
 @section('shell')
         <main id="main" class="property-main">
+            @include('hams.partials.setup-steps', ['step' => 'departments'])
             @if (session('success'))<p class="feedback" role="status">{{ session('success') }}</p>@endif
             @php($addSent = array_key_exists('code', session()->getOldInput())) {{-- only the Add form sends a code --}}
             @php($renamed = (int) (is_scalar(old('renaming')) ? old('renaming') : 0))

@@ -333,9 +333,7 @@ class HamsRoomTypeTest extends TestCase
 
         Statuslabel::factory()->readyToDeploy()->create(['name' => 'In use']);
         $department = DB::table('departments')->insertGetId(['name' => 'Engineering', 'hams_code' => 'ENG', 'company_id' => $this->property, 'created_at' => now()]);
-        $form = ['room_class_id' => $suite, 'floor_ids' => [$this->floor], 'department_id' => $department, 'purchase_date' => '2026-03-15'];
-        $this->post('/asset-registry/register-by-room-class', $form)->assertSessionHas('classPreview');
-        $this->post('/asset-registry/register-by-room-class', $form + ['confirmed' => session('classPreview.token')])->assertSessionHas('success', '3 assets registered in 1 room.');
+        $this->post('/asset-registry/register-by-room-class', ['rooms' => [$room], 'departments' => [DB::table('categories')->where('name', 'Television')->value('id') => $department]])->assertSessionHas('success', '3 assets registered in 1 room.');
         $this->assertSame(['bedroom', 'kitchen', 'kitchen'], DB::table('assets')->where('location_id', $room)->orderBy('hams_area')->pluck('hams_area')->all());
 
         $item(['quantity' => 0, 'area' => 'kitchen'])->assertSessionHasNoErrors();

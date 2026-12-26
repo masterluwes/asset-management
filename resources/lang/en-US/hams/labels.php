@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'title' => 'Print labels',
+    'intro' => 'Put a label on each asset, so staff can tell two lamps apart. Each label has the name, room, tag and a QR code that opens the asset.',
+    'registered' => '{1} 1 asset registered.|[2,*] :count assets registered.',
+    'labels' => '{1} 1 label|[2,*] :count labels',
+    'not_printed' => 'Not printed',
+    'printed_today' => 'Printed today',
+    'printed_on' => 'Printed :date',
+    'some_new' => ':count not printed',
+    'print' => 'Print',
+    'print_all' => 'Print all',
+    'print_new' => 'Print :count new',
+    'chosen' => '{1} 1 new label for the asset you just registered|[2,*] :count new labels for the assets you just registered',
+    'none' => 'No assets in rooms yet',
+    'none_hint' => 'Register assets first. Their labels are then ready here.',
+    'sheet' => 'Labels',
+    'sheet_hint' => 'A4 sticker sheet, 3 by 8 labels of 63.5 × 33.9 mm. In the print window, choose A4, no margins and 100% scale.',
+    'page' => 'Page :page of :pages',
+    'next_page' => 'Next page',
+    'previous_page' => 'Previous page',
+    'room' => 'Room :room',
+    'no_room' => 'Not in a room',
+    'back' => 'Back to Print labels',
+];

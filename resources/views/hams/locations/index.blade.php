@@ -2,6 +2,7 @@
 @section('title', trans('hams/locations.title'))
 @section('shell')
         <main id="main" class="property-main">
+            @include('hams.partials.setup-steps', ['step' => 'rooms'])
             {{-- A change to one room is confirmed in its own row, where the page opens again. --}}
             @if (session('success') && ! session('changed_room'))<p class="feedback" role="status">{{ session('success') }}</p>@endif
             @php

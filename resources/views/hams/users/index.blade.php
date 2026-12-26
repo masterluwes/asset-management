@@ -10,6 +10,7 @@
 
 @section('shell')
 <main id="main" class="access" tabindex="-1">
+            @include('hams.partials.setup-steps', ['step' => 'team'])
     <header class="page-head">
         <div>
             <h1>{{ trans('hams.users_and_permissions') }}</h1>

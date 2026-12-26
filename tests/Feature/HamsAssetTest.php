@@ -287,7 +287,7 @@ class HamsAssetTest extends TestCase
             ->assertSessionHasErrors(['serial' => 'A serial number or old label can only be given when registering to one room.']);
 
         $this->post('/asset-registry', $rooms + ['confirmed' => "$room301,$room302,$room303"])
-            ->assertRedirect('/asset-registry')->assertSessionHas('success', '3 assets registered, MNL-01-ENG-MB-0001 to MNL-01-ENG-MB-0003.');
+            ->assertRedirectContains('/asset-registry/labels?rooms')->assertSessionHas('success', '3 assets registered, MNL-01-ENG-MB-0001 to MNL-01-ENG-MB-0003.');
         $this->assertSame([$room301, $room302, $room303], DB::table('assets')->orderBy('asset_tag')->pluck('location_id')->map(fn ($id) => (int) $id)->all());
         $this->assertSame(3, DB::table('hams_asset_history')->where('action', 'registered')->count());
     }

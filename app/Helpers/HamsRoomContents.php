@@ -17,7 +17,7 @@ class HamsRoomContents
      * One row per asset type and area of each room, in the order one walks through a room.
      *
      * @param  Collection<int, object>  $rooms  rooms of one property, with id and hams_room_class_id
-     * @return Collection<int, Collection<int, object>> by room id: type_id, type, area, model_id, wanted, assets, to_add, extra and none
+     * @return Collection<int, Collection<int, object>> by room id: type_id, type, area, model_id, wanted, models, assets, to_add, extra and none
      */
     public static function of(int $property, Collection $rooms): Collection
     {
@@ -50,7 +50,9 @@ class HamsRoomContents
             $usual = (int) $held->sum('quantity');
 
             return (object) ['type_id' => (int) $type, 'type' => $held->first()->type ?? $assets->first()->type ?? $mark->type, 'area' => $area ?: null,
-                'model_id' => $held->first()->model_id ?? null, 'wanted' => $usual, 'assets' => $assets, 'none' => $mark,
+                'model_id' => $held->first()->model_id ?? null, 'wanted' => $usual,
+                // Every usual asset as its model id, one entry per piece.
+                'models' => $held->flatMap(fn (object $item) => array_fill(0, (int) $item->quantity, (int) $item->model_id))->all(), 'assets' => $assets, 'none' => $mark,
                 'to_add' => max(0, $usual - ($mark->quantity ?? 0) - $assets->count()),
                 // A room without a room type has nothing usual, so nothing in it is extra either.
                 'extra' => $wanted->isEmpty() ? 0 : max(0, $assets->count() - $usual)];

@@ -4,6 +4,7 @@
 @push('head')<link rel="stylesheet" href="{{ asset('hams/rooms.css') }}?v={{ filemtime(public_path('hams/rooms.css')) }}">@endpush
 @section('shell')
         <main id="main" class="property-main">
+            @include('hams.partials.setup-steps', ['step' => 'types'])
             @if (session('success'))<p class="feedback" role="status">{{ session('success') }}</p>@endif
             {{-- Errors shown beside their field are not repeated here. --}}
             @if ($errors->any() && ! $errors->has('name'))<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif

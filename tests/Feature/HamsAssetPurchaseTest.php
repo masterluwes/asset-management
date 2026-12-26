@@ -80,7 +80,7 @@ class HamsAssetPurchaseTest extends TestCase
     public function test_purchase_details_are_saved_shown_and_edited()
     {
         $this->get('/asset-registry/register')->assertOk()
-            ->assertSeeInOrder(['What is it', 'Category', 'Model', 'Where and who', 'Department', 'Purchase', 'Purchase date', 'Date installed', 'Order number', 'Photo']);
+            ->assertSeeInOrder(['Where and who', 'Department', 'What is it', 'Category', 'Model', 'Purchase', 'Purchase date', 'Date installed', 'Order number', 'Photo']);
         $this->register(['purchase_cost' => ' 1250.5 ', 'useful_life_years' => '5', 'supplier' => ' Carrier PH ', 'warranty_months' => '24',
             'order_number' => ' PO-7781 ', 'installed_on' => '2026-03-20'])->assertSessionHasNoErrors();
         $asset = (int) DB::table('assets')->value('id');
@@ -103,10 +103,9 @@ class HamsAssetPurchaseTest extends TestCase
             'Date installed' => ['old' => '2026-03-20', 'new' => '2026-03-21']], $history);
     }
 
-    public function test_the_purchase_date_is_required_and_details_are_checked()
+    public function test_the_purchase_date_is_optional_and_details_are_checked()
     {
-        $this->register(['purchase_date' => ''])
-            ->assertSessionHasErrors(['purchase_date' => 'Enter the purchase date. It is needed to work out the asset\'s depreciation.']);
+        $this->register(['purchase_date' => ''])->assertSessionHasNoErrors();
         $this->register(['purchase_cost' => '', 'supplier' => '', 'warranty_months' => '', 'order_number' => '', 'installed_on' => ''])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('assets', ['purchase_cost' => null, 'supplier_id' => null, 'warranty_months' => null, 'order_number' => null, 'hams_installed_on' => null]);
 
@@ -124,11 +123,11 @@ class HamsAssetPurchaseTest extends TestCase
         }
         // Installed before it was bought (the purchase date is 2026-03-15).
         $this->register(['installed_on' => '2026-03-14'])->assertSessionHasErrors(['installed_on' => 'The date installed cannot be before the purchase date. Check both dates.']);
-        $this->assertSame(1, DB::table('assets')->count());
+        $this->assertSame(2, DB::table('assets')->count());
         $this->assertSame(0, DB::table('suppliers')->count());
 
         // Once an asset has a purchase date, an edit cannot clear it.
-        $asset = (int) DB::table('assets')->value('id');
+        $asset = (int) DB::table('assets')->whereNotNull('purchase_date')->value('id');
         $this->patch("/asset-registry/$asset", ['model_id' => $this->model, 'category_id' => DB::table('models')->where('id', $this->model)->value('category_id'),
             'status_id' => DB::table('assets')->value('status_id'), 'purchase_date' => '', 'version' => $this->version($asset)])
             ->assertSessionHasErrors('purchase_date');
