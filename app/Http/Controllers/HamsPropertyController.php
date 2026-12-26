@@ -183,7 +183,7 @@ class HamsPropertyController extends Controller
         }
         $input = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
-            'last_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['nullable', 'string', 'max:100'],
             // The email must reach a real person (TI2-174); bail keeps the DNS lookup off an address that already failed.
             'email' => ['bail', 'required', 'email', 'max:150', 'unique:users,email', 'unique:users,username', app(RealEmail::class)],
         ]);
@@ -195,7 +195,7 @@ class HamsPropertyController extends Controller
                 $group = Group::firstOrCreate(['name' => 'Property Admin'], ['permissions' => '{}']);
                 $user = new User;
                 $user->first_name = $input['first_name'];
-                $user->last_name = $input['last_name'];
+                $user->last_name = $input['last_name'] ?? '';
                 $user->email = $user->username = $input['email'];
                 $user->created_by = auth()->id();
                 $user->password = Hash::make(Str::random(48));

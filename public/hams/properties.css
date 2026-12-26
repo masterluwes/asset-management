@@ -189,3 +189,8 @@ fieldset legend {font-size:13px;color:#8c2138}
 @media(max-width:1000px){
   .add-rooms {grid-template-columns:minmax(0,1fr)}
 }
+/* Asset types: the models of a type, folded under its name. */
+.type-models summary {padding:0;margin:0;display:inline-flex;align-items:center;min-height:32px;color:var(--muted);font-size:13px;font-weight:400;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.type-models p {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;font-size:14px}
+.type-models a {display:inline-flex;align-items:center;min-height:44px;font-size:14px}
+.type-models .link-button {min-height:44px;border:0;background:none;color:var(--purple);font:inherit;font-weight:600;cursor:pointer}

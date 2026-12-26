@@ -222,7 +222,7 @@ class HamsAssetRecordController extends Controller
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
             'asset' => $this->details($record),
             'version' => $this->version($record),
-            ...HamsAssetController::modelChoices(),
+            ...HamsAssetController::modelChoices($property),
             'specValues' => $record->getAttributes(),
             'statuses' => HamsAssetController::statuses()->orderBy('name')->get(['id', 'name']),
             'departments' => HamsDepartmentController::choices($property, $record->hams_department_id)->orderBy('name')->get(['id', 'name', 'hams_code', 'hams_active']),
@@ -240,7 +240,7 @@ class HamsAssetRecordController extends Controller
             $request->only('name', 'serial', 'old_label', 'notes', 'supplier', 'purchase_cost', 'order_number')));
         // Once an asset has a purchase date it cannot be cleared: depreciation needs it.
         $hadDate = (bool) DB::table('assets')->where('id', $asset)->where('company_id', $property)->value('purchase_date');
-        [$details, $specNames] = HamsAssetController::detailRules($request, $hadDate);
+        [$details, $specNames] = HamsAssetController::detailRules($request, $property, $hadDate);
         $data = $request->validate([
             'status_id' => HamsAssetController::statusRule(),
             'department_id' => HamsDepartmentController::rule($property, $request->input('department_id'),

@@ -4,7 +4,6 @@ namespace App\Helpers;
 
 use Database\Seeders\HamsModelSeeder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The areas of a room and what the usual room types hold (TI2-183). A property gets its own copy of these contents and
@@ -78,10 +77,14 @@ class HamsRoomTypes
     /** The starter model by asset type, or another model of that type when the Super Admin removed or renamed it. */
     private static function usualModels(): Collection
     {
-        return DB::table('models')->join('categories', 'categories.id', '=', 'models.category_id')
-            ->whereNull('models.deleted_at')->whereNull('categories.deleted_at')->where('categories.category_type', 'asset')
-            ->whereIn('categories.name', array_keys(self::TWO_BEDROOM))->orderBy('models.id')
+        return HamsCatalog::models(null)->whereIn('categories.name', array_keys(self::TWO_BEDROOM))->orderBy('models.id')
             ->get(['models.id', 'models.name', 'categories.name as type', 'categories.hams_area'])->groupBy('type')
-            ->map(fn (Collection $models, string $type) => $models->firstWhere('name', HamsModelSeeder::roomModel($type)) ?? $models->first());
+            ->map(fn (Collection $models) => self::usualModel($models) ?? $models->first());
+    }
+
+    /** The starter model among models of one asset type, each with name and type. */
+    public static function usualModel(Collection $models): ?object
+    {
+        return $models->firstWhere('name', HamsModelSeeder::roomModel($models->first()->type));
     }
 }

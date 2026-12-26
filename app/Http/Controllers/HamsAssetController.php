@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\FileStorage;
+use App\Helpers\HamsCatalog;
 use App\Helpers\HamsRoomTypes;
 use App\Helpers\HamsTime;
 use App\Http\Traits\ResolvesHamsProperty;
@@ -49,11 +50,21 @@ class HamsAssetController extends Controller
         }
         $rooms = DB::table('locations')->where('company_id', $property)->whereNotNull('hams_type')->whereNull('deleted_at');
 
+        // "Add" on a room's page arrives with the room and the asset chosen; anything typed before wins.
+        if (! $request->session()->hasOldInput() && $request->hasAny(['room', 'model'])) {
+            $this->logOtherPropertyLocation($property, $request->query('room'));
+            $model = HamsCatalog::models($property)->where('models.id', $request->integer('model'))->first(['models.id', 'models.category_id']);
+            $room = (clone $rooms)->where('hams_type', 'room')->where('id', $request->integer('room'))->value('id');
+            $request->session()->now('_old_input', array_filter(['room_ids' => $room ? [(string) $room] : null, 'model_id' => $model ? (string) $model->id : null,
+                'category_id' => $model ? (string) $model->category_id : null, 'area' => $request->query('area'),
+                'department_id' => $model ? (string) (HamsCatalog::departments($property)[$model->category_id]->id ?? '') : null]));
+        }
+
         return view('hams.assets.create', [
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
             'nextNumbers' => $this->lastNumbers($property),
             'suppliers' => self::supplierNames($property),
-            ...self::modelChoices(),
+            ...self::modelChoices($property),
             'floors' => (clone $rooms)->where('hams_type', 'floor')->orderBy('hams_sort_order')->orderBy('name')->get(['id', 'name']),
             'rooms' => $rooms->where('hams_type', 'room')->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key')
                 ->get(['id', 'parent_id', 'hams_room_number', 'name', 'hams_out_of_service']),
@@ -68,9 +79,9 @@ class HamsAssetController extends Controller
      *
      * @return array{categories: \Illuminate\Support\Collection, models: \Illuminate\Support\Collection, specSets: array<int, \Illuminate\Support\Collection>}
      */
-    public static function modelChoices(): array
+    public static function modelChoices(int $property): array
     {
-        $models = self::models()->leftJoin('manufacturers', 'manufacturers.id', '=', 'models.manufacturer_id')
+        $models = HamsCatalog::models($property)->leftJoin('manufacturers', 'manufacturers.id', '=', 'models.manufacturer_id')
             ->orderBy('categories.name')->orderBy('models.name')
             ->get(['models.id', 'models.name', 'models.category_id', 'models.fieldset_id', 'categories.name as type',
                 'categories.hams_code as type_code', 'manufacturers.name as maker']);
@@ -95,7 +106,7 @@ class HamsAssetController extends Controller
         $property = $this->managedProperty();
         $request->merge(array_map(fn ($value) => is_string($value) ? trim($value) : $value,
             $request->only('name', 'serial', 'old_label', 'notes', 'supplier', 'purchase_cost', 'order_number')));
-        [$details, $specNames] = self::detailRules($request, true);
+        [$details, $specNames] = self::detailRules($request, $property, true);
         $data = $request->validate([
             // Required: the tag contains the department code (TI2-182).
             'department_id' => ['required', ...array_slice(HamsDepartmentController::rule($property, $request->input('department_id')), 1)],
@@ -210,7 +221,7 @@ class HamsAssetController extends Controller
             'room_class_id' => ['required', 'integer', Rule::in(HamsRoomClassController::classes($property)->pluck('id')->all())],
             'floor_ids' => ['required', 'array', 'max:'.self::MAX_ROOMS],
             'department_id' => ['required', ...array_slice(HamsDepartmentController::rule($property, $request->input('department_id')), 1)],
-            ...Arr::only(self::detailRules($request, true)[0], ['purchase_date', 'supplier', 'order_number']),
+            ...Arr::only(self::detailRules($request, $property, true)[0], ['purchase_date', 'supplier', 'order_number']),
         ], array_map('trans', self::MESSAGES + ['room_class_id.*' => 'hams/room-classes.class_invalid',
             'floor_ids.*' => 'hams/room-classes.floors_required', 'department_id.*' => 'hams/departments.invalid']));
 
@@ -491,12 +502,6 @@ class HamsAssetController extends Controller
         'area.*' => 'hams/room-classes.area_invalid',
     ];
 
-    public static function models()
-    {
-        return DB::table('models')->join('categories', 'categories.id', '=', 'models.category_id')
-            ->whereNull('models.deleted_at')->whereNull('categories.deleted_at')->where('categories.category_type', 'asset');
-    }
-
     /** Statuses an asset can be given directly; archived ones (Retired) only come from the Retire action. */
     public static function statuses()
     {
@@ -509,13 +514,13 @@ class HamsAssetController extends Controller
      *
      * @return array{0: array<string, mixed>, 1: array<string, string>} the rules, and the spec fields' names for messages
      */
-    public static function detailRules(Request $request, bool $purchaseDateRequired): array
+    public static function detailRules(Request $request, int $property, bool $purchaseDateRequired): array
     {
         $category = is_numeric($request->input('category_id')) ? (int) $request->input('category_id') : 0;
         $rules = [
-            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where(fn ($q) => $q->where('category_type', 'asset')->whereNull('deleted_at'))],
+            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where(fn ($q) => $q->whereIn('id', HamsCatalog::types($property)->select('categories.id')))],
             // The model must be one of the chosen category's.
-            'model_id' => [...self::modelRule(), Rule::exists('models', 'id')->where('category_id', $category)],
+            'model_id' => [...self::modelRule($property), Rule::exists('models', 'id')->where('category_id', $category)],
             'purchase_date' => [$purchaseDateRequired ? 'required' : 'nullable', 'date_format:Y-m-d', 'before_or_equal:'.HamsTime::today()],
             'purchase_cost' => ['nullable', 'numeric', 'gte:0', 'max:99999999999999999.99'],
             'useful_life_years' => ['nullable', 'integer', 'between:1,50'],
@@ -616,10 +621,9 @@ class HamsAssetController extends Controller
     }
 
     /** @return array<int, mixed> */
-    public static function modelRule(): array
+    public static function modelRule(int $property): array
     {
-        return ['required', 'integer', Rule::exists('models', 'id')->where(fn ($q) => $q->whereNull('deleted_at')
-            ->whereIn('category_id', DB::table('categories')->where('category_type', 'asset')->whereNull('deleted_at')->select('id')))];
+        return ['required', 'integer', Rule::exists('models', 'id')->where(fn ($q) => $q->whereIn('id', HamsCatalog::models($property)->select('models.id')))];
     }
 
     /** @return array<int, mixed> */
@@ -741,7 +745,7 @@ class HamsAssetController extends Controller
             'floors' => (clone $locations)->where('hams_type', 'floor')->orderBy('hams_sort_order')->orderBy('name')->get(['id', 'name']),
             'rooms' => $locations->where('hams_type', 'room')->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key')
                 ->get(['id', 'parent_id', 'hams_room_number', 'name']),
-            'types' => DB::table('categories')->where('category_type', 'asset')->whereNull('deleted_at')->orderBy('name')->get(['id', 'name']),
+            'types' => HamsCatalog::types($property)->orderBy('name')->get(['id', 'name']),
             'statuses' => DB::table('status_labels')->whereNull('deleted_at')->orderBy('name')->get(['id', 'name', 'archived']),
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
         ]);

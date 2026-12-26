@@ -210,7 +210,7 @@ class HamsRoomTypeTest extends TestCase
         $this->assertSame([2, 2, 4, 3, 1], [$two['Bed'], $two['Toilet'], $two['Bedside lamp'], $two['Television'], $two['Stove']]);
         // The kitchen gets the room-size refrigerator, not the commercial one.
         $this->assertSame(['Generic Room Refrigerator'], DB::table('hams_room_class_items')->join('models', 'models.id', '=', 'model_id')->where('models.name', 'like', '%Refrigerator%')->distinct()->pluck('models.name')->all());
-        $this->get('/floors-and-rooms/room-classes')->assertSeeInOrder(['Entrance and safety', 'Bedroom and living', 'Bathroom', 'Kitchen']);
+        $this->get('/floors-and-rooms/room-classes/'.DB::table('hams_room_classes')->where('name', '1-bedroom')->value('id').'/edit')->assertSeeInOrder(['Entrance and safety', 'Bedroom and living', 'Bathroom', 'Kitchen']);
     }
 
     public function test_types_missing_from_the_shared_list_are_named_and_an_empty_room_type_can_be_filled()
@@ -249,10 +249,11 @@ class HamsRoomTypeTest extends TestCase
         }
         $save = fn (int $room, array $fields) => $this->patch("/floors-and-rooms/rooms/$room", $fields + ['name' => '', 'status' => 'in_service']);
 
-        $save($room, ['type' => 'guest_room', 'room_class_id' => $suite])->assertSessionHasNoErrors();
+        $save($room, ['type' => 'guest_room', 'room_class_id' => $suite])->assertRedirect("/floors-and-rooms/rooms/change-type?rooms%5B0%5D=$room&type=$suite");
+        $this->post('/floors-and-rooms/rooms/type', ['confirmed' => 1, 'rooms' => [$room], 'bulk_type' => $suite])->assertSessionHasNoErrors();
         $this->assertSame(3, DB::table('assets')->where('location_id', $room)->whereNull('deleted_at')->count());
-        // The retired bed does not count, so a bed is missing.
-        $this->get('/floors-and-rooms')->assertSee(['2 missing, 1 extra', 'Missing: 1 × Bed, 1 × Television', 'Extra: 1 × Sofa']);
+        // The retired bed does not count, so a bed can be added.
+        $this->get('/floors-and-rooms')->assertSee('2 to add, 1 extra');
 
         $save($room, ['type' => 'guest_room', 'room_class_id' => ''])->assertSessionHasErrors(['room_class_id' => 'Choose a room type.']);
         $save($room, ['type' => 'public_area', 'room_class_id' => $suite])->assertSessionHasNoErrors();
@@ -291,7 +292,7 @@ class HamsRoomTypeTest extends TestCase
         $set([$first], '')->assertSessionHasErrors('bulk_type');
         $set([$first, $lobby], $standard)->assertSessionHasErrors(['rooms' => 'Only guest rooms have a room type.']);
         $this->assertDatabaseHas('locations', ['id' => $first, 'hams_room_class_id' => null]);
-        $set([$first, $second, $typed], $suite)->assertRedirect('/floors-and-rooms?type=none')->assertSessionHas('success', '2 rooms are now Suite.');
+        $set([$first, $second, $typed], $suite)->assertSessionHasNoErrors()->assertRedirect('/floors-and-rooms?type=none')->assertSessionHas('success', '2 rooms are now Suite.');
         $this->assertSame(3, DB::table('locations')->where('hams_room_class_id', $suite)->count());
         // The room that already was a Suite has nothing to record.
         $this->assertSame([$first, $second], DB::table('hams_location_history')->where('action', 'Room class changed')->orderBy('location_id')->pluck('location_id')->all());

@@ -1119,6 +1119,7 @@ Route::middleware(['auth'])->prefix('floors-and-rooms')->name('hams.locations.')
     ->controller(\App\Http\Controllers\HamsLocationController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('floors', 'storeFloor')->name('floors.store');
+        Route::post('floors/several', 'storeFloors')->name('floors.several');
         Route::patch('floors/{floor}', 'updateFloor')->where('floor', '[0-9]{1,18}')->name('floors.update');
         Route::delete('floors/{floor}', 'destroyFloor')->where('floor', '[0-9]{1,18}')->name('floors.destroy');
         Route::get('rooms/create', 'createRoom')->name('rooms.create');
@@ -1127,11 +1128,22 @@ Route::middleware(['auth'])->prefix('floors-and-rooms')->name('hams.locations.')
         // The range preview is shown at this address too, so a refused form there comes back here with its errors.
         Route::get('rooms/range', 'createRange')->name('rooms.range.create');
         Route::post('rooms/type', 'setRoomTypes')->name('rooms.type');
+        Route::get('rooms/change-type', 'changeType')->name('rooms.change-type');
+        Route::get('rooms/{room}', 'showRoom')->where('room', '[0-9]{1,18}')->name('rooms.show');
+        Route::post('rooms/{room}/none', 'markNone')->where('room', '[0-9]{1,18}')->name('rooms.none');
+        Route::delete('rooms/{room}/none/{mark}', 'undoNone')->where(['room' => '[0-9]{1,18}', 'mark' => '[0-9]{1,18}'])->name('rooms.none.undo');
         Route::patch('rooms/{room}', 'updateRoom')->where('room', '[0-9]{1,18}')->name('rooms.update');
         Route::delete('rooms/{room}', 'destroyRoom')->where('room', '[0-9]{1,18}')->name('rooms.destroy');
     });
 
 // Room types (classes in the code) of the property and what each holds (TI2-183).
+Route::middleware(['auth'])->prefix('floors-and-rooms/asset-list')->name('hams.locations.asset-list.')
+    ->controller(\App\Http\Controllers\HamsAssetListController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::patch('/', 'update')->name('update');
+        Route::post('/', 'store')->name('store');
+        Route::delete('{type}', 'destroy')->where('type', '[0-9]{1,18}')->name('destroy');
+    });
 Route::middleware(['auth'])->prefix('floors-and-rooms/room-classes')->name('hams.locations.classes.')
     ->controller(\App\Http\Controllers\HamsRoomClassController::class)->group(function () {
         Route::get('/', 'index')->name('index');
@@ -1140,6 +1152,8 @@ Route::middleware(['auth'])->prefix('floors-and-rooms/room-classes')->name('hams
         Route::patch('{roomClass}', 'update')->where('roomClass', '[0-9]{1,18}')->name('update');
         Route::delete('{roomClass}', 'destroy')->where('roomClass', '[0-9]{1,18}')->name('destroy');
         Route::post('{roomClass}/items', 'setItem')->where('roomClass', '[0-9]{1,18}')->name('items');
+        Route::get('{roomClass}/edit', 'edit')->where('roomClass', '[0-9]{1,18}')->name('edit');
+        Route::put('{roomClass}/contents', 'saveContents')->where('roomClass', '[0-9]{1,18}')->name('contents');
         Route::post('{roomClass}/fill', 'fill')->where('roomClass', '[0-9]{1,18}')->name('fill');
     });
 // Departments of the signed-in Property Admin's property (TI2-180); Snipe-IT's own pages keep /departments.
@@ -1156,6 +1170,9 @@ Route::middleware(['auth'])->prefix('property-departments')->name('hams.departme
 Route::middleware(['auth'])->prefix('asset-types')->name('hams.asset-types.')
     ->controller(\App\Http\Controllers\HamsAssetTypeController::class)->group(function () {
         Route::get('/', 'index')->name('index');
+        Route::get('create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::delete('models/{model}', 'destroyModel')->where('model', '[0-9]{1,18}')->name('models.destroy');
         Route::patch('/', 'update')->name('update');
     });
 

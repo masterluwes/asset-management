@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\HamsCatalog;
+use App\Helpers\HamsRoomContents;
 use App\Helpers\HamsRoomTypes;
 use App\Http\Traits\ResolvesHamsProperty;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -114,7 +116,7 @@ class HamsLocationController extends Controller
             'rooms' => $rooms,
             'floorIsEmpty' => $floorIsEmpty,
             'type' => $type,
-            'compared' => $this->comparedWithType($rooms),
+            'compared' => $this->comparedWithType($property, $rooms),
             'roomCounts' => $ofType($this->locations($property)->where('hams_type', 'room'))->groupBy('parent_id')->pluck(DB::raw('count(*)'), 'parent_id'),
             // Property Admins open the registry; the other roles their "Room assets" list.
             'assetsRoute' => auth()->user()->hamsRole() === 'property' ? 'hams.assets.index' : 'hams.assets.rooms',
@@ -126,39 +128,85 @@ class HamsLocationController extends Controller
     }
 
     /**
-     * What each room is missing, or has more of, than its room type holds, counted by asset type. Retired assets do not
-     * count. Rooms that match, and rooms of a type that holds nothing yet, are left out.
+     * How many usual assets each room can still get, and how many extra ones it has, next to its room type. Rooms that
+     * match, and rooms of a type that holds nothing yet, are left out.
      *
-     * @return array<int, array{missing: array<string, int>, extra: array<string, int>}> by room id
+     * @return array<int, array{to_add: int, extra: int}> by room id
      */
-    private function comparedWithType(Collection $rooms): array
+    private function comparedWithType(int $property, Collection $rooms): array
     {
         $rooms = $rooms->whereNotNull('hams_room_class_id');
-        $holds = HamsRoomClassController::items($rooms->pluck('hams_room_class_id')->unique()->values()->all())->groupBy('room_class_id')
-            ->map(fn (Collection $items) => $items->groupBy('type')->map(fn (Collection $rows) => (int) $rows->sum('quantity')));
-        $present = DB::table('assets')->join('models', 'models.id', '=', 'assets.model_id')->join('categories', 'categories.id', '=', 'models.category_id')
-            ->leftJoin('status_labels', 'status_labels.id', '=', 'assets.status_id')
-            ->whereIn('assets.location_id', $rooms->pluck('id'))->whereNull('assets.deleted_at')
-            ->where(fn ($query) => $query->whereNull('status_labels.archived')->orWhere('status_labels.archived', 0))
-            ->groupBy('assets.location_id', 'categories.name')
-            ->get(['assets.location_id', 'categories.name as type', DB::raw('count(*) as total')])->groupBy('location_id')
-            ->map(fn (Collection $rows) => $rows->pluck('total', 'type')->map(fn ($total) => (int) $total));
+        $listed = DB::table('hams_room_class_items')->whereIn('room_class_id', $rooms->pluck('hams_room_class_id')->unique())->distinct()->pluck('room_class_id');
 
-        $compared = [];
-        foreach ($rooms as $room) {
-            if (! $wanted = $holds->get($room->hams_room_class_id)) {
-                continue;
-            }
-            $has = $present->get($room->id, collect());
-            $more = fn (Collection $these, Collection $those) => $these->map(fn (int $count, string $type) => $count - $those->get($type, 0))
-                ->filter(fn (int $count) => $count > 0)->sortKeys()->all();
-            $difference = ['missing' => $more($wanted, $has), 'extra' => $more($has, $wanted)];
-            if (array_filter($difference)) {
-                $compared[$room->id] = $difference;
-            }
-        }
+        return HamsRoomContents::of($property, $rooms->whereIn('hams_room_class_id', $listed))
+            ->map(fn (Collection $rows) => ['to_add' => (int) $rows->sum('to_add'), 'extra' => (int) $rows->sum('extra')])
+            ->filter(fn (array $counts) => array_filter($counts) !== [])->all();
+    }
 
-        return $compared;
+    /** One room: what is wrong in it, what it holds and what its room type usually has. Every role of the property can open it. */
+    public function showRoom(int $room): View
+    {
+        $property = $this->propertyId();
+        $room = $this->room($property, $room);
+        $company = DB::table('companies')->where('id', $property)->first(['name', 'property_code', 'hams_inspection_interval_days']);
+        $rows = HamsRoomContents::of($property, collect([$room]))[$room->id];
+        $assets = $rows->pluck('assets')->collapse();
+
+        return view('hams.locations.room', [
+            'property' => $company,
+            'room' => $room,
+            'floor' => DB::table('locations')->where('id', $room->parent_id)->first(['id', 'name']),
+            'type' => self::className($room->hams_room_class_id),
+            'areas' => $rows->groupBy(fn (object $row) => (string) $row->area),
+            'counts' => ['added' => $assets->count() - (int) $rows->sum('extra'), 'extra' => (int) $rows->sum('extra'), 'to_add' => (int) $rows->sum('to_add')],
+            'problems' => $assets->whereIn('condition', ['defective', 'missing'])->sortBy('condition_at')->values(),
+            'inspected' => HamsInspectionController::rooms($property, $room->parent_id, $company->hams_inspection_interval_days, true)->firstWhere('id', $room->id),
+            'canManage' => auth()->user()->hamsCan('manage_rooms'),
+            'canRegister' => $this->canManageAssets(),
+            'canInspect' => auth()->user()->hamsCan('inspect_rooms'),
+            'roomClasses' => HamsRoomClassController::choices($property),
+        ]);
+    }
+
+    /** "This room has none": the app stops offering a usual asset for this room, until it is undone. */
+    public function markNone(Request $request, int $room): RedirectResponse
+    {
+        $property = $this->propertyFor('manage_rooms');
+        $data = $request->validate([
+            'type' => ['required', 'integer', Rule::in(HamsCatalog::types($property)->pluck('categories.id'))],
+            'area' => ['nullable', Rule::in(HamsRoomTypes::AREAS)],
+        ]);
+        $name = DB::transaction(function () use ($property, $room, $data): string {
+            $found = $this->room($property, $room, true);
+            $row = HamsRoomContents::of($property, collect([$found]))[$room]
+                ->first(fn (object $row) => $row->type_id === (int) $data['type'] && $row->area === (($data['area'] ?? null) ?: null));
+            if (! $row || $row->to_add === 0) {
+                throw ValidationException::withMessages(['type' => trans('hams/rooms.none_nothing')]);
+            }
+            DB::table('hams_room_none')->updateOrInsert(['room_id' => $room, 'category_id' => $row->type_id, 'area' => (string) $row->area], [
+                'company_id' => $property, 'quantity' => ($row->none->quantity ?? 0) + $row->to_add, 'marked_by' => auth()->id(),
+                'marked_by_name' => auth()->user()->display_name ?: auth()->user()->getFullNameAttribute(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $this->record($property, $room, 'Marked as not in this room', null, ['asset_type' => $row->type]);
+
+            return $row->type;
+        });
+
+        return to_route('hams.locations.rooms.show', $room)->with('success', trans('hams/rooms.none_saved', ['type' => $name]));
+    }
+
+    public function undoNone(int $room, int $mark): RedirectResponse
+    {
+        $property = $this->propertyFor('manage_rooms');
+        $this->room($property, $room);
+        $found = DB::table('hams_room_none')->where('id', $mark)->where('room_id', $room)->where('company_id', $property)->first() ?? abort(404);
+        $type = DB::table('categories')->where('id', $found->category_id)->value('name');
+        DB::transaction(function () use ($property, $room, $mark, $type) {
+            DB::table('hams_room_none')->where('id', $mark)->delete();
+            $this->record($property, $room, 'Mark removed', ['asset_type' => $type], null);
+        });
+
+        return to_route('hams.locations.rooms.show', $room)->with('success', trans('hams/rooms.none_undone', ['type' => $type]));
     }
 
     /**
@@ -186,6 +234,44 @@ class HamsLocationController extends Controller
         });
 
         return $this->toFloor($floor)->with('success', trans('hams/locations.floor_created', ['name' => $data['name']]));
+    }
+
+    /** Most floors added at once; taller than any building. */
+    private const FLOOR_LIMIT = 100;
+
+    /** Adds "Floor 2" to "Floor 12" in one go, after the floors that are there. Names already used are skipped. */
+    public function storeFloors(Request $request): RedirectResponse
+    {
+        $property = $this->propertyFor('manage_rooms');
+        $data = $request->validate([
+            'first' => ['required', 'integer', 'min:1', 'max:999'],
+            'last' => ['required', 'integer', 'gte:first', 'max:999', 'lte:'.((int) $request->input('first') + self::FLOOR_LIMIT - 1)],
+        ], ['last.gte' => trans('hams/rooms.floors_order'), 'last.lte' => trans('hams/rooms.floors_limit', ['count' => self::FLOOR_LIMIT])]);
+        $added = DB::transaction(function () use ($property, $data): int {
+            DB::table('companies')->where('id', $property)->lockForUpdate()->value('id');
+            $floors = $this->locations($property)->where('hams_type', 'floor')->get(['name', 'hams_sort_order']);
+            $taken = $floors->map(fn (object $floor) => mb_strtolower($floor->name))->flip();
+            $order = (int) ($floors->max('hams_sort_order') ?? -1);
+            $added = 0;
+            foreach (range((int) $data['first'], (int) $data['last']) as $number) {
+                $name = trans('hams/assets.floor_label', ['floor' => $number]);
+                // "2" and "Floor 2" are the same floor to people.
+                if (isset($taken[(string) $number]) || isset($taken[mb_strtolower($name)])) {
+                    continue;
+                }
+                $order = min(999, $order + 1);
+                $id = DB::table('locations')->insertGetId(['name' => $name, 'hams_type' => 'floor', 'hams_sort_order' => $order, 'company_id' => $property,
+                    'created_by' => auth()->id(), 'created_at' => now(), 'updated_at' => now()]);
+                $this->record($property, $id, 'Floor created', null, ['name' => $name, 'sort_order' => $order]);
+                $added++;
+            }
+
+            return $added;
+        });
+        $skipped = (int) $data['last'] - (int) $data['first'] + 1 - $added;
+
+        return to_route('hams.locations.index')->with('success', trim(trans_choice('hams/rooms.floors_added', $added, ['count' => $added]).' '
+            .($skipped ? trans_choice('hams/rooms.floors_skipped', $skipped, ['count' => $skipped]) : '')));
     }
 
     public function updateFloor(Request $request, int $floor): RedirectResponse
@@ -398,7 +484,8 @@ class HamsLocationController extends Controller
             // Only guest rooms have a room type; for other spaces what was sent is ignored.
             'room_class_id' => $request->input('type', 'guest_room') === 'guest_room' ? HamsRoomClassController::rule($property) : ['exclude'],
         ], ['room_class_id.*' => trans('hams/room-classes.class_invalid')]);
-        $floor = DB::transaction(function () use ($property, $room, $data): int {
+        $newType = null;
+        $floor = DB::transaction(function () use ($property, $room, $data, &$newType): int {
             $old = $this->room($property, $room, true);
             $name = $data['name'] ?: $old->hams_room_number;
             $outOfService = $data['status'] === 'out_of_service';
@@ -409,10 +496,17 @@ class HamsLocationController extends Controller
             if ($kind === 'guest_room' && ! $class && ($old->hams_room_class_id || $old->hams_room_type !== 'guest_room')) {
                 throw ValidationException::withMessages(['room_class_id' => trans('hams/room-classes.class_required')]);
             }
+            // Another room type is saved from its own preview; what else changed is saved now.
+            if ($class && $old->hams_room_class_id && $class !== (int) $old->hams_room_class_id) {
+                [$newType, $class] = [$class, (int) $old->hams_room_class_id];
+            }
             $before = ['name' => $old->name, 'out_of_service' => (bool) $old->hams_out_of_service, 'type' => $old->hams_room_type, 'class' => self::className($old->hams_room_class_id)];
             $after = ['name' => $name, 'out_of_service' => $outOfService, 'type' => $kind, 'class' => self::className($class)];
             if ($before === $after) {
                 return $old->parent_id;
+            }
+            if ($kind !== 'guest_room') {
+                DB::table('hams_room_none')->where('room_id', $room)->delete();
             }
             DB::table('locations')->where('id', $room)
                 ->update(['name' => $name, 'hams_out_of_service' => $outOfService, 'hams_room_type' => $kind, 'hams_room_class_id' => $class, 'updated_at' => now()]);
@@ -423,7 +517,60 @@ class HamsLocationController extends Controller
             return $old->parent_id;
         });
 
-        return $this->toFloor($floor, $room)->with('success', trans('hams/locations.room_saved'));
+        if ($newType) {
+            return to_route('hams.locations.rooms.change-type', ['rooms' => [$room], 'type' => $newType]);
+        }
+        $page = $request->input('from') === 'room' ? to_route('hams.locations.rooms.show', $room) : $this->toFloor($floor, $room);
+
+        return $page->with('success', trans('hams/locations.room_saved'));
+    }
+
+    /**
+     * What a new room type means for rooms that already have one: what can be added, what is not usual in the new type, and
+     * the "This room has none" marks. Nothing is added, moved or retired by it.
+     */
+    public function changeType(Request $request): View|RedirectResponse
+    {
+        $property = $this->propertyFor('manage_rooms');
+        $type = $request->integer('type');
+        $name = HamsRoomClassController::classes($property)->where('id', $type)->value('name') ?? abort(404);
+        $rooms = $this->chosenGuestRooms($property, $request->input('rooms'))->where('hams_room_class_id', '!=', $type);
+        if ($rooms->isEmpty()) {
+            return to_route('hams.locations.index');
+        }
+        $after = HamsRoomContents::of($property, $rooms->map(fn (object $room) => (object) ['id' => $room->id, 'hams_room_class_id' => $type]));
+        $rows = $after->collapse();
+        $count = fn (string $what) => $rows->where($what, '>', 0)->groupBy('type')->map(fn (Collection $same) => (int) $same->sum($what))->sortKeys();
+
+        return view('hams.locations.change-type', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'rooms' => $rooms,
+            'type' => $type,
+            'name' => $name,
+            'oldName' => $rooms->pluck('hams_room_class_id')->unique()->count() === 1 ? self::className($rooms->first()->hams_room_class_id) : null,
+            'toAdd' => $count('to_add'),
+            'extra' => $count('extra'),
+            'assets' => $rows->sum(fn (object $row) => $row->assets->count()),
+            // A mark only matters for something the new type has.
+            'marks' => $after->flatMap(fn (Collection $rows, int $room) => $rows->filter(fn (object $row) => $row->none && $row->wanted > 0)
+                ->map(fn (object $row) => (object) ['id' => $row->none->id, 'type' => $row->type, 'date' => $row->none->created_at, 'room' => $rooms->firstWhere('id', $room)->hams_room_number])),
+        ]);
+    }
+
+    /** @return Collection<int, object> the chosen rooms, all guest rooms of the property */
+    private function chosenGuestRooms(int $property, mixed $ids, bool $lock = false): Collection
+    {
+        $ids = collect(is_array($ids) ? $ids : [])->map(fn ($id) => is_numeric($id) ? (int) $id : 0)->unique()->take(self::BULK_LIMIT);
+        $query = $this->locations($property)->where('hams_type', 'room')->whereIn('id', $ids)->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key');
+        $rooms = ($lock ? $query->lockForUpdate() : $query)->get();
+        foreach ($ids->diff($rooms->pluck('id')) as $unknown) {
+            $this->room($property, $unknown);
+        }
+        if ($rooms->contains(fn ($room) => $room->hams_room_type !== 'guest_room')) {
+            throw ValidationException::withMessages(['rooms' => trans('hams/locations.bulk_guest_only')]);
+        }
+
+        return $rooms;
     }
 
     /** Gives many rooms the same room type at once. Their assets stay as they are. */
@@ -435,19 +582,18 @@ class HamsLocationController extends Controller
             'bulk_type' => ['required', ...array_slice(HamsRoomClassController::rule($property), 1)],
         ], ['rooms.max' => trans('hams/locations.bulk_limit', ['count' => self::BULK_LIMIT]), 'rooms.*' => trans('hams/locations.bulk_none'),
             'bulk_type.required' => trans('hams/room-classes.class_required'), 'bulk_type.*' => trans('hams/room-classes.class_invalid')]);
-        $ids = collect($data['rooms'])->map(fn ($id) => is_numeric($id) ? (int) $id : 0)->unique();
         $class = (int) $data['bulk_type'];
         $name = self::className($class);
+        // Rooms that already have another type show the preview first.
+        if (! $request->boolean('confirmed') && $this->chosenGuestRooms($property, $data['rooms'])
+            ->contains(fn ($room) => $room->hams_room_class_id && (int) $room->hams_room_class_id !== $class)) {
+            return to_route('hams.locations.rooms.change-type', ['rooms' => array_values($data['rooms']), 'type' => $class]);
+        }
+        $keep = array_filter((array) $request->input('keep', []), 'is_numeric');
 
-        $changed = DB::transaction(function () use ($property, $ids, $class, $name): int {
-            $rooms = $this->locations($property)->where('hams_type', 'room')->whereIn('id', $ids)->lockForUpdate()->get()->keyBy('id');
-            foreach ($ids->diff($rooms->keys()) as $unknown) {
-                $this->room($property, $unknown);
-            }
-            if ($rooms->contains(fn ($room) => $room->hams_room_type !== 'guest_room')) {
-                throw ValidationException::withMessages(['rooms' => trans('hams/locations.bulk_guest_only')]);
-            }
-            $rooms = $rooms->filter(fn ($room) => (int) $room->hams_room_class_id !== $class);
+        $changed = DB::transaction(function () use ($property, $data, $class, $name, $keep): int {
+            $rooms = $this->chosenGuestRooms($property, $data['rooms'], true)->keyBy('id')->filter(fn ($room) => (int) $room->hams_room_class_id !== $class);
+            DB::table('hams_room_none')->whereIn('room_id', $rooms->keys())->whereNotIn('id', $keep)->delete();
             DB::table('locations')->whereIn('id', $rooms->keys())->update(['hams_room_class_id' => $class, 'updated_at' => now()]);
             $names = HamsRoomClassController::classes($property)->pluck('name', 'id');
             foreach ($rooms as $room) {
@@ -457,7 +603,10 @@ class HamsLocationController extends Controller
             return $rooms->count();
         });
 
-        return back()->with('success', trans_choice('hams/locations.bulk_saved', $changed, ['count' => $changed, 'type' => $name]));
+        $page = ! $request->boolean('confirmed') ? back() : (count($data['rooms']) === 1 ? to_route('hams.locations.rooms.show', (int) head($data['rooms']))
+            : to_route('hams.locations.index', ['floor' => DB::table('locations')->where('id', (int) head($data['rooms']))->value('parent_id')]));
+
+        return $page->with('success', trans_choice('hams/locations.bulk_saved', $changed, ['count' => $changed, 'type' => $name]));
     }
 
     public function destroyRoom(int $room): RedirectResponse

@@ -111,11 +111,11 @@ class HamsRoomClassTest extends TestCase
         $this->post("/floors-and-rooms/room-classes/$executive/items", ['model_id' => $this->aircon, 'quantity' => 2])->assertSessionHasNoErrors();
         $this->post("/floors-and-rooms/room-classes/$executive/items", ['model_id' => $this->television, 'quantity' => 1])->assertSessionHasNoErrors();
         $this->assertSame(2, (int) DB::table('hams_room_class_items')->where('room_class_id', $executive)->where('model_id', $this->aircon)->value('quantity'));
-        $this->get('/floors-and-rooms/room-classes')->assertSee(['2 × Daikin Split', '1 × Hotel TV']);
+        $this->get('/floors-and-rooms/room-classes')->assertSeeInOrder(['Executive king', '3 assets', 'in each room']);
 
         $this->post("/floors-and-rooms/room-classes/$executive/items", ['model_id' => $this->aircon, 'quantity' => 21, 'item_class' => $executive])->assertSessionHasErrors('quantity');
-        // The model and quantity typed come back to that class's form.
-        $this->get('/floors-and-rooms/room-classes')->assertSee(['value="'.$this->aircon.'" selected', 'value="21"'], false);
+        // The model and quantity typed come back to the form.
+        $this->get("/floors-and-rooms/room-classes/$executive/edit")->assertSee(['value="'.$this->aircon.'" selected', 'value="21"'], false);
         $this->post("/floors-and-rooms/room-classes/$executive/items", ['model_id' => 99999999, 'quantity' => 1])->assertSessionHasErrors('model_id');
         $this->post("/floors-and-rooms/room-classes/$executive/items", ['model_id' => $this->aircon, 'quantity' => 0])
             ->assertSessionHas('success', 'Daikin Split taken off Executive king.');
@@ -162,7 +162,9 @@ class HamsRoomClassTest extends TestCase
         $this->assertDatabaseHas('locations', ['hams_room_number' => '201', 'hams_room_class_id' => $standard]);
 
         $room = (int) DB::table('locations')->where('hams_room_number', '201')->value('id');
-        $this->patch("/floors-and-rooms/rooms/$room", ['name' => '', 'status' => 'in_service', 'room_class_id' => $executive])->assertSessionHasNoErrors();
+        $this->patch("/floors-and-rooms/rooms/$room", ['name' => '', 'status' => 'in_service', 'room_class_id' => $executive])->assertRedirectContains('/rooms/change-type');
+        $this->assertDatabaseHas('locations', ['id' => $room, 'hams_room_class_id' => $standard]);
+        $this->post('/floors-and-rooms/rooms/type', ['confirmed' => 1, 'rooms' => [$room], 'bulk_type' => $executive])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('locations', ['id' => $room, 'hams_room_class_id' => $executive]);
         $history = DB::table('hams_location_history')->where('location_id', $room)->orderByDesc('id')->first();
         $this->assertSame('Room class changed', $history->action);

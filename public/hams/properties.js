@@ -85,6 +85,14 @@ for (const picker of document.querySelectorAll("[data-copy-picker]")) {
     picker.form.querySelector("[data-kitchen]").checked = "hasKitchen" in (picker.selectedOptions[0]?.dataset ?? {});
   });
 }
+// "Copy" on a room type opens the Add form with that type already chosen to copy from.
+for (const button of document.querySelectorAll("[data-copy-from]")) {
+  button.addEventListener("click", () => {
+    const picker = document.querySelector("#add-class [data-copy-picker]");
+    picker.value = button.dataset.copyFrom;
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
 document.querySelector("[data-tick-all]")?.addEventListener("change", event => {
   for (const box of event.target.form.elements) if (box.name === "rooms[]") box.checked = event.target.checked;
 });

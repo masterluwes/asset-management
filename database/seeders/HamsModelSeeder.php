@@ -124,7 +124,7 @@ class HamsModelSeeder extends Seeder
         $models = collect(self::MODELS)->map(fn (array $model, string $category) => [$category, ...$model])->values()
             ->push(['Refrigerator', 'Generic', self::ROOM_REFRIGERATOR]);
         foreach ($models as [$category, $maker, $model]) {
-            $categoryId = DB::table('categories')->where('name', $category)->where('category_type', 'asset')->whereNull('deleted_at')->value('id')
+            $categoryId = DB::table('categories')->where('name', $category)->where('category_type', 'asset')->whereNull('hams_company_id')->whereNull('deleted_at')->value('id')
                 ?? DB::table('categories')->insertGetId(['name' => $category, 'category_type' => 'asset', 'created_at' => $now, 'updated_at' => $now]);
             // A code the Super Admin already set, or one another type uses, is never overwritten.
             if (! DB::table('categories')->where('hams_code', self::CODES[$category])->exists()) {
@@ -135,7 +135,7 @@ class HamsModelSeeder extends Seeder
             }
             $makerId = DB::table('manufacturers')->where('name', $maker)->whereNull('deleted_at')->value('id')
                 ?? DB::table('manufacturers')->insertGetId(['name' => $maker, 'created_at' => $now, 'updated_at' => $now]);
-            $existing = DB::table('models')->where('name', $model)->whereNull('deleted_at')->first(['id', 'manufacturer_id']);
+            $existing = DB::table('models')->where('name', $model)->whereNull('hams_company_id')->whereNull('deleted_at')->first(['id', 'manufacturer_id']);
             if (! $existing) {
                 DB::table('models')->insert(['name' => $model, 'category_id' => $categoryId, 'manufacturer_id' => $makerId,
                     'created_at' => $now, 'updated_at' => $now]);

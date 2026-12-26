@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\HamsCatalog;
 use App\Helpers\HamsRoomTypes;
 use App\Http\Traits\ResolvesHamsProperty;
 use Closure;
@@ -41,7 +42,7 @@ class HamsRoomClassController extends Controller
                 ->whereNotNull('hams_room_class_id')->groupBy('hams_room_class_id')->pluck(DB::raw('count(*)'), 'hams_room_class_id'),
             'choices' => self::choices($property),
             'usual' => self::usualChoices(),
-            ...HamsAssetController::modelChoices(),
+            ...HamsAssetController::modelChoices($property),
         ]);
     }
 
@@ -50,10 +51,11 @@ class HamsRoomClassController extends Controller
         $property = $this->propertyFor('manage_rooms');
         $name = $this->validName($request, $property);
         $copy = $request->validate(self::copyRules($property), self::messages());
-        DB::transaction(fn () => self::create($property, $name, 'name',
+        $id = DB::transaction(fn () => self::create($property, $name, 'name',
             self::contents($property, $copy['new_type_copy'] ?? null, $request->boolean('new_type_kitchen'))));
 
-        return back()->with('success', trans('hams/room-classes.created', ['name' => $name]));
+        // Straight on to what it holds.
+        return to_route('hams.locations.classes.edit', $id)->with('success', trans('hams/room-classes.created', ['name' => $name]));
     }
 
     /** Adds the usual classes the property does not have yet, with their usual contents. */
@@ -120,7 +122,7 @@ class HamsRoomClassController extends Controller
         $property = $this->propertyFor('manage_rooms');
         $class = $this->roomClass($property, $roomClass);
         $data = $request->validate([
-            'model_id' => HamsAssetController::modelRule(),
+            'model_id' => HamsAssetController::modelRule($property),
             'quantity' => ['required', 'integer', 'between:0,'.self::MAX_QUANTITY],
             'area' => ['nullable', Rule::in(HamsRoomTypes::AREAS)],
         ], [
@@ -150,6 +152,68 @@ class HamsRoomClassController extends Controller
         return back()->with('success', trans('hams/room-classes.item_saved', ['count' => $data['quantity'], 'model' => $model, 'name' => $class->name]));
     }
 
+    /** The page that sets what a room type holds: every asset type by area, ticked with how many. */
+    public function edit(int $roomClass): View
+    {
+        $property = $this->propertyFor('manage_rooms');
+        $class = $this->roomClass($property, $roomClass);
+        $held = self::items([$class->id])->groupBy(fn (object $item) => $item->type_id.'|'.$item->area);
+        $models = HamsCatalog::models($property)->orderBy('models.name')->get(['models.id', 'models.name', 'models.category_id as type_id',
+            'categories.name as type', 'categories.hams_area as area', 'categories.hams_company_id as own'])->groupBy('type_id');
+        // One row per type in its usual area, plus one for each other area or second model it is held with.
+        $rows = $models->map(fn (Collection $choices) => (object) ['type' => $choices[0]->type, 'area' => $choices[0]->area, 'own' => (bool) $choices[0]->own,
+            'type_id' => $choices[0]->type_id, 'models' => $choices, 'model_id' => (HamsRoomTypes::usualModel($choices) ?? $choices[0])->id, 'quantity' => 0]);
+        $all = $rows->flatMap(function (object $row) use ($held) {
+            $usual = $held->get($row->type_id.'|'.$row->area, collect());
+            $elsewhere = $held->filter(fn ($items, string $key) => str_starts_with($key, $row->type_id.'|') && $key !== $row->type_id.'|'.$row->area)->collapse();
+            $holding = $usual->concat($elsewhere)->map(fn (object $item) => (object) ['model_id' => $item->model_id, 'area' => $item->area, 'quantity' => (int) $item->quantity])
+                ->map(fn (object $item) => (object) ((array) $item + (array) $row));
+
+            return $usual->isEmpty() ? collect([$row])->concat($holding) : $holding;
+        });
+        $order = array_flip(HamsRoomTypes::AREAS);
+
+        return view('hams.locations.class-edit', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'class' => $class,
+            'areas' => $all->sortBy([fn ($a, $b) => ($order[$a->area] ?? 9) <=> ($order[$b->area] ?? 9), fn ($a, $b) => strcasecmp($a->type, $b->type)])
+                ->values()->groupBy(fn (object $row) => (string) $row->area),
+            'looksAfter' => HamsCatalog::departments($property),
+            'kitchen' => HamsRoomTypes::kitchen()->pluck('quantity', 'model_id'),
+            'departments' => HamsDepartmentController::choices($property)->orderBy('name')->get(['id', 'name', 'hams_code']),
+            'rooms' => DB::table('locations')->where('company_id', $property)->where('hams_type', 'room')->whereNull('deleted_at')->where('hams_room_class_id', $class->id)->count(),
+        ]);
+    }
+
+    /** Saves the whole list of a room type. Its rooms and their assets stay as they are. */
+    public function saveContents(Request $request, int $roomClass): RedirectResponse
+    {
+        $property = $this->propertyFor('manage_rooms');
+        $class = $this->roomClass($property, $roomClass);
+        $data = $request->validate([
+            'rows' => ['present', 'array', 'max:500'],
+            'rows.*.model_id' => ['required', 'integer', Rule::in(HamsCatalog::models($property)->pluck('models.id'))],
+            'rows.*.area' => ['nullable', Rule::in(HamsRoomTypes::AREAS)],
+            'rows.*.quantity' => ['nullable', 'integer', 'between:0,'.self::MAX_QUANTITY],
+        ], ['rows.*.model_id.*' => trans('hams/assets.model_invalid'), 'rows.*.area.*' => trans('hams/room-classes.area_invalid'),
+            'rows.*.quantity.*' => trans('hams/room-classes.quantity_invalid', ['max' => self::MAX_QUANTITY])]);
+        $rows = collect($data['rows'])->filter(fn (array $row, $key) => $request->boolean("rows.$key.on") && ($row['quantity'] ?? 0) > 0)
+            ->map(fn (array $row) => (object) ['model_id' => (int) $row['model_id'], 'area' => ($row['area'] ?? null) ?: null, 'quantity' => (int) $row['quantity']])
+            // The same model twice in one area is one row with both counts.
+            ->groupBy(fn (object $row) => $row->model_id.'|'.$row->area)
+            ->map(fn (Collection $same) => (object) ['model_id' => $same[0]->model_id, 'area' => $same[0]->area,
+                'quantity' => min(self::MAX_QUANTITY, (int) $same->sum('quantity'))])->values();
+        DB::transaction(function () use ($class, $rows) {
+            DB::table('hams_room_classes')->where('id', $class->id)->lockForUpdate()->value('id');
+            DB::table('hams_room_class_items')->where('room_class_id', $class->id)->delete();
+            self::insertItems($class->id, $rows);
+            DB::table('hams_room_classes')->where('id', $class->id)->update(['updated_at' => now()]);
+        });
+
+        return to_route('hams.locations.classes.index')->with('success', trans('hams/room-classes.contents_saved', ['name' => $class->name,
+            'assets' => trans_choice('hams/room-classes.asset_count', $rows->sum('quantity'), ['count' => $rows->sum('quantity')])]));
+    }
+
     /** Room classes of a property. */
     public static function classes(int $property): Builder
     {
@@ -169,7 +233,7 @@ class HamsRoomClassController extends Controller
             ->whereIn('hams_room_class_items.room_class_id', $classes)->whereNull('models.deleted_at')->whereNull('categories.deleted_at')
             ->orderBy('categories.name')->orderBy('models.name')
             ->get(['hams_room_class_items.room_class_id', 'hams_room_class_items.model_id', 'hams_room_class_items.quantity',
-                'models.name as model', 'models.fieldset_id', 'categories.name as type', 'categories.hams_code as type_code',
+                'models.name as model', 'models.fieldset_id', 'categories.id as type_id', 'categories.name as type', 'categories.hams_code as type_code', 'categories.hams_company_id as own',
                 DB::raw('COALESCE('.DB::getTablePrefix().'hams_room_class_items.hams_area, '.DB::getTablePrefix().'categories.hams_area) as area')])
             ->sortBy(fn ($item) => $item->area === null ? count(HamsRoomTypes::AREAS) : array_search($item->area, HamsRoomTypes::AREAS, true))->values();
     }

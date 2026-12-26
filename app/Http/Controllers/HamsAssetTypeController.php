@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\HamsCatalog;
 use App\Helpers\HamsRoomTypes;
 use Database\Seeders\HamsModelSeeder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -24,11 +25,13 @@ class HamsAssetTypeController extends Controller
         $this->authorizeSuperAdmin();
 
         return view('hams.asset-types.index', [
-            'types' => self::types()->leftJoin('models', fn ($join) => $join->on('models.category_id', '=', 'categories.id')->whereNull('models.deleted_at'))
+            'types' => self::types()->leftJoin('models', fn ($join) => $join->on('models.category_id', '=', 'categories.id')->whereNull('models.deleted_at')->whereNull('models.hams_company_id'))
                 ->groupBy('categories.id', 'categories.name', 'categories.hams_code', 'categories.hams_area')
                 ->orderByRaw('categories.hams_code IS NOT NULL')->orderBy('categories.name')
                 ->get(['categories.id', 'categories.name', 'categories.hams_code', 'categories.hams_area', DB::raw('count(models.id) as models')]),
             'suggestions' => HamsModelSeeder::CODES,
+            'models' => HamsCatalog::models(null)->leftJoin('manufacturers', 'manufacturers.id', '=', 'models.manufacturer_id')->orderBy('models.name')
+                ->get(['models.id', 'models.name', 'models.category_id', 'manufacturers.name as maker'])->groupBy('category_id'),
         ]);
     }
 
@@ -80,10 +83,56 @@ class HamsAssetTypeController extends Controller
         return back()->with('success', $areas->isNotEmpty() ? trans('hams/departments.types.types_saved') : trans_choice('hams/departments.types.saved', $codes->count(), ['count' => $codes->count()]));
     }
 
-    /** Asset categories that HAMS models use. */
+    /** The page that adds an asset type or another model of one to the shared list. */
+    public function create(): View
+    {
+        $this->authorizeSuperAdmin();
+
+        return view('hams.asset-types.create', ['types' => self::types()->orderBy('name')->get(['id', 'name', 'hams_code'])]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $this->authorizeSuperAdmin();
+        $tidy = fn (mixed $value) => is_string($value) ? preg_replace('/\s+/u', ' ', trim($value)) : $value;
+        $request->merge(array_map($tidy, $request->only('name', 'model', 'maker')) + ['code' => is_string($request->input('code')) ? strtoupper(trim($request->input('code'))) : null]);
+        $new = $request->input('type_id') === 'new';
+        $data = $request->validate([
+            'type_id' => ['required', Rule::in(['new', ...self::types()->pluck('id')->map(fn ($id) => (string) $id)->all()])],
+            'model' => ['required', 'string', 'max:255'],
+            'maker' => ['nullable', 'string', 'max:255'],
+            ...$new ? [
+                'name' => ['required', 'string', 'max:100', fn ($attribute, $value, $fail) => HamsCatalog::nameTaken($value, null) ? $fail(trans('hams/departments.types.name_taken')) : null],
+                'code' => ['required', 'string', HamsDepartmentController::CODE_RULE, fn ($attribute, $value, $fail) => HamsCatalog::codeTaken($value, null) ? $fail(trans('hams/departments.types.code_taken')) : null],
+                'area' => ['nullable', Rule::in(HamsRoomTypes::AREAS)],
+            ] : [],
+        ], ['type_id.*' => trans('hams/departments.types.choose_type'), 'code.regex' => trans('hams/departments.code_format'), 'area.*' => trans('hams/room-classes.area_invalid')]);
+        if (! $new && HamsCatalog::models(null)->where('categories.id', $data['type_id'])->whereRaw('lower(models.name) = ?', [mb_strtolower($data['model'])])->exists()) {
+            throw ValidationException::withMessages(['model' => trans('hams/departments.types.model_taken')]);
+        }
+        DB::transaction(fn () => $new ? HamsCatalog::add(null, $data['name'], $data['area'] ?? null, $data['code'], $data['model'], $data['maker'] ?? null)
+            : HamsCatalog::addModel(null, (int) $data['type_id'], $data['model'], $data['maker'] ?? null));
+
+        return to_route('hams.asset-types.index')->with('success', trans('hams/departments.types.model_added', ['model' => $data['model']]));
+    }
+
+    /** Takes a model off the shared list while no asset or room type uses it. */
+    public function destroyModel(int $model): RedirectResponse
+    {
+        $this->authorizeSuperAdmin();
+        $found = HamsCatalog::models(null)->where('models.id', $model)->first(['models.id', 'models.name']) ?? abort(404);
+        if (DB::table('assets')->where('model_id', $model)->exists() || DB::table('hams_room_class_items')->where('model_id', $model)->exists()) {
+            throw ValidationException::withMessages(['model' => trans('hams/departments.types.model_in_use', ['model' => $found->name])]);
+        }
+        DB::table('models')->where('id', $model)->update(['deleted_at' => now()]);
+
+        return back()->with('success', trans('hams/departments.types.model_removed', ['model' => $found->name]));
+    }
+
+    /** Asset types of the shared list. A property's own are not shown here. */
     private static function types()
     {
-        return DB::table('categories')->where('category_type', 'asset')->whereNull('categories.deleted_at');
+        return HamsCatalog::types(null);
     }
 
     /** The Super Admin group, or the break-glass Snipe-IT superuser. */

@@ -33,7 +33,7 @@
                             @csrf
                             <div class="formgrid">
                                 <label>First name<input name="first_name" required value="{{ (is_string(old('first_name')) ? old('first_name') : '') }}"></label>
-                                <label>Last name<input name="last_name" required value="{{ (is_string(old('last_name')) ? old('last_name') : '') }}"></label>
+                                <label>Last name (optional)<input name="last_name" value="{{ (is_string(old('last_name')) ? old('last_name') : '') }}"></label>
                             </div>
                             <label>Email<input name="email" required type="email" value="{{ (is_string(old('email')) ? old('email') : '') }}"></label>
                             <button class="button primary">Send invitation</button>
