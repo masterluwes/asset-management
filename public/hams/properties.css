@@ -7,8 +7,11 @@
 .property-fields,.member form,.invite form,fieldset {display:grid;gap:16px}
 .property-fields small,.member small,.event small {display:block;font-weight:400;margin-top:4px}
 .member,.event,.invite {border-bottom:1px solid var(--line)}
-.member summary,.invite summary {cursor:pointer;color:var(--purple);min-height:38px}
+.member summary,.invite summary {cursor:pointer}
 .invite .formgrid {padding:0}
+.member details {margin-top:10px}
+.member summary.button,.invite summary.button {width:max-content;max-width:100%}
+.member details[open] summary,.invite[open] summary {margin-bottom:14px}
 .status-options {display:flex;gap:4px}
 .status-options a {font-size:13px;padding:6px 10px;color:var(--muted)}
 .status-options a[aria-current] {background:var(--lavender);color:var(--purple);border-radius:5px}
@@ -23,9 +26,6 @@ fieldset {border-radius:6px;padding:12px;min-width:0}
 fieldset legend {font-size:13px;color:#8c2138}
 .event p {margin-top:6px;font-size:13px}
 .location-intro {margin:-8px 0 16px;color:var(--muted)}
-.location-actions {display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 var(--section-pad) 12px}
-td.location-actions {padding:8px}
-.location-actions summary {cursor:pointer;color:var(--purple);font-size:13px}
 .inline-fields {display:grid;gap:10px;padding:10px 0;max-width:360px}
 .room-name {display:block;font-weight:400;color:var(--muted)}
 .room-list {font-variant-numeric:tabular-nums;line-height:1.7}
@@ -85,7 +85,9 @@ td.location-actions {padding:8px}
 .search-row input {flex:1;min-width:0}
 .filter-toggle,.search-go {display:none}
 .filter-count {margin-left:6px;padding:0 7px;border-radius:10px;background:var(--lavender);color:var(--purple);font-size:12px}
-@media(max-width:1100px){.asset-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.asset-search{grid-column:1/-1}}
+/* A form in the narrow column beside the details puts its fields under each other when two do not fit. */
+.directory-grid > div .property-fields .formgrid:not(.class-item) {grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));padding-inline:0}
+@media(max-width:1300px){.asset-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.asset-search{grid-column:1/-1}}
 @media(max-width:650px){
   .filter-toggle {display:inline-flex;justify-self:start}
   /* The search box is always there; the other filters open with the Filters button. */
@@ -96,7 +98,11 @@ td.location-actions {padding:8px}
 }
 @media(max-width:1100px){.directory-grid{grid-template-columns:minmax(0,1fr)}.directory-grid #create:target{grid-row:1}}
 @media(max-width:650px){.top-left {font-size:12px;gap:6px}.top .button{padding:6px}.status-options a{padding:10px}}
-.asset-tabs {margin-bottom:12px}
+/* The tabs of one asset: a line under the open one, so they are not mistaken for the page's buttons. */
+.asset-tabs {display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--line-strong);overflow-x:auto}
+.asset-tabs a {display:inline-flex;align-items:center;min-height:44px;padding:0 16px;margin-bottom:-1px;border-bottom:3px solid transparent;color:var(--muted);font-weight:600;white-space:nowrap;text-decoration:none}
+.asset-tabs a:hover {color:var(--ink);border-color:var(--line-strong)}
+.asset-tabs [aria-current] {color:var(--purple);border-color:var(--purple)}
 /* Asset page (TI2-185): empty values, photo and QR code. */
 .not-recorded {color:var(--muted);font-style:italic;margin-right:6px}
 .facts-heading {margin:0;font-size:14px;color:var(--muted)}
@@ -104,9 +110,8 @@ td.location-actions {padding:8px}
 .asset-photo-current {max-height:120px;margin:6px 0}
 .asset-qr {display:grid;justify-items:start;gap:8px}
 .asset-qr img {image-rendering:pixelated;background:#fff;padding:6px;border:1px solid var(--line)}
-/* Phone: the four asset tabs stay on one line each, and small links are big enough to tap (44px). */
-.asset-tabs .button {white-space:nowrap}
-@media(max-width:650px){.asset-tabs {gap:6px}.asset-tabs .button {padding:8px 10px;font-size:13px}}
+/* Phone: small links are big enough to tap (44px). */
+@media(max-width:650px){.asset-tabs {gap:0}.asset-tabs a {flex:1;justify-content:center;padding:0 8px}}
 .asset-facts dd a,.asset-photo a,.event strong a {display:inline-flex;align-items:center;min-height:44px}
 /* My profile (TI2-23) */
 .account-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px;align-items:start}
@@ -120,16 +125,15 @@ td.location-actions {padding:8px}
 .device-list li > div {display:grid;gap:2px;min-width:0}
 .device-list small {color:var(--muted);overflow-wrap:anywhere}
 .device-list .badge {justify-self:start;font-size:12px;padding:1px 8px;border-radius:999px;background:#daf4ed;color:#135448}
-/* Row actions (floors, rooms, departments): links stay in one row; an opened form drops below them as a card. */
-td.location-actions-cell {padding:8px;vertical-align:top}
-td.location-actions-cell .location-actions {padding:0}
-.location-actions summary {min-height:44px;display:inline-flex;align-items:center;font-weight:600}
-.location-actions details[open] {order:10;flex-basis:100%}
-.location-actions details > form {margin-top:4px;padding:12px 14px;max-width:none;background:var(--paper);border:1px solid var(--line-strong);border-radius:var(--control-radius);box-shadow:var(--shadow)}
-.location-actions .inline-fields .button {min-height:44px}
 /* Floors and rooms, one floor at a time (TI2-191). */
 .floor-picker {padding:16px var(--section-pad)}
 .go-to-room {display:flex;gap:12px;align-items:flex-start}
+/* A room class's model, quantity and Save on one line; the empty line stands in for a label above the button. */
+.class-item {grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;padding:0}
+.class-item > div {display:grid;gap:5px;font-size:13px}
+.class-item > div::before {content:"\00a0"}
+.class-item .button {min-height:44px}
+@media(max-width:650px){.class-item {grid-template-columns:minmax(0,1fr)}.class-item > div::before {content:none}}
 .go-to-room > label {flex:0 1 300px;min-width:0}
 .go-to-room input,.go-to-room .button {min-height:44px}
 .go-to-room > .button {flex:none;margin-top:24px}

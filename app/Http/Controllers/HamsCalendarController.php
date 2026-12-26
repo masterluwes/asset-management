@@ -33,7 +33,12 @@ class HamsCalendarController extends Controller
 
         $today = CarbonImmutable::parse(HamsTime::today());
         $day = $this->date($request->query('day'), '/^20\d\d-\d\d-\d\d$/');
-        $month = $day ?? $this->date($request->query('month'), '/^20\d\d-\d\d$/') ?? $today;
+        // The month and year lists send two values; every link sends them as one.
+        $asked = $request->query('month');
+        if (is_string($asked) && is_string($request->query('year'))) {
+            $asked = $request->query('year').'-'.$asked;
+        }
+        $month = $day ?? $this->date($asked, '/^20\d\d-\d\d$/') ?? $today;
         $day ??= $month->isSameMonth($today) ? $today : null;
 
         return view('hams.calendar.index', [
@@ -43,6 +48,7 @@ class HamsCalendarController extends Controller
             'today' => $today,
             'month' => $month->startOfMonth(),
             'day' => $day,
+            'years' => range(min($month->year, $today->year - 5), max($month->year, $today->year + 5)),
             'days' => BuildPropertyCalendarAction::run($property, $month, $show ? [$show] : $kinds),
         ]);
     }

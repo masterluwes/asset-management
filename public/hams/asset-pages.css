@@ -1,8 +1,5 @@
 /* Asset pages: name first with tag, room and status under it, the main actions at the top, clickable list
    rows, and the register form's rooms one floor at a time. */
-.page-head:has(.page-actions) { justify-content: flex-start; gap: 10px 16px; }
-.page-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
-.page-actions .button { min-height: 44px; }
 .page-title { display: grid; gap: 6px; min-width: 0; }
 .page-head .page-subtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; color: var(--muted); font-size: 14px; }
 .page-subtitle .asset-tag { color: var(--ink); font-weight: 600; }
@@ -22,7 +19,5 @@ details.room-floor > summary small { margin-left: auto; padding: 2px 9px; border
 details.room-floor > summary:focus-visible { outline: 3px solid var(--purple); outline-offset: -3px; }
 details.room-floor > .room-grid { max-height: 260px; overflow: auto; padding: 4px 12px 12px; }
 @media (max-width: 600px) {
-  .page-actions { margin-left: 0; width: 100%; }
-  .page-actions .button { flex: 1 1 0; justify-content: center; }
 }
 .asset-table [data-row-link] { white-space: nowrap; overflow-wrap: normal; }

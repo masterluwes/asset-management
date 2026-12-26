@@ -1,4 +1,4 @@
-{{-- One month of the property: a grid on a computer, a list of the days with something on them on a phone. --}}
+{{-- One month of the property as a grid; on a phone each box shows dots instead of words. --}}
 @extends('hams.shell')
 @section('title', trans('hams/calendar.title'))
 @push('head')
@@ -19,11 +19,23 @@
 
         <section class="panel calendar">
             <header class="panel-head">
-                <h2>{{ $month->format('F Y') }}</h2>
+                <h2 class="sr-only">{{ $month->format('F Y') }}</h2>
                 <nav class="calendar-months" aria-label="{{ trans('hams/calendar.title') }}">
                     <a class="button" href="{{ $link(['month' => $month->subMonth()->format('Y-m')]) }}" aria-label="{{ trans('hams/calendar.previous') }}"><i class="fas fa-chevron-left" aria-hidden="true"></i></a>
-                    <a class="button" href="{{ $link([]) }}">{{ trans('hams/calendar.today') }}</a>
+                    <form method="GET" action="{{ route('hams.calendar') }}" data-month-picker>
+                        @if ($show)<input type="hidden" name="show" value="{{ $show }}">@endif
+                        <select name="month" aria-label="{{ trans('hams/calendar.month') }}">
+                            @for ($choice = $month->startOfYear(); $choice->isSameYear($month); $choice = $choice->addMonth())
+                                <option value="{{ $choice->format('m') }}" @selected($choice->isSameMonth($month))>{{ $choice->format('F') }}</option>
+                            @endfor
+                        </select>
+                        <select name="year" aria-label="{{ trans('hams/calendar.year') }}">
+                            @foreach ($years as $year)<option @selected($year === $month->year)>{{ $year }}</option>@endforeach
+                        </select>
+                        <noscript><button class="button">{{ trans('hams/calendar.go') }}</button></noscript>
+                    </form>
                     <a class="button" href="{{ $link(['month' => $month->addMonth()->format('Y-m')]) }}" aria-label="{{ trans('hams/calendar.next') }}"><i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+                    <a class="button calendar-today @if ($day?->isSameDay($today)) is-shown @endif" href="{{ $link([]) }}">{{ trans('hams/calendar.today') }}</a>
                 </nav>
             </header>
             <nav class="calendar-kinds" aria-label="{{ trans('hams/calendar.show') }}">
@@ -33,7 +45,7 @@
                 @endforeach
             </nav>
             @if ($days->isEmpty())<p class="calendar-empty">{{ trans('hams/calendar.empty_month') }}</p>@endif
-            <table class="calendar-grid{{ $days->isEmpty() ? ' is-empty' : '' }}">
+            <table class="calendar-grid">
                 <thead><tr>
                     @for ($box = $firstBox; $box < $firstBox->addWeek(); $box = $box->addDay())
                         <th scope="col"><abbr title="{{ $box->format('l') }}">{{ $box->format('D') }}</abbr></th>
@@ -45,7 +57,7 @@
                             @for ($box = $week; $box < $week->addWeek(); $box = $box->addDay())
                                 @php($entries = $box->isSameMonth($month) ? ($days[$box->toDateString()] ?? collect()) : collect())
                                 <td @class(['other-month' => ! $box->isSameMonth($month), 'has-entries' => $entries->isNotEmpty(), 'chosen' => $day && $box->isSameDay($day)]) @if ($box->isSameDay($today)) aria-current="date" @endif>
-                                    <span class="calendar-date"><small>{{ $box->format('D') }}</small>{{ $box->day }}</span>
+                                    <span class="calendar-date">{{ $box->day }}</span>
                                     @foreach ($entries as $kind => $items)
                                         <a class="calendar-entry kind-{{ $kind }}" href="{{ $link(['day' => $box->toDateString()]) }}#day" aria-label="{{ trans('hams/calendar.open_day', ['kind' => trans('hams/calendar.kinds.'.$kind), 'date' => $box->format('F j'), 'count' => $items->sum('total')]) }}"><i class="fas fa-{{ $icons[$kind] }}" aria-hidden="true"></i><b>{{ $items->sum('total') }}</b> {{ trans_choice('hams/calendar.short.'.$kind, $items->sum('total')) }}</a>
                                     @endforeach

@@ -75,7 +75,7 @@
                         <a class="button" href="{{ route($pageRoute) }}">{{ trans('hams/assets.clear') }}</a>
                     </div>
                 @else
-                    <table class="sample-table asset-table" data-row-links>
+                    <table class="sample-table wide-table asset-table" data-row-links>
                         <thead><tr>
                             <th>{{ trans('hams/assets.tag') }}</th><th>{{ trans('hams/assets.asset') }}</th><th>{{ trans('hams/assets.type') }}</th><th>{{ trans('hams/departments.department') }}</th>
                             <th>{{ trans('hams/assets.location') }}</th><th>{{ trans('hams/assets.status') }}</th>

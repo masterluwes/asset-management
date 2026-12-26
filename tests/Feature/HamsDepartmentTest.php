@@ -111,6 +111,24 @@ class HamsDepartmentTest extends TestCase
         $this->assertSame(2, DB::table('departments')->where('hams_code', 'ENG')->count());
     }
 
+    public function test_a_refused_department_form_opens_again_with_what_was_typed()
+    {
+        $this->member();
+        $this->department($this->property, 'Engineering', 'ENG');
+        $kitchen = $this->department($this->property, 'Kitchen', 'KIT');
+
+        $page = $this->from('/property-departments')->followingRedirects()
+            ->patch("/property-departments/$kitchen", ['name' => 'Engineering', 'renaming' => $kitchen])->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<dialog id="rename-'.$kitchen.'"[^>]* data-open.*?value="Engineering"\s+aria-invalid="true".*?class="error">This property already has a department with this name/s', $page);
+        $this->assertSame(1, substr_count($page, ' data-open '));
+        $this->assertSame(1, substr_count($page, 'already has a department with this name'));
+
+        $page = $this->from('/property-departments')->followingRedirects()
+            ->post('/property-departments', ['name' => 'Garden', 'code' => 'ENG'])->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<dialog id="add-department"[^>]* data-open.*?value="Garden".*?class="error">This property already has a department with this code/s', $page);
+        $this->assertSame(1, substr_count($page, ' data-open '));
+    }
+
     public function test_only_property_admins_reach_departments()
     {
         $id = $this->department($this->property, 'Engineering', 'ENG');

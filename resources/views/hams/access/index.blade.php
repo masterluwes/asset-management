@@ -15,12 +15,12 @@
             <h1>{{ trans('hams.user_access') }}</h1>
             <p>{{ trans('hams.user_access_intro') }}</p>
         </div>
-        <a class="button" href="{{ route('hams.access.rights.index') }}">{{ trans('hams/role-rights.open') }}</a>
-        @if (auth()->user()->hamsRole())
-            <a class="button" href="{{ route('hams.workspace') }}">{{ trans('hams.back_to_workspace') }}</a>
-        @else
+        <div class="page-actions">
+        <a class="button" href="{{ route('hams.access.rights.index') }}"><i class="fas fa-user-shield" aria-hidden="true"></i>{{ trans('hams/role-rights.open') }}</a>
+        @unless (auth()->user()->hamsRole())
             <a class="button" href="{{ route('home') }}">{{ trans('hams.back_to_admin') }}</a>
-        @endif
+        @endunless
+        </div>
     </header>
 
     @include('partials.hams-notices')
@@ -82,12 +82,12 @@
             </label>
             <div class="filter-actions">
                 <button type="submit" class="button">{{ trans('hams.filter') }}</button>
-                <a href="{{ route('hams.access.index') }}">{{ trans('hams.clear_filters') }}</a>
+                <a class="button" href="{{ route('hams.access.index') }}">{{ trans('hams.clear_filters') }}</a>
             </div>
         </form>
 
         <div class="table-scroll">
-        <table class="sample-table">
+        <table class="sample-table wide-table">
             <thead>
                 <tr>
                     <th>{{ trans('hams.name') }}</th>

@@ -3,7 +3,6 @@
 return [
     'user_access' => 'User access',
     'user_access_intro' => 'Invite Property Admins, see every property\'s accounts, and revoke or restore access. Hotel data such as assets, rooms, inspections and repairs is not shown here.',
-    'back_to_workspace' => 'Back to workspace',
     'back_to_admin' => 'Back to admin dashboard',
 
     'invite_title' => 'Invite a Property Admin',

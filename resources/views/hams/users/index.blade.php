@@ -15,7 +15,6 @@
             <h1>{{ trans('hams.users_and_permissions') }}</h1>
             <p>{{ trans('hams.users_intro', ['property' => $property->name]) }}</p>
         </div>
-        <a class="button" href="{{ route('hams.workspace') }}">{{ trans('hams.back_to_workspace') }}</a>
     </header>
 
     @include('partials.hams-notices')
@@ -62,12 +61,12 @@
             <x-hams-people-search :search="$search" />
             <div class="filter-actions">
                 <button type="submit" class="button">{{ trans('hams.search') }}</button>
-                @if ($search !== '')<a href="{{ route('hams.users.index') }}">{{ trans('hams.clear_search') }}</a>@endif
+                @if ($search !== '')<a class="button" href="{{ route('hams.users.index') }}">{{ trans('hams.clear_search') }}</a>@endif
             </div>
         </form>
         @endif
         <div class="table-scroll">
-        <table class="sample-table">
+        <table class="sample-table wide-table">
             <thead>
                 <tr>
                     <th>{{ trans('hams.name') }}</th>

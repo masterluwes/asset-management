@@ -5,11 +5,15 @@
             @if (session('success'))<p class="feedback" role="status">{{ session('success') }}</p>@endif
             {{-- Errors shown beside their field are not repeated here. --}}
             @if ($errors->any() && ! $errors->hasAny(['name', 'model_id', 'quantity']))<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
-            <div class="page-head"><h1>{{ trans('hams/room-classes.title') }}</h1><span>{{ $property->name }} &middot; {{ $property->property_code }}</span></div>
-            <p class="location-intro">{{ trans('hams/room-classes.intro', ['property' => $property->name]) }} <a href="{{ route('hams.locations.index') }}">{{ trans('hams/room-classes.back') }}</a></p>
+            <div class="page-head">
+                <h1>{{ trans('hams/room-classes.title') }}</h1>
+                <div class="page-actions">
+                    <a class="button" href="{{ route('hams.locations.index') }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>{{ trans('hams/room-classes.back') }}</a>
+                    <button type="button" class="button @if ($classes->isNotEmpty()) primary @endif" data-opens="add-class"><i class="fas fa-plus" aria-hidden="true"></i>{{ trans('hams/room-classes.add') }}</button>
+                </div>
+            </div>
+            <p class="location-intro">{{ trans('hams/room-classes.intro', ['property' => $property->name]) }}</p>
 
-            <div class="directory-grid">
-                <div>
                     @forelse ($classes as $class)
                         @php
                             $held = $items->get($class->id, collect());
@@ -20,8 +24,11 @@
                         @endphp
                         <section class="panel" id="class-{{ $class->id }}">
                             <header class="panel-head">
-                                <h2>{{ $class->name }}</h2>
-                                <small>{{ trans_choice('hams/room-classes.rooms', $rooms, ['count' => $rooms]) }}</small>
+                                <h2>{{ $class->name }} <small>{{ trans_choice('hams/room-classes.rooms', $rooms, ['count' => $rooms]) }}</small></h2>
+                                <div class="row-actions">
+                                    <button type="button" class="button small" data-opens="rename-class-{{ $class->id }}"><i class="fas fa-pen" aria-hidden="true"></i>{{ trans('hams/room-classes.rename') }}<span class="sr-only"> {{ $class->name }}</span></button>
+                                    @if ($rooms === 0)<button type="button" class="button small danger" data-opens="remove-class-{{ $class->id }}"><i class="fas fa-trash" aria-hidden="true"></i>{{ trans('hams/locations.remove') }}<span class="sr-only"> {{ $class->name }}</span></button>@endif
+                                </div>
                             </header>
                             <div class="property-fields">
                                 <h3>{{ trans('hams/room-classes.holds') }}</h3>
@@ -34,7 +41,7 @@
                                         @endforeach
                                     </ul>
                                 @endif
-                                <form method="post" action="{{ route('hams.locations.classes.items', $class->id) }}" class="formgrid">
+                                <form method="post" action="{{ route('hams.locations.classes.items', $class->id) }}" class="formgrid class-item">
                                     @csrf
                                     <input type="hidden" name="item_class" value="{{ $class->id }}">
                                     <label>{{ trans('hams/assets.model') }}
@@ -56,32 +63,30 @@
                                         <small>{{ trans('hams/room-classes.quantity_hint', ['max' => \App\Http\Controllers\HamsRoomClassController::MAX_QUANTITY]) }}</small>
                                         @if ($itemsSent && $errors->has('quantity'))<span class="error">{{ $errors->first('quantity') }}</span>@endif
                                     </label>
-                                    <div class="filter-actions"><button class="button primary">{{ trans('hams/room-classes.set_item') }}</button></div>
+                                    <div><button class="button">{{ trans('hams/room-classes.set_item') }}</button></div>
                                 </form>
-                                <details @if ($renameSent && $errors->rename->any()) open @endif>
-                                    <summary>{{ trans('hams/room-classes.rename') }}</summary>
-                                    <form method="post" action="{{ route('hams.locations.classes.update', $class->id) }}" class="inline-fields">
-                                        @csrf @method('PATCH')
-                                        <input type="hidden" name="renaming" value="{{ $class->id }}">
-                                        <label>{{ trans('hams/room-classes.name') }}
-                                            <input name="name" required maxlength="50" value="{{ $renameSent && is_string(old('name')) ? old('name') : $class->name }}" @if ($renameSent && $errors->rename->any()) aria-invalid="true" @endif>
-                                            @if ($renameSent && $errors->rename->any())<span class="error">{{ $errors->rename->first('name') }}</span>@endif
-                                        </label>
-                                        <button class="button">{{ trans('hams/room-classes.save') }}</button>
-                                    </form>
-                                </details>
-                                @if ($rooms === 0)
-                                    <details>
-                                        <summary>{{ trans('hams/room-classes.remove') }}</summary>
-                                        <form method="post" action="{{ route('hams.locations.classes.destroy', $class->id) }}" class="inline-fields">
-                                            @csrf @method('DELETE')
-                                            <p>{{ trans('hams/room-classes.remove_confirm', ['name' => $class->name]) }}</p>
-                                            <button class="button danger">{{ trans('hams/room-classes.remove') }}</button>
-                                        </form>
-                                    </details>
-                                @endif
                             </div>
                         </section>
+                        <x-hams-dialog id="rename-class-{{ $class->id }}" :title="trans('hams/departments.rename_title', ['name' => $class->name])" :open="$renameSent && $errors->rename->any()">
+                            <form method="post" action="{{ route('hams.locations.classes.update', $class->id) }}" class="property-fields">
+                                @csrf @method('PATCH')
+                                <input type="hidden" name="renaming" value="{{ $class->id }}">
+                                <label>{{ trans('hams/room-classes.name') }}
+                                    <input name="name" required maxlength="50" value="{{ $renameSent && is_string(old('name')) ? old('name') : $class->name }}" @if ($renameSent && $errors->rename->any()) aria-invalid="true" @endif>
+                                    @if ($renameSent && $errors->rename->any())<span class="error">{{ $errors->rename->first('name') }}</span>@endif
+                                </label>
+                                <x-hams-dialog-buttons :label="trans('hams/room-classes.save')" />
+                            </form>
+                        </x-hams-dialog>
+                        @if ($rooms === 0)
+                            <x-hams-dialog id="remove-class-{{ $class->id }}" :title="trans('hams/room-classes.remove')">
+                                <form method="post" action="{{ route('hams.locations.classes.destroy', $class->id) }}" class="property-fields">
+                                    @csrf @method('DELETE')
+                                    <p>{{ trans('hams/room-classes.remove_confirm', ['name' => $class->name]) }}</p>
+                                    <x-hams-dialog-buttons :label="trans('hams/room-classes.remove')" danger />
+                                </form>
+                            </x-hams-dialog>
+                        @endif
                     @empty
                         <section class="panel">
                             <div class="empty">
@@ -95,10 +100,9 @@
                             </div>
                         </section>
                     @endforelse
-                </div>
 
-                <section class="panel">
-                    <header class="panel-head"><h2>{{ trans('hams/room-classes.add') }}</h2></header>
+            {{-- A name refused for the Add form is in the default error bag; a refused rename has its own. --}}
+            <x-hams-dialog id="add-class" :title="trans('hams/room-classes.add')" :open="$errors->has('name')">
                     <form method="post" action="{{ route('hams.locations.classes.store') }}" class="property-fields">
                         @csrf
                         <label>{{ trans('hams/room-classes.name') }}
@@ -106,9 +110,8 @@
                             <small>{{ trans('hams/room-classes.name_hint') }}</small>
                             @error('name')<span class="error">{{ $message }}</span>@enderror
                         </label>
-                        <div class="filter-actions"><button class="button">{{ trans('hams/room-classes.add') }}</button></div>
+                        <x-hams-dialog-buttons :label="trans('hams/room-classes.add')" />
                     </form>
-                </section>
-            </div>
+            </x-hams-dialog>
         </main>
 @stop

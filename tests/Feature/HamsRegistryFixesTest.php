@@ -93,7 +93,7 @@ class HamsRegistryFixesTest extends TestCase
 
         $this->get("/asset-registry/$asset")->assertOk()
             ->assertSee('<h1>Samsung 43in Hotel TV</h1>', false)
-            ->assertSeeInOrder(['<h1>Samsung 43in Hotel TV</h1>', 'HBR-ENG-AC-0001', 'Floor 1 · Room 102', 'In use', trans('hams/assets.edit'), trans('hams/assets.move_short'), trans('hams/assets.details')], false)
+            ->assertSeeInOrder(['<h1>Samsung 43in Hotel TV</h1>', 'HBR-ENG-AC-0001', 'Floor 1 · Room 102', 'In use', trans('hams/assets.move_short'), trans('hams/assets.edit'), trans('hams/assets.details')], false)
             ->assertSee('href="#move"', false)->assertSee('id="move"', false);
 
         // Staff without "Manage assets" see the page, but neither button.

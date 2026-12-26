@@ -6,6 +6,9 @@ return [
     'today' => 'Today',
     'previous' => 'Previous month',
     'next' => 'Next month',
+    'month' => 'Month',
+    'year' => 'Year',
+    'go' => 'Go',
     'show' => 'Show',
     'everything' => 'Everything',
     'kinds' => [

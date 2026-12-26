@@ -4,7 +4,7 @@
         <h1>{{ trans('hams/inspections.history_title', ['room' => $room->hams_room_number]) }}</h1>
         <span>{{ $property->name }} &middot; {{ $room->floor }}</span>
     </div>
-    <a class="button" href="{{ route('hams.inspections.index', ['floor' => $room->floor_id]) }}">{{ trans('hams/inspections.back_to_rooms') }}</a>
+    <a class="button" href="{{ route('hams.inspections.index', ['floor' => $room->floor_id]) }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>{{ trans('hams/inspections.back_to_rooms') }}</a>
 
     <section class="panel">
         <form method="GET" action="{{ route('hams.inspections.history', $roomId) }}" class="date-filter">

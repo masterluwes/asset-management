@@ -121,6 +121,21 @@ class HamsCalendarTest extends TestCase
         $this->assertTrue($this->calendar()->viewData('days')->isEmpty());
     }
 
+    public function test_the_month_and_year_lists_open_the_chosen_month_and_keep_the_filter(): void
+    {
+        $this->member($this->property);
+
+        $page = $this->calendar(['month' => '11', 'year' => '2029', 'show' => 'warranty'])->assertSee('November 2029')
+            ->assertSee('<option value="11" selected>November</option>', false)->assertSee('<option selected>2029</option>', false)
+            ->assertSee('<input type="hidden" name="show" value="warranty">', false);
+        $this->assertSame(12, preg_match_all('/<option value="\d\d"/', $page->getContent()));
+        $this->assertSame(range(2022, 2032), $page->viewData('years'));
+        // A year outside the usual list, reached with the arrows, is still in it.
+        $this->assertContains(2040, $this->calendar(['month' => '2040-01'])->viewData('years'));
+        $this->calendar(['month' => '13', 'year' => '2029'])->assertSee('March 2027');
+        $this->calendar(['month' => ['x'], 'year' => ['x']])->assertSee('March 2027');
+    }
+
     public function test_an_address_that_is_not_a_date_opens_this_month(): void
     {
         $this->member($this->property);

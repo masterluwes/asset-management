@@ -275,13 +275,13 @@ class HamsInspectionController extends Controller
     }
 
     /**
-     * Each asset's latest inspection result and when it was submitted, for the property's assets.
+     * Each asset's latest inspection result with its note, when it was submitted and by whom, for the property's assets.
      */
     public static function latestConditions(int $property): QueryBuilder
     {
         return DB::table('hams_inspection_results as r')->join('hams_inspections as i', 'i.id', '=', 'r.inspection_id')
             ->whereIn('r.id', DB::table('hams_inspection_results')->selectRaw('MAX(id)')->where('company_id', $property)->groupBy('asset_id'))
-            ->select(['r.asset_id', 'r.result as condition', 'i.submitted_at as condition_at']);
+            ->select(['r.asset_id', 'r.result as condition', 'r.note as condition_note', 'i.submitted_at as condition_at', 'i.inspector_name as condition_by']);
     }
 
     private function newChecklist(int $property, int $room): int

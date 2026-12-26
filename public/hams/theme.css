@@ -34,9 +34,6 @@
 }
 body { background: var(--canvas); }
 a { color: var(--purple); }
-/* A POST that reads like a link, e.g. Inspect on the dashboard. */
-.link-button { padding: 0; border: 0; background: none; color: var(--purple); font: inherit; cursor: pointer; }
-.link-button:hover, .link-button:focus-visible { text-decoration: underline; }
 :focus-visible { outline-color: var(--purple); }
 
 /* Sidebar */
@@ -125,11 +122,45 @@ input, select, textarea { border: 1px solid var(--line-strong); border-radius: v
 input:hover, select:hover, textarea:hover { border-color: #b4b9c6; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--purple); outline: 3px solid rgba(43, 82, 196, .18); outline-offset: 0; }
 label { font-weight: 600; }
+/* Fields in one row start at the same height, whatever hint or error is under one of them. */
+.formgrid { align-items: start; }
+.formgrid :is(select, input:not([type=checkbox], [type=radio], [type=file])) { height: 44px; }
+.formgrid > .required-note { grid-column: 1 / -1; margin: 0; }
 .button { border-radius: var(--control-radius); border-color: var(--line-strong); font-weight: 600; transition: background-color .15s, border-color .15s, box-shadow .15s; }
 .button:hover { border-color: #b4b9c6; }
 .button.primary { background: var(--purple); border-color: var(--purple); color: white; box-shadow: 0 1px 2px rgba(43, 82, 196, .3); }
 .button.primary:not(:disabled):hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .button.danger { background: var(--red-soft); border-color: #f3c7c2; color: var(--red); }
+
+/* The button that carries out a removal is solid; the one that only opens its form stays light. */
+form button.button.danger { background: var(--red); border-color: var(--red); color: #fff; }
+form button.button.danger:hover { filter: brightness(.92); }
+
+/* An action on one row or card (Edit, Inspect, History): lighter than a page's own buttons, but still a button. */
+.button.small { min-height: 34px; padding: 5px 12px; color: var(--purple); background: var(--paper); text-decoration: none; white-space: nowrap; }
+.button.small i { font-size: 12px; }
+.button.small:hover { background: var(--lavender); border-color: var(--purple); }
+.button.small.danger { color: var(--red); border-color: #f3c7c2; }
+.button.small.danger:hover { background: var(--red-soft); border-color: var(--red); }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* These rows already have a gap; an older rule would push every second button 4px further. */
+.panel-head :is(.row-actions, .calendar-months) .button + .button { margin-left: 0; }
+td .row-actions { flex-wrap: nowrap; justify-content: flex-end; }
+.sample-table .actions-cell { text-align: right; }
+.panel-head > :is(.row-actions, .button) { margin-left: auto; }
+.panel-head h2 small { margin-left: 6px; font-weight: 400; letter-spacing: 0; }
+.page-head:has(.page-actions) { justify-content: flex-start; gap: 10px 16px; }
+.page-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.back-button { margin-bottom: 14px; }
+
+/* A form in a small window (x-hams-dialog). */
+.form-dialog { border-radius: var(--surface-radius); overflow-wrap: anywhere; }
+.form-dialog .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
+.form-dialog .dialog-head h2 { margin: 0; font-size: 17px; }
+.form-dialog p { margin: 0; }
+.form-dialog .formgrid { padding: 0; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.dialog-actions .button { min-height: 44px; min-width: 96px; }
 
 /* Status and feedback */
 .status-badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
@@ -141,10 +172,45 @@ label { font-weight: 600; }
 .shift-lead { background: linear-gradient(120deg, #17203b, #2b4290); border-radius: var(--surface-radius); }
 
 @media (prefers-reduced-motion: reduce) { .button { transition: none; } }
+/* Tablet: a table with many columns is squeezed or cut, so each row becomes a card of four columns with its actions below. */
+@media (min-width: 768px) and (max-width: 1100px) {
+  .wide-table thead { display: none; }
+  .wide-table, .wide-table tbody { display: block; width: 100%; }
+  .wide-table tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 10px 6px; border-bottom: 1px solid var(--line); }
+  .wide-table tbody tr:last-child { border-bottom: 0; }
+  .wide-table td { display: block; padding: 6px 10px; border: 0; overflow-wrap: anywhere; }
+  .wide-table td:is(.actions-cell, [colspan]) { grid-column: 1 / -1; text-align: left; }
+  .wide-table td .row-actions { justify-content: flex-start; }
+  .wide-table td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+}
+@media (max-width: 850px) {
+  /* The 44px tap area of these links reaches over the lines around them, so the value sits right under its label. */
+  .sample-table td:first-child > a { margin-block: -12px; }
+}
+@media (max-width: 1100px) {
+  .sample-table .asset-count { margin-block: -12px; }
+  /* The menu leaves the top bar little room: the search is its icon and nothing wraps. */
+  .search-trigger :is(span, kbd) { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .top .top-right { flex: none; white-space: nowrap; }
+  .dash-actions .button { white-space: nowrap; }
+}
 @media (max-width: 767px) {
   .top { height: 56px; }
   .account-name { display: none; }
   .property-card { margin-inline: 12px; }
+  /* A thumb needs 44px. A row's buttons share one line below its details. */
+  .panel-head > .button.small { max-width: 100%; white-space: normal; }
+  .button.small, .more-details summary, .status-options a { min-height: 44px; }
+  .status-options a { display: inline-flex; align-items: center; }
+  .dash-feed p a, .property-fields small > a { display: inline-block; padding-block: 13px; }
+  .dash-feed p a { margin-block: -13px; }
+  .page-actions { margin-left: 0; width: 100%; }
+  .panel-head > .row-actions { margin-left: 0; width: 100%; }
+  .panel-head > .row-actions .button { flex: 1 1 40%; justify-content: center; }
+  .page-actions .button { flex: 1 1 40%; justify-content: center; }
+  .sample-table td.actions-cell { grid-column: 1 / -1; text-align: left; }
+  .sample-table td.actions-cell :is(form, .button) { flex: 1; width: 100%; }
+  .dialog-actions .button { flex: 1; }
 }
 
 /* Property Admin dashboard (hams/dashboard.blade.php) */

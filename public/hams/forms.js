@@ -2,6 +2,7 @@
  * Form basics for every HAMS screen (TI2-184), loaded once by hams.shell:
  * a * on every required field, an eye button on every password field, and after a failed submit
  * a count of the fields to fix at the top, then a scroll to and focus on the first one.
+ * It also opens and closes the forms that sit in a small window (x-hams-dialog).
  * Typed values come back from the server through old(); this script only reads the page.
  * Words come from the script tag's data-* attributes so they stay in the translation files.
  */
@@ -142,6 +143,8 @@
         summary.textContent = fields.length === 1 ? words.oneProblem : words.manyProblems.replace(":count", fields.length);
         fields[0].closest("form").before(summary);
 
+        const dialog = fields[0].closest("dialog");
+        if (dialog && !dialog.open) dialog.showModal();
         const first = fields[0].matches("fieldset") ? fields[0].querySelector(control) || fields[0] : fields[0];
         const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
         // Show the message and the field together when they fit; otherwise the field wins.
@@ -150,17 +153,37 @@
         first.focus({ preventScroll: true });
     }
 
+    function openDialog(dialog) {
+        dialog.showModal();
+        dialog.querySelector(control)?.focus(); // not the close button, which comes first
+    }
+
+    /** A click beside the window does not close it, so typed values are never lost by accident; Esc and Cancel do. */
+    function listenForDialogs() {
+        document.addEventListener("click", (event) => {
+            const opener = event.target.closest("[data-opens]");
+            if (opener) openDialog(document.getElementById(opener.dataset.opens));
+            else if (event.target.closest("[data-close]")) event.target.closest("dialog")?.close();
+        });
+        const refused = document.querySelector("dialog[data-open]");
+        if (refused) openDialog(refused);
+    }
+
     function run() {
+        listenForDialogs();
         const marked = [...document.querySelectorAll("form")].filter((form) => {
             addEyeButtons(form);
             return markRequired(form) > 0;
         });
         if (marked.length) {
-            // "* required" once per screen, above the first form that has a *.
-            const note = document.createElement("p");
-            note.className = "required-note";
-            note.textContent = words.requiredNote;
-            marked[0].prepend(note);
+            // "* required" once on the screen, above the first form that has a *, and once in each window.
+            const inWindow = marked.filter((form) => form.closest("dialog"));
+            for (const form of [marked.find((form) => !inWindow.includes(form)), ...inWindow].filter(Boolean)) {
+                const note = document.createElement("p");
+                note.className = "required-note";
+                note.textContent = words.requiredNote;
+                form.prepend(note);
+            }
         }
         showProblems();
     }

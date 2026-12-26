@@ -61,7 +61,7 @@
         <div class="panel" id="repairs">
             <header class="panel-head">
                 <h2>{{ trans('hams/dashboard.repair_title') }}</h2>
-                @if ($dashboard['inRepairCount'])<a href="{{ route($assetList, array_filter(['status' => $dashboard['inRepairStatusId']])) }}">{{ trans('hams/dashboard.view_all') }}</a>@endif
+                @if ($dashboard['inRepairCount'])<a class="button small" href="{{ route($assetList, array_filter(['status' => $dashboard['inRepairStatusId']])) }}">{{ trans('hams/dashboard.view_all') }}</a>@endif
             </header>
             @if ($dashboard['repairAssets']->isEmpty())
                 <div class="empty"><strong>{{ trans('hams/dashboard.no_repairs') }}</strong><p>{{ trans('hams/dashboard.no_repairs_hint') }}</p></div>
@@ -77,7 +77,7 @@
                             <tr>
                                 <td data-label="{{ trans('hams/dashboard.asset') }}"><b>{{ $asset->name ?: $asset->model }}</b><small>{{ $asset->asset_tag }}</small></td>
                                 <td data-label="{{ trans('hams/dashboard.room') }}">{{ $place($asset) }}</td>
-                                <td><a href="{{ route('hams.assets.show', $asset->id) }}" aria-label="{{ trans('hams/dashboard.open_asset') }} {{ $asset->asset_tag }}">{{ trans('hams/dashboard.open_asset') }}</a></td>
+                                <td class="actions-cell"><a class="button small" href="{{ route('hams.assets.show', $asset->id) }}" aria-label="{{ trans('hams/dashboard.open_asset') }} {{ $asset->asset_tag }}">{{ trans('hams/dashboard.open_asset') }}</a></td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -89,10 +89,10 @@
         <div class="panel">
             <header class="panel-head">
                 <h2>{{ trans('hams/dashboard.due_title') }}</h2>
-                @if ($canInspect)<a href="{{ route('hams.inspections.index', ['due' => 1]).'#rooms-due' }}">{{ trans('hams/dashboard.view_all') }}</a>@endif
+                @if ($canInspect)<a class="button small" href="{{ route('hams.inspections.index', ['due' => 1]).'#rooms-due' }}">{{ trans('hams/dashboard.view_all') }}</a>@endif
             </header>
             @if ($dashboard['roomCount'] === 0)
-                <div class="empty"><strong>{{ trans('hams/dashboard.no_rooms') }}</strong>@if (auth()->user()->hamsCan('manage_rooms'))<a href="{{ route('hams.locations.index') }}">{{ trans('hams/dashboard.add_rooms') }}</a>@endif</div>
+                <div class="empty"><strong>{{ trans('hams/dashboard.no_rooms') }}</strong>@if (auth()->user()->hamsCan('manage_rooms'))<a class="button primary" href="{{ route('hams.locations.index') }}">{{ trans('hams/dashboard.add_rooms') }}</a>@endif</div>
             @elseif ($dashboard['dueRooms']->isEmpty())
                 <div class="empty"><strong>{{ trans('hams/dashboard.no_rooms_due') }}</strong></div>
             @else
@@ -112,7 +112,7 @@
                                     <span class="dash-pill {{ $room->last_inspected_at ? 'red' : 'amber' }}">{{ $room->last_inspected_at ? trans('hams/dashboard.status_overdue') : trans('hams/dashboard.not_inspected') }}</span>
                                 </td>
                                 {{-- Opening a checklist is a POST, as on the room list. --}}
-                                <td>@if ($canInspect)<form method="POST" action="{{ route('hams.inspections.open', $room->id) }}">@csrf<button class="link-button">{{ trans('hams/dashboard.inspect') }}</button></form>@endif</td>
+                                <td class="actions-cell">@if ($canInspect)<form method="POST" action="{{ route('hams.inspections.open', $room->id) }}">@csrf<button class="button small"><i class="fas fa-clipboard-check" aria-hidden="true"></i>{{ trans('hams/dashboard.inspect') }}<span class="sr-only"> {{ $room->hams_room_number }}</span></button></form>@endif</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -146,7 +146,7 @@
             <div class="panel" id="defects">
                 <header class="panel-head">
                     <h2>{{ trans('hams/dashboard.defects_title') }}</h2>
-                    @if ($dashboard['defectCount'])<a href="{{ route($assetList, ['condition' => 'open_defects']) }}">{{ trans('hams/dashboard.view_all') }}</a>@endif
+                    @if ($dashboard['defectCount'])<a class="button small" href="{{ route($assetList, ['condition' => 'open_defects']) }}">{{ trans('hams/dashboard.view_all') }}</a>@endif
                 </header>
                 @if ($dashboard['defectAssets']->isEmpty())
                     <div class="empty"><strong>{{ trans('hams/dashboard.no_defects_title') }}</strong><p>{{ trans('hams/dashboard.no_defects_hint') }}</p></div>
@@ -169,7 +169,7 @@
             <div class="panel">
                 <header class="panel-head">
                     <h2>{{ trans('hams/dashboard.activity_title') }}</h2>
-                    <a href="{{ route('hams.history.index') }}">{{ trans('hams/dashboard.history') }}</a>
+                    <a class="button small" href="{{ route('hams.history.index') }}">{{ trans('hams/dashboard.history') }}</a>
                 </header>
                 @if ($dashboard['activity']->isEmpty())
                     <div class="empty"><strong>{{ trans('hams/dashboard.no_activity') }}</strong></div>
