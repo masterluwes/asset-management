@@ -153,6 +153,21 @@ class HamsInspectionSubmitTest extends TestCase
         $this->assertTrue($picked->last_inspected_at->isToday());
     }
 
+    public function test_each_floor_shows_how_many_of_its_rooms_are_due(): void
+    {
+        $this->member($this->property);
+        $done = $this->room('301');
+        $tv = $this->asset($done, 'TV-1');
+        $this->room('302');
+        $fourth = $this->floor($this->property, '4');
+        $this->room('401', floor: $fourth);
+        $this->room('402', floor: $fourth);
+        $this->submit($this->openedChecklist($done), ['results' => [$tv => 'working']]);
+
+        $page = $this->get(route('hams.inspections.index'))->assertOk()->assertSee('1 due')->assertSee('2 due');
+        $this->assertEquals([$this->floor => 1, $fourth => 2], $page->viewData('dueByFloor')->all());
+    }
+
     public function test_each_asset_shows_its_latest_condition_and_flags_defective_or_missing_for_a_defect_report(): void
     {
         $this->member($this->property, 'Property Admin');

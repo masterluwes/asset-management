@@ -15,7 +15,7 @@ async function open(t, body) {
   const page = await context.newPage();
   const state = { posts: 0, reachable: true, hold: null };
   const html = `<!DOCTYPE html><meta charset="utf-8"><title>Page</title>
-    <script defer src="/forms.js" data-saving="Saving…" data-offline="Not sent." data-required-note="* required" data-error-fields="" data-old-fields=""></script>
+    <script defer src="/forms.js" data-saving="Saving…" data-offline="Not sent." data-error-fields="" data-old-fields=""></script>
     <p class="offline-note" role="status" data-offline="No internet connection." data-online="You are back online."></p>
     <a href="/elsewhere">Menu</a> <a href="#part">Part</a>
     ${body}

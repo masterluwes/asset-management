@@ -236,7 +236,6 @@ return [
     ],
 
     // Form basics on every screen (public/hams/forms.js).
-    'form_required_note' => '* required',
     'form_show_password' => 'Show password',
     'form_hide_password' => 'Hide password',
     'form_one_problem' => '1 field needs attention. Fix it below and try again.',

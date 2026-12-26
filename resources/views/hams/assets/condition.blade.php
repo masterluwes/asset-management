@@ -12,7 +12,7 @@
     <section class="panel">
         <header class="panel-head">
             <h2>{{ trans('hams/assets.condition_summary') }}</h2>
-            <span class="inventory-condition" data-working="{{ $asset->retired ? 'false' : 'true' }}">{{ $asset->status }}</span>
+            <x-hams-asset-status :asset="$asset" />
         </header>
         <dl class="facts asset-facts">
             <div><dt>{{ trans('hams/assets.asset') }}</dt><dd>{{ $asset->name ?: $asset->model }}</dd></div>

@@ -10,6 +10,7 @@ return [
     'never_inspected' => 'Never inspected',
     'last_inspected' => 'Last inspected :date',
     'due' => 'Due',
+    'floor_due' => ':count due',
     // TI2-189: assets in the room whose latest result is a problem.
     'room_defective' => ':count defective',
     'room_missing' => ':count missing',
@@ -20,7 +21,9 @@ return [
     'rooms_due' => 'Rooms due · :count',
     'no_rooms_due' => 'Every room is up to date.',
     'on_floor' => 'Floor :floor',
+    'schedule' => 'Inspection schedule',
     'interval' => 'Inspect each room every',
+    'interval_hint' => 'A room is due again this many days after its last inspection. Use 1 to 365.',
     'interval_days' => 'days',
     'interval_save' => 'Save',
     'interval_saved' => 'Inspection interval saved.',

@@ -17,9 +17,7 @@
         return field.closest("label") || (field.id && document.querySelector(`label[for="${CSS.escape(field.id)}"]`));
     }
 
-    /** Returns how many fields of the form got a *. */
     function markRequired(form) {
-        let marked = 0;
         for (const field of form.querySelectorAll("[required]")) {
             const label = labelOf(field);
             if ((label && label.querySelector(".required-mark")) || (!label && field.matches("fieldset"))) continue;
@@ -30,7 +28,6 @@
             if (!label) {
                 // A field named only by aria-label, like a reason box in a table row: the * goes right after it.
                 field.after(mark);
-                marked++;
                 continue;
             }
             // Keep the label's words and the * together in one span, since labels are flex columns.
@@ -43,10 +40,7 @@
             } else {
                 label.prepend(mark);
             }
-            marked++;
         }
-
-        return marked;
     }
 
     function addEyeButtons(form) {
@@ -328,20 +322,10 @@
             showConnection();
         });
         showConnection();
-        const marked = [...document.querySelectorAll("form")].filter((form) => {
+        document.querySelectorAll("form").forEach((form) => {
             addEyeButtons(form);
-            return markRequired(form) > 0;
+            markRequired(form);
         });
-        if (marked.length) {
-            // "* required" once on the screen, above the first form that has a *, and once in each window.
-            const inWindow = marked.filter((form) => form.closest("dialog"));
-            for (const form of [marked.find((form) => !inWindow.includes(form)), ...inWindow].filter(Boolean)) {
-                const note = document.createElement("p");
-                note.className = "required-note";
-                note.textContent = words.requiredNote;
-                form.prepend(note);
-            }
-        }
         showProblems();
     }
 

@@ -54,7 +54,6 @@
 .access .invite-panel { margin-bottom: 16px; }
 .access .invite-panel > summary { width: fit-content; min-height: 44px; list-style: none; cursor: pointer; }
 .access .invite-panel > .panel { margin: 12px 0 0; }
-.access .invite-panel .required-note { padding: 12px 21px 0; }
 @media (min-width: 1101px) {
   /* The menu stays in view while the other columns scroll under it. */
   .access .sample-table td:has(> .actions-button), .access .sample-table:has(.actions-button) th:last-child { position: sticky; right: 0; box-shadow: inset 1px 0 var(--line); }

@@ -100,7 +100,7 @@
                                     @endif
                                 </td>
                                 <td data-label="{{ trans('hams/assets.status') }}">
-                                    <span class="inventory-condition" data-working="{{ $asset->retired ? 'false' : 'true' }}" @if ($tone = ['defective' => 'danger', 'for repair' => 'warning'][mb_strtolower(trim((string) $asset->status))] ?? null) data-tone="{{ $tone }}" @endif>{{ $asset->status }}</span>
+                                    <x-hams-asset-status :asset="$asset" />
                                     @include('hams.inspections.condition', ['condition' => $asset->condition ? $asset : null])
                                 </td>
                             </tr>

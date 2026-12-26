@@ -50,6 +50,8 @@ const pages = {
 };
 // Signed in, Staff and Maintenance Personnel open on the same dashboard as a Property Admin.
 if (hamsSession?.managed) pages.tasks = ["Dashboard", "th-large", "Workspace"];
+// Signed in, both open the page titled "History", so the menu says the same.
+if (hamsSession) pages.activity[0] = pages.audit[0] = "History";
 // Signed in, this menu item opens the real user access screen (see workspace.js render()).
 if (hamsSession?.links?.admins) pages.admins = ["User access", "user-shield", "System administration"];
 const baseMenus = {

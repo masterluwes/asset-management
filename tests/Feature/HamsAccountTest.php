@@ -50,7 +50,7 @@ class HamsAccountTest extends TestCase
             ->assertRedirect('/my-profile');
         $this->get('/my-profile')->assertOk()
             ->assertSee('hams/forms.js', false)->assertSee('hams/forms.css', false)
-            ->assertSee('data-required-note="* required"', false)->assertSee('data-show-password="Show password"', false)
+            ->assertSee('data-show-password="Show password"', false)
             ->assertSee('data-many-problems=":count fields need attention', false)
             ->assertSee('data-saving="Saving…"', false)->assertSee('data-offline="No internet connection, so this was not sent.', false)
             ->assertSee('Leave without saving?')->assertSee('data-offline="No internet connection. You can read this page', false)

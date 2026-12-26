@@ -702,7 +702,7 @@ class HamsAssetController extends Controller
             ->select([
                 'assets.id', 'assets.asset_tag', 'assets.serial', 'assets.hams_old_label', 'assets.name',
                 'models.name as model', 'categories.name as type', 'status_labels.name as status', 'departments.name as department',
-                'status_labels.archived as retired', 'room.hams_room_number as room', 'room.name as room_name',
+                'status_labels.archived as retired', 'status_labels.deployable', 'status_labels.pending', 'room.hams_room_number as room', 'room.name as room_name',
                 'floor.name as floor', 'latest.condition', 'latest.condition_at',
             ])
             ->paginate(self::PER_PAGE)->withQueryString();

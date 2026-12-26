@@ -57,11 +57,16 @@ class HamsRegistryFixesTest extends TestCase
         $this->asset('HBR-ENG-AC-0001', 'Defective');
         $this->asset('HBR-ENG-AC-0002', 'For repair');
         $this->asset('HBR-ENG-AC-0003', 'In use');
+        // Neither deployable, pending nor archived: in repair, whatever its name.
+        Statuslabel::factory()->create(['name' => 'For maintenance', 'deployable' => 0, 'pending' => 0, 'archived' => 0]);
+        $repair = $this->asset('HBR-ENG-AC-0004', 'For maintenance');
 
         $page = $this->get('/asset-registry')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('/data-tone="danger"\s*>Defective</', $page);
         $this->assertMatchesRegularExpression('/data-tone="warning"\s*>For repair</', $page);
         $this->assertMatchesRegularExpression('/data-working="true"\s*>In use</', $page);
+        $this->assertMatchesRegularExpression('/data-tone="warning"\s*>For maintenance</', $page);
+        $this->assertMatchesRegularExpression('/data-tone="warning"\s*>For maintenance</', $this->get("/asset-registry/$repair")->assertOk()->getContent());
     }
 
     public function test_every_tag_in_the_list_links_to_its_asset_page()
