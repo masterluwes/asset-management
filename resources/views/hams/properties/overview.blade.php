@@ -9,8 +9,8 @@
 <section class="panel">
     <header class="panel-head">
         <h2>Property directory</h2>
-        <a class="button primary" href="{{ route('hams.properties.index') }}#create">Add property</a>
+        <a class="button primary" href="{{ route('hams.properties.create') }}"><i class="fas fa-plus" aria-hidden="true"></i>Add property</a>
     </header>
     @include('hams.properties.table', ['properties' => $latest])
-    <div class="list-foot"><a href="{{ route('hams.properties.index') }}">View all properties</a></div>
+    <div class="list-foot"><a class="button small" href="{{ route('hams.properties.index') }}">View all properties</a></div>
 </section>

@@ -111,6 +111,24 @@ class HamsDepartmentTest extends TestCase
         $this->assertSame(2, DB::table('departments')->where('hams_code', 'ENG')->count());
     }
 
+    public function test_a_refused_department_form_opens_again_with_what_was_typed()
+    {
+        $this->member();
+        $this->department($this->property, 'Engineering', 'ENG');
+        $kitchen = $this->department($this->property, 'Kitchen', 'KIT');
+
+        $page = $this->from('/property-departments')->followingRedirects()
+            ->patch("/property-departments/$kitchen", ['name' => 'Engineering', 'renaming' => $kitchen])->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<dialog id="rename-'.$kitchen.'"[^>]* data-open.*?value="Engineering"\s+aria-invalid="true".*?class="error">This property already has a department with this name/s', $page);
+        $this->assertSame(1, substr_count($page, ' data-open '));
+        $this->assertSame(1, substr_count($page, 'already has a department with this name'));
+
+        $page = $this->from('/property-departments')->followingRedirects()
+            ->post('/property-departments', ['name' => 'Garden', 'code' => 'ENG'])->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<dialog id="add-department"[^>]* data-open.*?value="Garden".*?class="error">This property already has a department with this code/s', $page);
+        $this->assertSame(1, substr_count($page, ' data-open '));
+    }
+
     public function test_only_property_admins_reach_departments()
     {
         $id = $this->department($this->property, 'Engineering', 'ENG');
@@ -220,7 +238,7 @@ class HamsDepartmentTest extends TestCase
 
         $this->member();
         $this->get('/asset-types')->assertForbidden();
-        $this->patch("/asset-types/$aircon", ['code' => 'AC'])->assertForbidden();
+        $this->patch('/asset-types', ['codes' => [$aircon => 'AC']])->assertForbidden();
 
         $superAdmin = User::factory()->withoutCompany()->create(['permissions' => '{}']);
         $superAdmin->groups()->attach(Group::firstOrCreate(['name' => 'Super Admin'], ['permissions' => '{}']));
@@ -228,12 +246,19 @@ class HamsDepartmentTest extends TestCase
         $this->actingAs($superAdmin);
 
         $this->get('/asset-types')->assertOk()->assertSee('Aircon')->assertSee('Television');
-        $this->patch("/asset-types/$aircon", ['code' => 'A1'])->assertSessionHasErrors('code');
-        $this->patch("/asset-types/$aircon", ['code' => ' ac '])->assertSessionHas('success', 'Code AC set for Aircon.');
-        $this->patch("/asset-types/$tv", ['code' => 'AC'])->assertSessionHasErrors(['code' => 'Another asset type already has this code.']);
-        $this->patch("/asset-types/$aircon", ['code' => 'AIR'])->assertSessionHasErrors(['code' => 'This asset type already has a code, and it cannot change.']);
+        $save = fn (array $codes) => $this->patch('/asset-types', ['codes' => $codes]);
+        $save([$aircon => '', $tv => ' '])->assertSessionHasErrors(['codes' => 'Type at least one code before saving.']);
+        // One wrong code saves none of them, and the message goes to its own box.
+        $save([$aircon => 'AC', $tv => 'A1'])->assertSessionHasErrors('codes.'.$tv)->assertSessionDoesntHaveErrors('codes.'.$aircon);
+        $save([$aircon => 'AC', $tv => 'ac'])->assertSessionHasErrors(['codes.'.$tv => 'Another asset type already has this code.']);
+        $this->assertDatabaseHas('categories', ['id' => $aircon, 'hams_code' => null]);
+        // A type left empty stays without a code.
+        $save([$aircon => ' ac ', $tv => ''])->assertSessionHasNoErrors()->assertSessionHas('success', '1 code saved.');
+        $save([$tv => 'AC'])->assertSessionHasErrors(['codes.'.$tv => 'Another asset type already has this code.']);
+        $save([$aircon => 'AIR'])->assertSessionHasErrors(['codes.'.$aircon => 'This asset type already has a code, and it cannot change.']);
         $this->assertDatabaseHas('categories', ['id' => $aircon, 'hams_code' => 'AC']);
-        $this->patch('/asset-types/99999999', ['code' => 'XX'])->assertNotFound();
+        $this->assertDatabaseHas('categories', ['id' => $tv, 'hams_code' => null]);
+        $save([99999999 => 'XX'])->assertNotFound();
     }
 
     public function test_starter_asset_types_get_their_codes_from_the_seeder()

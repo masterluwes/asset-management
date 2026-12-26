@@ -75,7 +75,7 @@ class HamsFloorViewTest extends TestCase
         $tooLong = str_repeat('x', 101);
         $page = $this->from($this->onFloor($this->upper))->followingRedirects()
             ->patch(route('hams.locations.rooms.update', $room), ['status' => 'out_of_service', 'name' => $tooLong] + $edit)->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/<tr id="room-'.$room.'">.*?<details\s+open\s*>.*?value="'.$tooLong.'"\s+aria-invalid="true".*?class="error".*?<option value="out_of_service"\s+selected/s', $page);
+        $this->assertMatchesRegularExpression('/<dialog id="edit-room-'.$room.'"[^>]* data-open.*?value="'.$tooLong.'"\s+aria-invalid="true".*?class="error".*?<option value="out_of_service"\s+selected/s', $page);
         $this->assertSame(1, substr_count($page, $tooLong));
     }
 

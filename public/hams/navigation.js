@@ -12,6 +12,7 @@ const roles = {
 const pages = {
   dashboard: ["Dashboard", "th-large", "Workspace"],
   tasks: ["My tasks", "tasks", "Workspace"],
+  calendar: ["Calendar", "calendar-alt", "Workspace"],
   overview: ["System overview", "th-large", "Workspace"],
   personalAssets: ["My assigned assets", "box", "Account"],
   assets: ["Asset registry", "boxes", "Property operations"],
@@ -47,6 +48,10 @@ const pages = {
   profile: ["My profile", "user-circle", "Account"],
   notifications: ["Notifications", "bell", "Account"],
 };
+// Signed in, Staff and Maintenance Personnel open on the same dashboard as a Property Admin.
+if (hamsSession?.managed) pages.tasks = ["Dashboard", "th-large", "Workspace"];
+// Signed in, both open the page titled "History", so the menu says the same.
+if (hamsSession) pages.activity[0] = pages.audit[0] = "History";
 // Signed in, this menu item opens the real user access screen (see workspace.js render()).
 if (hamsSession?.links?.admins) pages.admins = ["User access", "user-shield", "System administration"];
 const baseMenus = {
@@ -369,11 +374,11 @@ const nativeNav = document.getElementById("hams-navigation");
 if (nativeNav && hamsSession) {
   role = hamsSession.role;
   const navigation = workspaceNavigation();
-  const active = navigation.find(item => {
-    if (!hamsSession.links[item.id]) return false;
-    const path = new URL(item.href).pathname;
-    return location.pathname === path || location.pathname.startsWith(path + "/");
-  });
+  const built = navigation.filter(item => hamsSession.links[item.id]);
+  const path = item => new URL(item.href).pathname;
+  // The page's own menu item first: /properties/create is also under /properties.
+  const active = built.find(item => location.pathname === path(item))
+    || built.find(item => location.pathname.startsWith(path(item) + "/"));
   window.hamsWorkflows.mount(nativeNav, {
     navigation,
     currentPage: active?.id,

@@ -9,7 +9,7 @@
   --purple: #7020a0;
   --lavender: #f3edf8;
   --ink: #202737;
-  --muted: #566576;
+  --muted: #565f76;
   --line: #e2e6eb;
   --paper: #fff;
   --canvas: #f7f7f5;
@@ -541,7 +541,7 @@ h2 {
 }
 .shortcuts a + a,
 .legend + .legend {
-  border-top: 1px solid #edf0f3;
+  border-top: 1px solid #edeff3;
 }
 .shortcuts strong {
   font-size: 14px;
@@ -670,7 +670,7 @@ textarea {
 .button:hover:enabled,
 a.button:hover,
 .choices button:hover {
-  border-color: #9568ae;
+  border-color: var(--purple);
 }
 .primary {
   background: var(--purple);
@@ -1088,7 +1088,7 @@ dialog::backdrop {
 .metric-heading .tile { height: 32px; width: 32px; border-radius: 9px; }
 .metric-value { margin-top: 8px; justify-content: space-between; }
 .metric-value i { color: #755982; font-size: 13px; }
-a.metric:hover { border-color: #bfa7cb; box-shadow: 0 3px 12px #45304d12; }
+a.metric:hover { border-color: #9facd0; box-shadow: 0 3px 12px #45304d12; }
 .queue-filters { display:flex; gap:4px; flex-wrap:wrap; padding:12px 17px 0; }
 .queue-filters button {
   min-height: 40px; border:0; border-radius:7px; font-size:13px; font-weight:550;
@@ -1271,7 +1271,7 @@ a.metric:hover { border-color: #bfa7cb; box-shadow: 0 3px 12px #45304d12; }
 .condition-chart {display:grid;gap:14px;padding:22px;}
 .condition-chart>div {display:grid;grid-template-columns:68px 1fr 28px;gap:10px;align-items:center;font-size:13px;}
 .condition-chart b {text-align:right;font-variant-numeric:tabular-nums;}
-.condition-scale {background:#edf0ef;border-radius:2px;overflow:hidden;height:7px;}
+.condition-scale {background:#edeef0;border-radius:2px;overflow:hidden;height:7px;}
 .condition-scale i {display:block;height:100%;background:#47745f;}
 .condition-scale .d1 {background:#ae752f;}
 .condition-scale .d2 {background:#986a85;}
@@ -1342,7 +1342,7 @@ a.metric:hover { border-color: #bfa7cb; box-shadow: 0 3px 12px #45304d12; }
 .facts dd {overflow-wrap:anywhere;}
 input,textarea,select,.button,.choices button,.queue-filters button,.role-list button {border-radius:var(--control-radius);}
 input,select,textarea {border-color:#b9c0c9; font-weight:400; font-size:14px;}
-input:focus-visible,textarea:focus-visible,select:focus-visible {border-color:var(--purple); outline:2px solid #177b79; outline-offset:1px;}
+input:focus-visible,textarea:focus-visible,select:focus-visible {border-color:var(--purple); outline:2px solid #25386e; outline-offset:1px;}
 .button,.choices button,.role-list button {min-height:37px;}
 .button.primary:not(:disabled):hover {background:#51216f;}
 th { font-size:12px; font-weight:600; color:#444c58; }
@@ -1415,29 +1415,29 @@ dialog {border-radius:8px; max-height:85dvh;}
 
 /* Property workspace and shared role navigation. */
 :root {
-  --canvas:#f5f8f8;
-  --ink:#182d35;
-  --muted:#50636b;
-  --line:#d4e1e1;
-  --purple:#086b68;
-  --lavender:#dcf4ef;
-  --rail-bg:#123b43;
-  --rail-text:#effaf8;
-  --rail-muted:#b7d7d5;
+  --canvas:#f5f6f8;
+  --ink:#182035;
+  --muted:#50576b;
+  --line:#d4d7e1;
+  --purple:#1d2c56;
+  --lavender:#dce2f4;
+  --rail-bg:#152140;
+  --rail-text:#eff2fa;
+  --rail-muted:#b7c0d7;
 }
-.sidebar {background:var(--rail-bg);border-color:#204b53;color:white}
-.sidebar .brand {min-height:84px;border-color:#346068}
-.sidebar .monogram {background:#9de5d2;color:#104848;border-radius:4px;font-weight:500}
+.sidebar {background:var(--rail-bg);border-color:#202e53;color:white}
+.sidebar .brand {min-height:84px;border-color:#344268}
+.sidebar .monogram {background:#9db0e5;color:#162242;border-radius:4px;font-weight:500}
 .sidebar .brand small,.sidebar .switcher small {color:var(--rail-muted)}
 .sidebar .brand strong {letter-spacing:.03em}
-.sidebar .nav-home,.sidebar .section-links {border-color:#41656c}
+.sidebar .nav-home,.sidebar .section-links {border-color:#414c6c}
 .sidebar .nav-group a,.sidebar .section-toggle,.sidebar .switcher,.sidebar .drawer-close {color:var(--rail-text)}
 .sidebar .section-toggle>i,.sidebar .nav-group a i,.sidebar .switcher i {color:var(--rail-muted)}
-.sidebar .nav-group a:hover,.sidebar .section-toggle:hover,.sidebar .section-toggle:focus-visible {background:#204f56;color:white}
-.sidebar .section-toggle[data-current="true"],.sidebar .section-toggle[data-current="true"]>i:first-child {color:#a9f4e0}
-.sidebar .nav-group a.active,.sidebar .nav-group a.active i {color:white;background:#196364}
-.sidebar .nav-group a.active {box-shadow:inset 3px 0 #8ee5cb}
-.sidebar .switcher {background:#1c464e;border:1px solid #467076}
+.sidebar .nav-group a:hover,.sidebar .section-toggle:hover,.sidebar .section-toggle:focus-visible {background:#202e56;color:white}
+.sidebar .section-toggle[data-current="true"],.sidebar .section-toggle[data-current="true"]>i:first-child {color:#b0c0ed}
+.sidebar .nav-group a.active,.sidebar .nav-group a.active i {color:white;background:#1f305e}
+.sidebar .nav-group a.active {box-shadow:inset 3px 0 #8ea5e5}
+.sidebar .switcher {background:#1c294e;border:1px solid #465376}
 .sidebar nav {padding-top:20px}
 .workspace main {margin-inline:auto}
 .page-head {border:0;margin-block:2px 20px;padding-bottom:0}
@@ -1447,7 +1447,7 @@ dialog {border-radius:8px; max-height:85dvh;}
 .metrics .metric {--tone:#403e94;--wash:#efedff;background:var(--wash);color:var(--tone);padding-block:18px;box-shadow:inset 0 3px var(--tone)}
 .metrics .metric:has(.rose) {--tone:#a1354a;--wash:#ffedef}
 .metrics .metric:has(.amber) {--tone:#855009;--wash:#fff3db}
-.metrics .metric:has(.teal) {--tone:#10665a;--wash:#def5ed}
+.metrics .metric:has(.teal) {--tone:#1e2d59;--wash:#dee4f5}
 .metrics .metric+.metric {border-color:white}
 .metrics a.metric:hover,.metrics a.metric:focus-visible {background:color-mix(in srgb,var(--wash) 90%,var(--tone))}
 .metrics .metric-heading,.metrics .metric-heading span,.metrics .metric-value i {color:var(--tone)}
@@ -1465,20 +1465,20 @@ dialog {border-radius:8px; max-height:85dvh;}
 .room-condition,.inventory-condition {display:inline-flex;align-items:center;gap:6px;font-size:12px}
 .room-condition::before,.inventory-condition[data-working]::before {content:"";width:6px;height:6px;border-radius:50%;background:#35795b;flex:none}
 .room-condition[data-attention="true"]::before,.inventory-condition[data-working="false"]::before {background:#a76018}
-.shift-lead {padding:clamp(20px,3vw,36px);background:#124d52;color:white;border:0;border-radius:var(--surface-radius)}
+.shift-lead {padding:clamp(20px,3vw,36px);background:#19264b;color:white;border:0;border-radius:var(--surface-radius)}
 .shift-lead h2 {font-size:clamp(21px,2vw,28px);font-weight:600}
-.shift-lead p {color:#d5ede9}
-.shift-lead .button.primary {background:#ceefe4;border-color:#ceefe4;color:#123f40}
-.shift-lead .button.primary:hover {background:white;color:#123f40}
+.shift-lead p {color:#d5dbed}
+.shift-lead .button.primary {background:#ced7ef;border-color:#ced7ef;color:#141f3d}
+.shift-lead .button.primary:hover {background:white;color:#141f3d}
 .shift-home {margin-bottom:18px}
 .shift-icon,.workspace .shortcuts .tile {width:32px;height:32px;border-radius:5px;background:var(--lavender);color:var(--purple)}
-.console-layout .panel-head {background:#124d52;color:white}
+.console-layout .panel-head {background:#19264b;color:white}
 .console-layout .panel-head h2 {color:white}
-.console-layout .panel-head .button {color:#104848;background:#ceefe4;border-color:#ceefe4}
+.console-layout .panel-head .button {color:#162242;background:#ced7ef;border-color:#ced7ef}
 .collection {border-top:1px solid var(--line)}
 .collection .filters,.collection .queue-tools {background:white;border-top:none}
-.sample-table th {background:#edf5f4;letter-spacing:.01em}
-.sample-table tbody tr:focus-within,.sample-table tbody tr:hover {background:#f1faf7}
+.sample-table th {background:#edeff5;letter-spacing:.01em}
+.sample-table tbody tr:focus-within,.sample-table tbody tr:hover {background:#f1f3fa}
 @media (max-width:650px) {
   .floor-row {grid-template-columns:1fr;gap:8px}
   .floor-rooms {grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr))}
@@ -1487,28 +1487,28 @@ dialog {border-radius:8px; max-height:85dvh;}
 }
 
 /* The same action, condition and selection colors apply to every role. */
-.avatar,.inventory-symbol,.monogram {color:#154e4b;background:#cef0e6}
+.avatar,.inventory-symbol,.monogram {color:#19264a;background:#ced7f0}
 .workspace .shortcuts .violet {color:#403e94;background:#efedff}
 .workspace .shortcuts .amber {color:#855009;background:#fff3db}
-.workspace .shortcuts .teal {color:#10665a;background:#def5ed}
+.workspace .shortcuts .teal {color:#1e2d59;background:#dee4f5}
 .room-condition[data-attention="true"],.inventory-condition[data-working="false"] {color:#804610}
 .inventory-condition[data-working="false"] {background:#fff0d6}
-.room-condition[data-attention="false"],.inventory-condition[data-working="true"] {color:#17634f}
+.room-condition[data-attention="false"],.inventory-condition[data-working="true"] {color:#1f2f5c}
 .queue-filters button[aria-pressed="true"],.condition-picker button[aria-pressed="true"] {
-  color:#095852;background:#d9f1e9;box-shadow:inset 0 0 0 1px #7dbbad;
+  color:#182549;background:#d9dff1;box-shadow:inset 0 0 0 1px #7d8ebb;
 }
-.button.primary:not(:disabled):hover {background:#075552}
-.shift-lead .button.primary:not(:disabled):hover {background:white;color:#123f40}
+.button.primary:not(:disabled):hover {background:#172345}
+.shift-lead .button.primary:not(:disabled):hover {background:white;color:#141f3d}
 .attention-lines a>span,.repair-status {background:#e9effb;color:#334d7b}
-.condition-scale .d0 {background:#20816a}
+.condition-scale .d0 {background:#203a81}
 .condition-scale .d1 {background:#b26a14}
 .condition-scale .d2 {background:#af4056}
-:focus-visible {outline-color:#177b79}
-.sidebar :focus-visible {outline-color:#9aedd6}
+:focus-visible {outline-color:#25386e}
+.sidebar :focus-visible {outline-color:#9fb2e8}
 
 .sidebar > a:has(.brand) { color: white; text-decoration: none; }
 .live-totals { grid-template-columns: repeat(auto-fit,minmax(min(180px,100%),1fr)); }
-.live-totals .metric:has(.blue) { --tone:#23577c; --wash:#e4f2ff; }
+.live-totals .metric:has(.blue) { --tone:#233b7c; --wash:#e7edfc; }
 .live-inventory .empty { min-height:145px; gap:16px; justify-items:center; text-align:center; }
 .live-inventory .empty .button.primary { color:white; }
 @media(max-width:650px) { .live-totals { grid-template-columns:repeat(2,minmax(0,1fr)); } }

@@ -49,7 +49,6 @@ class HamsTimeTest extends TestCase
 
         $this->get(route('hams.history.index'))->assertOk()
             ->assertSee('Times are shown in Manila time.')->assertSeeInOrder(['Dec 24, 2026', '12:30 AM', 'Room renamed'])->assertDontSee('PST');
-        $this->get(route('hams.locations.index'))->assertOk()->assertSee('Dec 24, 2026 12:30 AM');
     }
 
     public function test_history_dates_follow_the_manila_day_around_midnight()

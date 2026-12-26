@@ -5,7 +5,7 @@
         <h1>{{ trans('hams/inspections.inspection_title', ['room' => $room->hams_room_number]) }}</h1>
         <span>{{ $property->name }} &middot; {{ $room->floor }}</span>
     </div>
-    <a class="button" href="{{ route('hams.inspections.history', $inspection->room_id) }}">{{ trans('hams/inspections.back_to_history') }}</a>
+    <a class="button" href="{{ route('hams.inspections.history', $inspection->room_id) }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>{{ trans('hams/inspections.back_to_history') }}</a>
     <p class="location-intro">{{ trans('hams/inspections.inspected_by', ['name' => $inspection->inspector_name, 'date' => \App\Helpers\HamsTime::date($at), 'time' => \App\Helpers\HamsTime::time($at)]) }}</p>
     @unless ($hasPrevious)<p class="location-intro">{{ trans('hams/inspections.first_inspection') }}</p>@endunless
 

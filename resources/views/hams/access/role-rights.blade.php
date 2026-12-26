@@ -15,7 +15,7 @@
             <h1>{{ trans('hams/role-rights.title') }}</h1>
             <p>{{ trans('hams/role-rights.intro') }}</p>
         </div>
-        <a class="button" href="{{ route('hams.access.index') }}">{{ trans('hams/role-rights.back') }}</a>
+        <a class="button" href="{{ route('hams.access.index') }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>{{ trans('hams/role-rights.back') }}</a>
     </header>
 
     @include('partials.hams-notices')

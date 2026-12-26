@@ -7,11 +7,12 @@
             'links' => $hamsRole === 'system' ? array_filter([
                 'profile' => auth()->user()->hamsRole() ? route('hams.account.show') : route('profile'),
                 'properties' => route('hams.properties.index'),
-                'provisioning' => route('hams.properties.index').'#create',
+                'provisioning' => route('hams.properties.create'),
                 'admins' => auth()->user()->can('manage-property-access') ? route('hams.access.index') : null,
                 'assetTypes' => route('hams.asset-types.index'),
                 'audit' => route('hams.history.index'),
             ]) : (request()->attributes->get('hamsManaged') ? array_filter([
+                'calendar' => route('hams.calendar'),
                 'profile' => auth()->user()->hamsRole() ? route('hams.account.show') : route('profile'),
                 'locations' => route('hams.locations.index'),
                 'departments' => auth()->user()->hamsCan('manage_departments') ? route('hams.departments.index') : null,

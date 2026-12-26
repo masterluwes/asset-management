@@ -360,6 +360,26 @@ class HamsHistoryTest extends TestCase
         $this->get(route('hams.history.index', ['asset' => $asset->id]))->assertOk();
     }
 
+    public function test_floor_and_room_changes_are_listed_in_history_and_not_on_the_floors_page()
+    {
+        DB::table('companies')->where('id', $this->property->id)->update(['property_code' => 'HHB-01']);
+        DB::table('locations')->where('id', $this->room)->update(['hams_room_key' => '101', 'hams_room_type' => 'guest_room']);
+        $this->roomEntry(['action' => 'Room renamed for the test']);
+        $history = 'href="'.route('hams.history.index', ['room' => $this->room]).'"';
+
+        foreach (['Property Admin', 'Staff', 'Maintenance Personnel'] as $role) {
+            $this->flushSession();
+            $this->actingAs($this->member($role, $this->property));
+            $page = $this->get(route('hams.locations.index'))->assertOk()->assertDontSee('Recent changes')->assertDontSee('Room renamed for the test');
+            if ($role === 'Maintenance Personnel') { // history shows them nothing about rooms, so no link leads there
+                $page->assertDontSee($history, false);
+            } else {
+                $page->assertSee($history, false);
+                $this->get(route('hams.history.index', ['room' => $this->room]))->assertOk()->assertSee('Room renamed for the test');
+            }
+        }
+    }
+
     /**
      * @return array<string, array{0: string}>
      */

@@ -15,7 +15,6 @@
             <h1>{{ trans('hams.users_and_permissions') }}</h1>
             <p>{{ trans('hams.users_intro', ['property' => $property->name]) }}</p>
         </div>
-        <a class="button" href="{{ route('hams.workspace') }}">{{ trans('hams.back_to_workspace') }}</a>
     </header>
 
     @include('partials.hams-notices')
@@ -29,7 +28,7 @@
         <summary class="button primary"><i class="fas fa-user-plus" aria-hidden="true"></i> {{ trans('hams.invite_people') }}</summary>
         <section class="panel">
         <header class="panel-head"><h2>{{ trans('hams.invite_person') }}</h2></header>
-        <form method="POST" action="{{ route('hams.users.store') }}">
+        <form method="POST" action="{{ route('hams.users.store') }}" data-busy="{{ trans('hams.form_wait') }}">
             @csrf
             @if ($department)
                 <p class="pad">{{ trans('hams.joins_department', ['department' => $department->name]) }}</p>
@@ -62,12 +61,12 @@
             <x-hams-people-search :search="$search" />
             <div class="filter-actions">
                 <button type="submit" class="button">{{ trans('hams.search') }}</button>
-                @if ($search !== '')<a href="{{ route('hams.users.index') }}">{{ trans('hams.clear_search') }}</a>@endif
+                @if ($search !== '')<a class="button" href="{{ route('hams.users.index') }}">{{ trans('hams.clear_search') }}</a>@endif
             </div>
         </form>
         @endif
         <div class="table-scroll">
-        <table class="sample-table">
+        <table class="sample-table wide-table">
             <thead>
                 <tr>
                     <th>{{ trans('hams.name') }}</th>
@@ -132,7 +131,7 @@
                                     :current="$account->department" :no-department="trans('hams.no_department')" />
                             @endunless
                             @if ($status === 'invited')
-                                <form method="POST" action="{{ route('hams.users.resend', $account) }}">
+                                <form method="POST" action="{{ route('hams.users.resend', $account) }}" data-busy="{{ trans('hams.form_wait') }}">
                                     @csrf
                                     <button type="submit" class="button">{{ trans('hams.resend_invite') }}</button>
                                 </form>

@@ -12,7 +12,7 @@
     <section class="panel">
         <header class="panel-head">
             <h2>{{ trans('hams/assets.condition_summary') }}</h2>
-            <span class="inventory-condition" data-working="{{ $asset->retired ? 'false' : 'true' }}">{{ $asset->status }}</span>
+            <x-hams-asset-status :asset="$asset" />
         </header>
         <dl class="facts asset-facts">
             <div><dt>{{ trans('hams/assets.asset') }}</dt><dd>{{ $asset->name ?: $asset->model }}</dd></div>
@@ -41,7 +41,7 @@
                     </strong>
                     <small>{{ trans('hams/assets.inspected_in', ['room' => trim($entry->floor_name.' · '.$entry->room_number, ' ·')]) }} &middot; {{ $entry->who }} &middot; {{ $at }}</small>
                     @if ($entry->note)<p>{{ $entry->note }}</p>@endif
-                    @if (auth()->user()->hamsCan('inspect_rooms'))<p><a href="{{ route('hams.inspections.show', $entry->inspection_id) }}">{{ trans('hams/assets.view_inspection') }}</a></p>@endif
+                    @if (auth()->user()->hamsCan('inspect_rooms'))<p><a class="button small" href="{{ route('hams.inspections.show', $entry->inspection_id) }}">{{ trans('hams/assets.view_inspection') }}</a></p>@endif
                 @else
                     <strong>{{ $entry->summary && $entry->action === 'moved' ? $entry->summary : trans('hams/assets.actions.'.$entry->action) }}</strong>
                     <small>{{ $entry->who }} &middot; {{ $at }}</small>

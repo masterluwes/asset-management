@@ -3,7 +3,6 @@
 return [
     'user_access' => 'User access',
     'user_access_intro' => 'Invite Property Admins, see every property\'s accounts, and revoke or restore access. Hotel data such as assets, rooms, inspections and repairs is not shown here.',
-    'back_to_workspace' => 'Back to workspace',
     'back_to_admin' => 'Back to admin dashboard',
 
     'invite_title' => 'Invite a Property Admin',
@@ -30,6 +29,8 @@ return [
     'property_required' => 'Choose the property this person will manage.',
 
     'properties' => 'Properties',
+    'property_provisioning' => 'Property provisioning',
+    'property_provisioning_hint' => 'Add a hotel to HAMS. After you create it, invite its first Property Admin.',
     'active_property_admins' => 'Active Property Admins',
     'no_active_admin' => 'No active Property Admin',
 
@@ -235,9 +236,17 @@ return [
     ],
 
     // Form basics on every screen (public/hams/forms.js).
-    'form_required_note' => '* required',
     'form_show_password' => 'Show password',
     'form_hide_password' => 'Hide password',
     'form_one_problem' => '1 field needs attention. Fix it below and try again.',
     'form_many_problems' => ':count fields need attention. Fix them below and try again.',
+    'form_saving' => 'Saving…',
+    'form_wait' => 'Please wait…',
+    'form_offline' => 'No internet connection, so this was not sent. What you typed is still here. Try again when you are back online.',
+    'offline' => 'No internet connection. You can read this page, but you cannot save or open another page.',
+    'online' => 'You are back online.',
+    'unsaved_title' => 'Leave without saving?',
+    'unsaved_text' => 'What you typed on this page is not saved yet. If you continue, it will be lost.',
+    'unsaved_stay' => 'Keep editing',
+    'unsaved_discard' => 'Discard and continue',
 ];

@@ -3,63 +3,86 @@
 .inspection-main > .button {margin-bottom:14px}
 .tap-list {display:grid;gap:10px;list-style:none;margin:0;padding:16px}
 .floor-list {grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.floor-list .tap {flex-flow:column;align-items:flex-start;justify-content:center;gap:4px}
 .tap-list form {margin:0}
-.tap {display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%;min-height:52px;padding:12px 16px;border:1px solid #c9d3dc;border-radius:10px;background:#fff;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
-.tap[aria-current="true"] {border-color:#296282;background:#eaf3f8;font-weight:600}
-.room-choice strong {font-size:18px}
-.room-choice small {flex-basis:100%;color:#5b6670}
-.due-badge {margin-left:auto;padding:2px 10px;border-radius:999px;background:#fff3cd;color:#7a5200;font-size:13px;font-weight:600}
-.problem-badge {margin-left:auto;padding:2px 10px;border-radius:999px;background:#fde8e8;color:#9b1c1c;font-size:13px;font-weight:600}
-.problem-badge + .due-badge {margin-left:0}
+.tap {display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%;min-height:52px;padding:12px 16px;border:1px solid #c9cedc;border-radius:10px;background:#fff;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.tap[aria-current="true"] {border-color:#294182;background:#eaeef8;font-weight:600}
+.due-badge {padding:2px 10px;border-radius:999px;background:#fff3cd;color:#7a5200;font-size:13px;font-weight:600}
+.problem-badge {padding:2px 10px;border-radius:999px;background:#fde8e8;color:#9b1c1c;font-size:13px;font-weight:600}
 .interval-form {display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:16px}
 .interval-form label {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:15px}
+.interval-form .required-mark {display:none} /* always has a number, and the * would sit inside the sentence */
+.interval-form small {flex-basis:100%;color:var(--muted)}
+.interval-form .button {min-height:44px}
 .interval-form input {width:80px;min-height:44px}
 .feedback.warning {background:#fff3cd;color:#7a5200}
-.checklist-type {margin:18px 0 8px;font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:#5b6670}
+.checklist-type {margin:18px 0 8px;font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:#5b6170}
 .checklist {list-style:none;margin:0;padding:0 16px}
 .checklist-type {padding:0 16px}
-.checklist-item {display:flex;flex-wrap:wrap;gap:4px 12px;padding:14px 4px;border-bottom:1px solid #e4e9ee;overflow-wrap:anywhere}
+.checklist-item {display:flex;flex-wrap:wrap;gap:4px 12px;padding:14px 4px;border-bottom:1px solid #e4e7ee;overflow-wrap:anywhere}
 .checklist-item small {flex-basis:100%}
 .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .result-choice {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex-basis:100%;margin:8px 0 0;padding:0;border:0;min-width:0}
 .result {position:relative;display:block;margin:0;cursor:pointer}
 .result input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
-.result span {display:flex;align-items:center;justify-content:center;min-height:48px;padding:6px;border:1px solid #c9d3dc;border-radius:10px;background:#fff;font-size:15px;font-weight:600;text-align:center}
-.result input:focus-visible + span {outline:3px solid #296282;outline-offset:2px}
+.result span {display:flex;align-items:center;justify-content:center;min-height:48px;padding:6px;border:1px solid #c9cedc;border-radius:10px;background:#fff;font-size:15px;font-weight:600;text-align:center}
+.result span {flex-direction:column;height:100%}
+/* What the previous inspection found. A dashed edge, because it is a reminder and not yet a choice. */
+.last-result {display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;flex-basis:100%;margin-top:4px;color:#5b6170}
+.last-result .defect-flag {margin-left:0}
+.last-result p {flex-basis:100%;margin:0;color:#1f2433}
+.last-time span {border-style:dashed;border-width:2px}
+.last-time small {font-weight:400}
+.last-time.result-working span {border-color:#1e7a46}
+.last-time.result-defective span {border-color:#a06a00}
+.last-time.result-missing span {border-color:#9d2336}
+.last-time input:checked + span {border-style:solid}
+.result input:focus-visible + span {outline:3px solid #294182;outline-offset:2px}
 .result-working input:checked + span {background:#e3f4ea;border-color:#1e7a46;color:#1e5c37}
 .result-defective input:checked + span {background:#fff3cd;border-color:#a06a00;color:#7a5200}
 .result-missing input:checked + span {background:#ffedf0;border-color:#9d2336;color:#9d2336}
 .result-note {flex-basis:100%;font-weight:400}
 .result-note textarea {width:100%;min-height:44px;resize:vertical}
 .checklist-item.missing {background:#ffedf0;border-left:4px solid #9d2336;padding-left:10px}
-.last-condition {flex-basis:100%;color:#5b6670}
+.last-condition {flex-basis:100%;color:#5b6170}
 .defect-flag {margin-left:6px;padding:1px 8px;border-radius:999px;background:#ffedf0;color:#9d2336;font-weight:600}
-.submit-bar {position:sticky;bottom:0;padding:12px 16px;background:#fff;border-top:1px solid #e4e9ee}
+.submit-bar {position:sticky;bottom:0;padding:12px 16px;background:#fff;border-top:1px solid #e4e7ee}
 .submit-bar .button {width:100%;min-height:52px;justify-content:center;font-size:16px}
-.history-link {display:inline-block;padding:10px 4px 0;font-weight:600}
 .date-filter {display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;padding:16px}
 .date-filter input {min-height:44px}
 .history-item {flex-direction:column;align-items:flex-start}
-.history-item small {color:#5b6670}
+.history-item small {color:#5b6170}
 .result-badge {padding:2px 10px;border-radius:999px;font-weight:600}
 .result-badge.result-working {background:#e3f4ea;color:#1e5c37}
 .result-badge.result-defective {background:#fff3cd;color:#7a5200}
 .result-badge.result-missing {background:#ffedf0;color:#9d2336}
-.changed-badge {padding:2px 10px;border-radius:999px;background:#296282;color:#fff;font-size:13px;font-weight:600}
-.recorded-result.changed {background:#f3f8fb;border-left:4px solid #296282;padding-left:10px}
-.recorded-note {color:#1f2933}
+.changed-badge {padding:2px 10px;border-radius:999px;background:#294182;color:#fff;font-size:13px;font-weight:600}
+.recorded-result.changed {background:#f3f5fb;border-left:4px solid #294182;padding-left:10px}
+.recorded-note {color:#1f2433}
 .now-note {color:#7a5200;font-style:italic}
 /* Several rooms per row on a tablet or PC; one per row on a phone. */
-.room-list {grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
-.room-list li {display:flex;flex-direction:column;border-radius:12px}
-.room-list form, .room-list .room-choice {flex:1}
-.room-list li.found {outline:3px solid #296282;outline-offset:3px}
-.room-list li.found .room-choice {background:#eaf3f8}
+.room-list {grid-template-columns:repeat(auto-fill,minmax(220px,1fr));grid-auto-rows:1fr}
+.room-list li {display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line-strong);border-radius:10px;background:#fff}
+.room-list li:hover {border-color:var(--purple)}
+.room-list form {display:flex;flex:1}
+.room-list .room-choice {flex:1;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px;padding:14px 16px;border:0;border-radius:0}
+.room-list .room-choice:hover {background:var(--lavender)}
+.room-title strong {margin-right:6px;font-size:18px}
+.room-title .room-name {display:inline}
+.room-choice small {color:#5b6170}
+.room-badges {display:flex;flex-wrap:wrap;gap:6px;min-height:24px;margin-top:auto;padding-top:4px}
+.room-past {display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+a.room-past {color:var(--purple);font-weight:600;text-decoration:none}
+a.room-past:hover {background:var(--lavender)}
+.room-list li.found {outline:3px solid #294182;outline-offset:3px}
+.room-list li.found .room-choice {background:#eaeef8}
 .room-search {display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:16px}
 .room-search label {margin:0;font-size:15px;font-weight:600}
 .room-search input {flex:1 1 120px;max-width:200px;min-height:44px}
 .room-search .button {min-height:44px}
 .room-search .feedback {flex-basis:100%;margin:0}
-.checklist-progress {margin:0;color:#5b6670;font-size:15px;font-weight:600}
+.checklist-progress {margin:0;color:#5b6170;font-size:15px;font-weight:600}
 /* The note is for problems only: it opens when Defective or Missing is chosen, also after a reload or a refused submit. */
 .checklist-item:not(:has(.result-defective input:checked, .result-missing input:checked)) .result-note {display:none}
+.inspection-main > .button {margin-bottom:14px}
+@media(max-width:600px){.room-search label {flex:1 0 100%}.room-search input {flex:1;min-width:0}}

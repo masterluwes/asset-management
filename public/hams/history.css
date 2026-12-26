@@ -19,11 +19,19 @@
 .history-table td.history-details-cell { width: 32%; }
 .history-details > .sample-table td:first-child { font-weight: 600; }
 
+/* Page numbers are small buttons, not bare digits. */
+.pagination { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; margin: 0; padding: 14px 15px; list-style: none; }
+.page-link { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; min-height: 38px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--control-radius); background: var(--paper); font-size: 13px; font-weight: 600; text-decoration: none; }
+a.page-link:hover { background: var(--lavender); border-color: var(--purple); }
+.active .page-link { background: var(--purple); border-color: var(--purple); color: #fff; }
+.disabled .page-link { color: var(--muted); opacity: .6; }
+
 .history-empty { display: grid; justify-items: start; gap: 12px; padding: 24px 20px; }
 .history-empty p { margin: 0; font-weight: 600; }
 
 @media (max-width: 850px) {
   .history-details summary { min-height: 44px; }
+  .page-link { min-width: 44px; min-height: 44px; }
 }
 @media (max-width: 767px) {
   /* What changed runs the full card width, the field on its own line, then Before and After side by side. */
