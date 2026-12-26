@@ -69,7 +69,7 @@
         <form method="post" action="{{ route('hams.assets.report', $asset->id) }}" enctype="multipart/form-data" class="property-fields">
             @csrf
             <label>{{ trans('hams/repairs.wrong') }}<textarea name="problem" rows="3" maxlength="500" required>{{ is_string(old('problem')) ? old('problem') : '' }}</textarea><small>{{ trans('hams/repairs.problem_hint') }}</small></label>
-            <label>{{ trans('hams/assets.photo') }}<input type="file" name="photo" accept="image/*" data-shrink></label>
+            <label>{{ trans('hams/assets.photo') }}<input type="file" name="photo" accept="image/*"></label>
             <x-hams-dialog-buttons :label="trans('hams/repairs.report_send')" />
         </form>
     </x-hams-dialog>

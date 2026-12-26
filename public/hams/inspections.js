@@ -168,17 +168,7 @@
     saveDraft();
   });
 
-  // Photos are made smaller on the phone and sent at once, so weak hotel wifi only carries a small file.
-  function smaller(file) {
-    return createImageBitmap(file).then(function (image) {
-      var scale = Math.min(1, 1600 / Math.max(image.width, image.height));
-      var canvas = document.createElement("canvas");
-      canvas.width = Math.round(image.width * scale);
-      canvas.height = Math.round(image.height * scale);
-      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
-      return new Promise(function (done) { canvas.toBlob(function (blob) { done(blob || file); }, "image/jpeg", 0.8); });
-    }).catch(function () { return file; });
-  }
+  // Photos are made smaller and sent at once, so weak hotel wifi only carries a small file.
   form.querySelectorAll("[data-photo]").forEach(function (box) {
     var input = box.querySelector("input");
     var text = box.querySelector("[data-photo-text]");
@@ -187,7 +177,7 @@
       event.stopPropagation();
       if (!input.files.length) return;
       status.textContent = text.dataset.sending;
-      smaller(input.files[0]).then(function (photo) {
+      window.hamsSmallerPhoto(input.files[0]).then(function (photo) {
         var data = new FormData();
         data.append("photo", photo, "photo.jpg");
         data.append("_token", form.querySelector("[name=_token]").value);

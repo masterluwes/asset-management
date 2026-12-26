@@ -308,10 +308,39 @@
         }
     }
 
+    /* Phone photos are often larger than the server takes; 1600 px is plenty to see what is wrong. */
+    window.hamsSmallerPhoto = async (file) => {
+        try {
+            const image = await createImageBitmap(file);
+            const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(image.width * scale);
+            canvas.height = Math.round(image.height * scale);
+            canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+            const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.8));
+            return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+        } catch {
+            return file;
+        }
+    };
+
+    async function shrinkPhoto(event) {
+        const input = event.target;
+        if (!input.matches?.("input[type=file][name=photo]") || !input.files[0]) return;
+        const chosen = input.files[0];
+        const photo = await window.hamsSmallerPhoto(chosen);
+        // Something else may have been picked in the meantime.
+        if (photo === chosen || input.files[0] !== chosen) return;
+        const files = new DataTransfer();
+        files.items.add(photo);
+        input.files = files.files;
+    }
+
     function run() {
         listenForDialogs();
         listenForLeaving();
         document.addEventListener("submit", onSubmit);
+        document.addEventListener("change", shrinkPhoto);
         document.querySelectorAll("[data-print]").forEach((button) => button.addEventListener("click", () => print()));
         addEventListener("online", showConnection);
         addEventListener("offline", showConnection);
