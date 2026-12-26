@@ -117,7 +117,7 @@ if (fill) {
   const number = (count) => count.toLocaleString("en-US");
   const words = (count, one, many) => count === 1 ? one : many.replace(":count", number(count));
   const assets = (list) => list.reduce((sum, room) => sum + Number(room.dataset.count), 0);
-  const BATCH = 120;
+  const BATCH = 60;
 
   function show() {
     const ticked = rooms.filter((room) => room.checked);
@@ -130,7 +130,7 @@ if (fill) {
     const departments = {};
     for (const room of ticked) for (const [name, count] of Object.entries(JSON.parse(room.dataset.departments))) departments[name] = (departments[name] || 0) + count;
     const list = fill.querySelector("[data-fill-departments]");
-    list.textContent = Object.entries(departments).map(([name, count]) => `${name || list.dataset.unknown} ${number(count)}`).join(", ");
+    list.textContent = Object.entries(departments).sort(([a], [b]) => (a === "") - (b === "") || a.localeCompare(b)).map(([name, count]) => `${name || list.dataset.unknown} ${number(count)}`).join(", ");
     for (const row of table.querySelectorAll("[data-class-row]")) {
       const own = ticked.filter((room) => room.dataset.class === row.dataset.classRow);
       row.querySelector("[data-class-rooms]").textContent = words(own.length, table.dataset.roomsOne, table.dataset.roomsMany);

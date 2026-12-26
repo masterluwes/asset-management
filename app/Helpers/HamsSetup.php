@@ -13,14 +13,15 @@ use Illuminate\Support\Facades\DB;
 class HamsSetup
 {
     /**
-     * The steps for a Property Admin whose property is not set up yet, or null when there is nothing to guide.
+     * The steps for a Property Admin (of the whole property, not of one department) whose property is not set up yet,
+     * or null when there is nothing to guide.
      *
      * @return array{name: string, steps: array<string, array{url: string, done: bool}>, current: string}|null
      */
     public static function guide(?User $user): ?array
     {
         $ids = request()->attributes->get('hamsCompanyIds', []);
-        if ($user?->hamsRole() !== 'property' || count($ids) !== 1 || ! $user->hamsCan('manage_rooms')) {
+        if ($user?->hamsRole() !== 'property' || count($ids) !== 1 || $user->department_id || ! $user->hamsCan('manage_rooms')) {
             return null;
         }
         $property = (int) $ids[0];

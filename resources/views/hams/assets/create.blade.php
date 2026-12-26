@@ -18,7 +18,7 @@
     @if ($floors->isNotEmpty() && $models->isNotEmpty())
         <section class="panel room-first">
             <form method="get" action="{{ route('hams.assets.create') }}" class="room-first-pick">
-                <label><strong>{{ trans('hams/assets.room_first') }}</strong>
+                <label>{{ trans('hams/assets.room_first') }}
                     <select name="room" required>
                         <option value="">{{ trans('hams/assets.choose_room') }}</option>
                         @foreach ($floors as $floor)
