@@ -57,7 +57,7 @@ class HamsDashboardTest extends TestCase
         $this->get(route('hams.workspace'))->assertSee('action="'.route('hams.inspections.open', $late).'"', false)
             ->assertDontSee(route('hams.inspections.index', ['floor' => $this->floor]));
         // The room list tells a room with a broken TV from a healthy one.
-        $this->get(route('hams.inspections.index', ['floor' => $this->floor]))->assertOk()->assertSeeInOrder(['301', '1 defective', '302'])->assertDontSee('missing');
+        $this->get(route('hams.inspections.index', ['floor' => $this->floor]))->assertOk()->assertSeeInOrder(['Up to date', '301', '1 defective'])->assertDontSee('missing');
     }
 
     public function test_a_room_shows_each_assets_latest_problem_and_drops_fixed_moved_and_retired_ones(): void

@@ -59,7 +59,7 @@ class HamsRoomContents
         })->sortBy([fn ($a, $b) => self::areaOrder($a->area) <=> self::areaOrder($b->area), fn ($a, $b) => strcasecmp($a->type, $b->type)])->values();
     }
 
-    private static function areaOrder(?string $area): int
+    public static function areaOrder(?string $area): int
     {
         return $area === null ? count(HamsRoomTypes::AREAS) : (int) array_search($area, HamsRoomTypes::AREAS, true);
     }

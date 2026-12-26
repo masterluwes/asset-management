@@ -16,7 +16,7 @@ class HamsRoomChecklistTest extends TestCase
         $this->setUpHamsRooms();
     }
 
-    public function test_the_checklist_lists_every_active_asset_of_the_room_grouped_by_type_then_tag(): void
+    public function test_the_checklist_lists_every_active_asset_of_the_room_by_area_type_then_tag(): void
     {
         $this->member($this->property);
         $room = $this->room('301');
@@ -30,7 +30,7 @@ class HamsRoomChecklistTest extends TestCase
 
         $response = $this->followingRedirects()->open($room)->assertOk();
 
-        $response->assertSeeInOrder(['Minibar', 'MB-1', 'Dometic Mini', 'OLD-77', 'Television', 'TV-9', 'TV-10']);
+        $response->assertSeeInOrder(['Minibar', 'MB-1', 'Dometic Mini', 'OLD-77', 'Television 1 of 2', 'TV-9', 'Television 2 of 2', 'TV-10']);
         $response->assertDontSee('TV-1<')->assertDontSee('TV-2')->assertDontSee('TV-3');
     }
 
@@ -129,7 +129,7 @@ class HamsRoomChecklistTest extends TestCase
         $page = $this->get(route('hams.inspections.index', ['floor' => $this->floor]))->assertOk()->assertSee('No assets yet');
         $this->assertSame([false, false, false], $page->viewData('rooms')->pluck('due')->all());
         $this->assertTrue($page->viewData('dueByFloor')->isEmpty());
-        $this->get(route('hams.inspections.index', ['due' => 1]))->assertSee('Rooms due · 0')->assertSee('No assets yet')->assertDontSee('Every room is up to date.');
+        $page->assertDontSee('Every room is up to date.');
         $dashboard = $this->get(route('hams.workspace'))->assertOk()->assertSee('No assets yet')->assertDontSee('Every room is up to date.')->viewData('dashboard');
         $this->assertSame([3, 0], [$dashboard['roomCount'], $dashboard['dueCount']]);
     }
@@ -148,11 +148,13 @@ class HamsRoomChecklistTest extends TestCase
         $this->inspected($this->furnishedRoom('G-01', [], null, $ground), now()->subDays(35));
         $order = ['G-01', '302', '1002', 'G-02', '301', '1001'];
 
-        $this->assertSame($order, $this->get(route('hams.inspections.index', ['due' => 1]))->viewData('dueRooms')->pluck('hams_room_number')->all());
+        // Without a floor chosen, the next room is the first of that order, and its floor is shown. After a room, it is the next door on that floor.
+        $this->assertSame('G-01', $this->get(route('hams.inspections.index'))->viewData('next')->hams_room_number);
+        $this->assertSame('301', $this->get(route('hams.inspections.index', ['floor' => $this->floor, 'after' => $this->room('300')]))->viewData('next')->hams_room_number);
         $this->assertSame(array_slice($order, 0, 5), $this->get(route('hams.workspace'))->viewData('dashboard')['dueRooms']->pluck('hams_room_number')->all());
     }
 
-    public function test_rooms_due_from_the_dashboard_lists_only_the_due_rooms_and_matches_its_number(): void
+    public function test_a_floor_lists_only_its_due_rooms_and_the_total_matches_the_dashboard(): void
     {
         $this->member($this->property, 'Property Admin');
         $never = $this->furnishedRoom('301');
@@ -166,20 +168,18 @@ class HamsRoomChecklistTest extends TestCase
         $other = $this->property('CEB');
         $this->furnishedRoom('101', [], $other, $this->floor($other, '1'));
 
-        $dashboard = $this->get(route('hams.workspace'))->assertOk()
-            ->assertSee('href="'.route('hams.inspections.index', ['due' => 1]).'#rooms-due"', false)->viewData('dashboard');
-        $response = $this->get(route('hams.inspections.index', ['due' => 1]))->assertOk();
+        $dashboard = $this->get(route('hams.workspace'))->assertOk()->viewData('dashboard');
+        $response = $this->get(route('hams.inspections.index', ['floor' => $this->floor]))->assertOk();
 
-        $this->assertSame([$overdue, $fifth, $never, $ground], $response->viewData('dueRooms')->pluck('id')->all());
-        $this->assertSame($dashboard['dueCount'], $response->viewData('dueRooms')->count());
-        $response->assertSee('Rooms due · 4')->assertSeeInOrder(['303', 'Floor 3', '501', 'Floor 5', '301', 'Floor 3', 'G01', 'Ground'])
-            ->assertDontSee('Floor Floor')->assertDontSee('Floor Ground');
+        $this->assertSame([$never, $overdue], $response->viewData('rooms')->where('due', true)->pluck('id')->values()->all());
+        $this->assertSame($dashboard['dueCount'], $response->viewData('dueByFloor')->sum());
+        $response->assertSee(['4 rooms due, 1 of them overdue', 'Due on Floor 3', '1 day overdue', 'Floor 5', 'Ground'])->assertDontSee('Floor Ground');
 
         $this->inspected($never, now());
         $this->inspected($overdue, now());
         $this->inspected($fifth, now());
         $this->inspected($ground, now());
-        $this->get(route('hams.inspections.index', ['due' => 1]))->assertSee('Every room is up to date.');
+        $this->get(route('hams.inspections.index'))->assertSee('Every room is up to date.');
     }
 
     public function test_the_checklist_shows_how_many_assets_are_checked(): void

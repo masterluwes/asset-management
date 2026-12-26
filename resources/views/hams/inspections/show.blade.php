@@ -7,6 +7,9 @@
     </div>
     <a class="button" href="{{ route('hams.inspections.history', $inspection->room_id) }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>{{ trans('hams/inspections.back_to_history') }}</a>
     <p class="location-intro">{{ trans('hams/inspections.inspected_by', ['name' => $inspection->inspector_name, 'date' => \App\Helpers\HamsTime::date($at), 'time' => \App\Helpers\HamsTime::time($at)]) }}</p>
+    @if ($correctedBy)<p class="feedback warning">{{ trans('hams/inspections.corrected', ['name' => $correctedBy->inspector_name, 'date' => \App\Helpers\HamsTime::dateTime($correctedBy->submitted_at)]) }} <a href="{{ route('hams.inspections.show', $correctedBy->id) }}">{{ trans('hams/inspections.see_correction') }}</a></p>@endif
+    @if ($inspection->corrects_id)<p class="location-intro">{{ trans('hams/inspections.is_correction') }}. <a href="{{ route('hams.inspections.show', $inspection->corrects_id) }}">{{ trans('hams/inspections.see_first') }}</a></p>@endif
+    @if ($canCorrect)<form method="POST" action="{{ route('hams.inspections.correct', $inspection->id) }}" class="correct-form" data-busy="{{ trans('hams.form_wait') }}">@csrf<button class="button">{{ trans('hams/inspections.correct') }}</button><small>{{ trans('hams/inspections.correct_hint') }}</small></form>@endif
     @unless ($hasPrevious)<p class="location-intro">{{ trans('hams/inspections.first_inspection') }}</p>@endunless
 
     <section class="panel">

@@ -43,7 +43,7 @@ class HamsInspectionSubmitTest extends TestCase
             'notes' => [$minibar => 'Door does not close'],
             // Sent by a tampered phone; the server must ignore them.
             'inspector_id' => 999, 'submitted_at' => '2020-01-01 00:00:00',
-        ])->assertRedirect(route('hams.inspections.index', ['floor' => $this->floor]));
+        ])->assertRedirect(route('hams.inspections.index', ['floor' => $this->floor, 'after' => $room]));
 
         $inspection = DB::table('hams_inspections')->sole();
         $this->assertSame($inspector->id, (int) $inspection->inspector_id);
@@ -195,9 +195,9 @@ class HamsInspectionSubmitTest extends TestCase
         $this->submit($this->openedChecklist($room), ['results' => [$tv => 'working', $minibar => 'missing']]);
 
         $this->get(route('hams.assets.index'))->assertOk()
-            ->assertSeeInOrder(['MB-1', 'data-tone="missing">Missing<', 'Last inspection: Missing', 'Needs defect report', 'Status: In use', 'TV-1', '>In use<', 'Last inspection: Working'], false);
+            ->assertSeeInOrder(['MB-1', 'data-tone="missing">Missing<', 'Last inspection: Missing', 'To send for repair', 'Status: In use', 'TV-1', '>In use<', 'Last inspection: Working'], false);
         $this->followingRedirects()->open($room)
-            ->assertSeeInOrder(['MB-1', 'Last inspection: Missing', 'Needs defect report', 'TV-1', 'Last inspection: Working']);
+            ->assertSeeInOrder(['MB-1', 'Last inspection: Missing', 'TV-1', 'Last inspection: Working']);
     }
 
     public function test_the_next_inspector_sees_what_the_last_one_found_but_must_still_choose(): void
@@ -205,17 +205,16 @@ class HamsInspectionSubmitTest extends TestCase
         $this->member($this->property, 'Staff', 'Ana');
         $room = $this->room('301');
         $tv = $this->asset($room, 'TV-1');
-        $this->followingRedirects()->open($room)->assertSee('Not inspected before')->assertDontSee('Last time');
+        $this->followingRedirects()->open($room)->assertSee('Not inspected before')->assertDontSee('Last inspection:');
         $this->submit($this->openedChecklist($room), ['results' => [$tv => 'defective'], 'notes' => [$tv => 'No signal']]);
         $inspector = DB::table('hams_inspections')->value('inspector_name');
 
         $this->member($this->property, 'Staff', 'Ben');
         $page = $this->followingRedirects()->open($room)
-            ->assertSeeInOrder(['TV-1', 'Last inspection: Defective', 'by '.$inspector, 'Note: No signal', 'Last time'])
+            ->assertSeeInOrder(['TV-1', 'Last inspection: Defective', 'by '.$inspector, 'Note: No signal'])
             ->assertDontSee('Not inspected before');
-        // Only the Defective button is marked, and none is chosen, so an old result is never submitted unchecked.
-        $this->assertSame(1, substr_count($page->getContent(), 'last-time'));
-        $page->assertSee('result result-defective last-time', false)->assertDontSee('" checked', false);
+        // None is chosen, so an old result is never submitted unchecked.
+        $page->assertDontSee('" checked', false);
         $this->submit($this->openedChecklist($room), ['results' => []])->assertSessionHasErrors('results.'.$tv);
     }
 

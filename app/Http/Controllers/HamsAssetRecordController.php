@@ -30,7 +30,7 @@ class HamsAssetRecordController extends Controller
 {
     use ResolvesHamsProperty;
 
-    public const RETIRE_REASONS = ['broken', 'disposed', 'lost', 'sold', 'other'];
+    public const RETIRE_REASONS = ['broken', 'disposed', 'lost', 'sold', 'mistake', 'other'];
 
     public const CONDITION_PER_PAGE = 20;
 
@@ -318,12 +318,7 @@ class HamsAssetRecordController extends Controller
             if ((int) $record->location_id === (int) $data['room_id']) {
                 throw ValidationException::withMessages(['room_id' => trans('hams/assets.same_room')]);
             }
-            $from = $this->place($record->location_id);
-            $record->forceFill(['location_id' => $data['room_id'], 'rtd_location_id' => $data['room_id']]);
-            $this->save($record);
-            self::record($property, $record->id, 'moved', ['Room' => ['old' => $from, 'new' => $this->place($data['room_id'])]],
-                trans('hams/assets.moved_summary', ['from' => $from, 'to' => $this->place($data['room_id'])]),
-                ($data['reason'] ?? null) ?: null);
+            $this->moveTo($property, $record, (int) $data['room_id'], ($data['reason'] ?? null) ?: null);
         });
 
         return to_route('hams.assets.show', $asset)->with('success', trans('hams/assets.moved'));
@@ -354,31 +349,44 @@ class HamsAssetRecordController extends Controller
             'confirm' => ['accepted'],
             'version' => ['required', 'string'],
         ]);
+        DB::transaction(function () use ($property, $asset, $data) {
+            $record = $this->lockedForChange($property, $asset, $data['version']);
+            if ($this->isRetired($record)) {
+                throw ValidationException::withMessages(['asset' => trans('hams/assets.already_retired')]);
+            }
+            $this->retireAs($property, $record, $data['reason'], $data['note'] ?? null, $data['retired_on']);
+        });
+
+        return to_route('hams.assets.show', $asset)->with('success', trans('hams/assets.retired'));
+    }
+
+    /** Retires a locked asset; "mistake" also leaves it out of every count. */
+    public function retireAs(int $property, Asset $record, string $reason, ?string $note, string $date): void
+    {
         $retired = DB::table('status_labels')->whereNull('deleted_at')->where('archived', 1)
             ->orderByRaw("CASE WHEN name = 'Retired' THEN 0 ELSE 1 END")->orderBy('id')->first(['id', 'name']);
         if (! $retired) {
             throw ValidationException::withMessages(['reason' => trans('hams/assets.no_retired_status')]);
         }
+        $previousStatus = (int) $record->status_id;
+        $record->forceFill(['status_id' => $retired->id, 'hams_mistake' => $reason === 'mistake']);
+        $this->save($record);
+        // shortcut: no defects module exists yet, so there is no open defect to warn about or close; add both here when it lands.
+        self::record($property, $record->id, 'retired', [
+            'Status' => ['old' => DB::table('status_labels')->where('id', $previousStatus)->value('name'), 'new' => $retired->name],
+            'Retired on' => ['old' => null, 'new' => $date],
+            'meta' => ['status_id' => $previousStatus],
+        ], null, trans('hams/assets.retire_reasons.'.$reason).($note ? ': '.$note : ''));
+    }
 
-        DB::transaction(function () use ($property, $asset, $data, $retired) {
-            $record = $this->lockedForChange($property, $asset, $data['version']);
-            if ($this->isRetired($record)) {
-                throw ValidationException::withMessages(['asset' => trans('hams/assets.already_retired')]);
-            }
-            $previousStatus = (int) $record->status_id;
-            $before = DB::table('status_labels')->where('id', $previousStatus)->value('name');
-            $record->forceFill(['status_id' => $retired->id]);
-            $this->save($record);
-            $reason = trans('hams/assets.retire_reasons.'.$data['reason']).(($data['note'] ?? null) ? ': '.$data['note'] : '');
-            // shortcut: no defects module exists yet, so there is no open defect to warn about or close; add both here when it lands.
-            self::record($property, $record->id, 'retired', [
-                'Status' => ['old' => $before, 'new' => $retired->name],
-                'Retired on' => ['old' => null, 'new' => $data['retired_on']],
-                'meta' => ['status_id' => $previousStatus],
-            ], null, $reason);
-        });
-
-        return to_route('hams.assets.show', $asset)->with('success', trans('hams/assets.retired'));
+    /** Moves a locked asset to a room of its property and records it. */
+    public function moveTo(int $property, Asset $record, int $room, ?string $reason): void
+    {
+        $from = $this->place($record->location_id);
+        $record->forceFill(['location_id' => $room, 'rtd_location_id' => $room]);
+        $this->save($record);
+        self::record($property, $record->id, 'moved', ['Room' => ['old' => $from, 'new' => $this->place($room)]],
+            trans('hams/assets.moved_summary', ['from' => $from, 'to' => $this->place($room)]), $reason);
     }
 
     public function reinstate(Request $request, int $asset): RedirectResponse
@@ -402,7 +410,7 @@ class HamsAssetRecordController extends Controller
             }
             $from = $this->place($record->location_id);
             $before = DB::table('status_labels')->where('id', $record->status_id)->value('name');
-            $record->forceFill(['status_id' => $status->id, 'location_id' => $data['room_id'], 'rtd_location_id' => $data['room_id']]);
+            $record->forceFill(['status_id' => $status->id, 'hams_mistake' => false, 'location_id' => $data['room_id'], 'rtd_location_id' => $data['room_id']]);
             $this->save($record);
             self::record($property, $record->id, 'reinstated', [
                 'Status' => ['old' => $before, 'new' => $status->name],
@@ -513,7 +521,7 @@ class HamsAssetRecordController extends Controller
         return null;
     }
 
-    private function isRetired(Asset $asset): bool
+    public function isRetired(Asset $asset): bool
     {
         return (bool) DB::table('status_labels')->where('id', $asset->status_id)->value('archived');
     }

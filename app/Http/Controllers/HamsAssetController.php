@@ -16,6 +16,7 @@ use App\Notifications\HamsModelRequestNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -298,8 +299,8 @@ class HamsAssetController extends Controller
      * The guest rooms that lack something their room type usually has, in floor and room order.
      *
      * @param  array<int, int>|null  $only  room ids, or null for every room
-     * @return \Illuminate\Support\Collection<int, object> id, hams_room_number, floor_id, floor, class, adds (type_id, type,
-     *                                                     area, models), count and touched
+     * @return \Illuminate\Support\Collection<int, \stdClass> id, hams_room_number, floor_id, floor, class, adds (type_id, type,
+     *                                                        area, models), count and touched
      */
     private function roomsToFill(int $property, ?array $only = null): \Illuminate\Support\Collection
     {
@@ -308,7 +309,7 @@ class HamsAssetController extends Controller
             ->orderBy('floor.hams_sort_order')->orderBy('floor.name')->orderByRaw('LENGTH(room.hams_room_key)')->orderBy('room.hams_room_key')
             ->get(['room.id', 'room.hams_room_class_id', 'room.hams_room_number', 'floor.id as floor_id', 'floor.name as floor', 'class.name as class']);
         $contents = HamsRoomContents::of($property, $rooms);
-        $retired = DB::table('assets')->join('status_labels', 'status_labels.id', '=', 'assets.status_id')->where('status_labels.archived', 1)
+        $retired = DB::table('assets')->join('status_labels', 'status_labels.id', '=', 'assets.status_id')->where('status_labels.archived', 1)->where('assets.hams_mistake', false)
             ->where('assets.company_id', $property)->whereNull('assets.deleted_at')->distinct()->pluck('assets.location_id')->flip();
         // A move is recorded with the names of its rooms, "Floor · Room".
         $movedOut = DB::table('hams_asset_history')->where('company_id', $property)->where('action', 'moved')->pluck('changes')
@@ -369,15 +370,27 @@ class HamsAssetController extends Controller
         }
     }
 
+    /**
+     * Registers one asset outside the register form, with the next tag of its department and type. Call it in a transaction.
+     *
+     * @param  array<string, mixed>  $columns
+     */
+    public function registerOne(int $property, int $model, int $department, int $room, array $columns, ?UploadedFile $photo, ?string $reason): Asset
+    {
+        return $this->createAsset($property, $columns + ['asset_tag' => $this->nextTags($property, $this->tagPrefix($property, $department, $model), 1, true)[0],
+            'model_id' => $model, 'status_id' => self::inUseStatus(), 'hams_department_id' => $department, 'location_id' => $room, 'rtd_location_id' => $room,
+        ] + ($photo ? ['image' => self::savePhoto($photo->getContent(), $photo->extension())] : []), $reason);
+    }
+
     /** Saves one new asset of the property in "In use" and records it in the asset's history. */
-    private function createAsset(int $property, array $columns): Asset
+    private function createAsset(int $property, array $columns, ?string $reason = null): Asset
     {
         $asset = new Asset;
         $asset->forceFill($columns + ['company_id' => $property, 'created_by' => auth()->id()]);
         if (! $asset->save()) {
             throw ValidationException::withMessages($asset->getErrors()->toArray());
         }
-        HamsAssetRecordController::record($property, $asset->id, 'registered', null, $asset->asset_tag, null);
+        HamsAssetRecordController::record($property, $asset->id, 'registered', null, $asset->asset_tag, $reason);
 
         return $asset;
     }
@@ -586,7 +599,7 @@ class HamsAssetController extends Controller
     }
 
     /** Largest photo, in kilobytes. */
-    private const PHOTO_KB = 5120;
+    public const PHOTO_KB = 5120;
 
     /** The chosen model's Snipe-IT custom fieldset, if it has one. */
     private static function specFieldset(mixed $model): ?CustomFieldset

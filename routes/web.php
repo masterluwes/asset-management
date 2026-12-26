@@ -1203,6 +1203,12 @@ Route::middleware(['auth'])->get('asset-registry/register-by-room-class', [\App\
     ->name('hams.assets.create-by-class');
 Route::middleware(['auth'])->post('asset-registry/register-by-room-class', [\App\Http\Controllers\HamsAssetController::class, 'storeByClass'])
     ->name('hams.assets.store-by-class');
+// What staff added during an inspection, for the Property Admin to check.
+Route::middleware(['auth'])->prefix('asset-registry/added-by-staff')->name('hams.assets.')->controller(\App\Http\Controllers\HamsFoundAssetController::class)->group(function () {
+    Route::get('/', 'review')->name('added');
+    Route::post('{found}/right', 'looksRight')->where('found', '[0-9]{1,18}')->name('added.right');
+    Route::post('{found}/fix', 'fix')->where('found', '[0-9]{1,18}')->name('added.fix');
+});
 // Print labels: by floor, or for the rooms or assets just registered.
 Route::middleware(['auth'])->prefix('asset-registry/labels')->name('hams.assets.')->controller(\App\Http\Controllers\HamsAssetLabelController::class)->group(function () {
     Route::get('/', 'index')->name('labels');
@@ -1249,6 +1255,10 @@ Route::middleware(['auth'])->prefix('inspections')->name('hams.inspections.')
         Route::post('rooms/{room}', 'open')->where('room', '[0-9]{1,18}')->name('open');
         Route::get('checklists/{checklist}', 'checklist')->where('checklist', '[0-9]{1,18}')->name('checklist');
         Route::post('checklists/{checklist}', 'submit')->where('checklist', '[0-9]{1,18}')->name('submit');
+        Route::get('checklists/{checklist}/add', [\App\Http\Controllers\HamsFoundAssetController::class, 'create'])->where('checklist', '[0-9]{1,18}')->name('add');
+        Route::post('checklists/{checklist}/add', [\App\Http\Controllers\HamsFoundAssetController::class, 'store'])->where('checklist', '[0-9]{1,18}')->name('add.store');
+        Route::get('checklists/{checklist}/added/{found}', [\App\Http\Controllers\HamsFoundAssetController::class, 'added'])->where(['checklist' => '[0-9]{1,18}', 'found' => '[0-9]{1,18}'])->name('added');
+        Route::post('{inspection}/correct', 'correct')->where('inspection', '[0-9]{1,18}')->name('correct');
         Route::get('rooms/{room}/history', 'history')->where('room', '[0-9]{1,18}')->name('history');
         Route::get('{inspection}', 'show')->where('inspection', '[0-9]{1,18}')->name('show');
     });

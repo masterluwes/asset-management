@@ -2,6 +2,8 @@
 (function () {
   "use strict";
 
+  var DRAFT_MAX_AGE = 24 * 60 * 60 * 1000;
+
   document.querySelectorAll("[data-clear-draft]").forEach(function (marker) {
     localStorage.removeItem(marker.dataset.clearDraft);
   });
@@ -11,13 +13,76 @@
     if (/^hams-inspection-\d+$/.test(stored)) localStorage.removeItem(stored);
   });
 
+  // A room that was started on this phone but not submitted says so, and its button says Continue.
+  document.querySelectorAll("[data-draft]").forEach(function (room) {
+    var count = 0;
+    try {
+      var stored = JSON.parse(localStorage.getItem(room.dataset.draft));
+      if (stored && Date.now() - stored.savedAt < DRAFT_MAX_AGE) {
+        count = Object.keys(stored.items).filter(function (id) { return stored.items[id].result; }).length;
+      }
+    } catch (e) {}
+    if (!count) return;
+    var note = room.querySelector(".half-done");
+    note.textContent = note.dataset.text.replace(":count", count);
+    note.hidden = false;
+    var button = room.querySelector("[data-continue]");
+    button.firstChild.textContent = button.dataset.continue;
+  });
+
+  // Add an asset: the search narrows the list, and the usual ones step aside while searching.
+  var find = document.querySelector("[data-find-type]");
+  if (find) {
+    var types = Array.prototype.slice.call(document.querySelectorAll("[data-types] li"));
+    var usual = document.querySelector("[data-usual]");
+    find.addEventListener("input", function () {
+      var wanted = find.value.trim().toLowerCase();
+      types.forEach(function (type) { type.hidden = type.dataset.name.indexOf(wanted) === -1; });
+      if (usual) usual.hidden = wanted !== "";
+      document.querySelector("[data-no-type]").hidden = types.some(function (type) { return !type.hidden; });
+    });
+  }
+
+  // Where is it from: another room asks which one, anything else asks for the details of a new asset.
+  var add = document.querySelector("[data-add-found]");
+  if (add) {
+    var from = add.querySelector("[data-from]");
+    var fresh = add.querySelector("[data-new]");
+    var send = add.querySelector("[data-add-label]");
+    var showSource = function () {
+      var source = add.querySelector("input[name=source]:checked");
+      var moved = !!source && source.value === "moved";
+      if (from) {
+        from.hidden = !moved;
+        from.querySelectorAll("input[name=asset]").forEach(function (asset) { asset.required = moved; });
+      }
+      fresh.hidden = moved;
+      send.textContent = moved ? send.dataset.moveLabel : send.dataset.addLabel;
+    };
+    add.addEventListener("change", showSource);
+    // Set after forms.js has put its *, so that stays on the question and not on the first answer.
+    addEventListener("load", function () { add.querySelector("input[name=source]").required = true; });
+    showSource();
+    if (from) {
+      var rooms = Array.prototype.slice.call(from.querySelectorAll("[data-room]"));
+      var typed = from.querySelector("[data-from-room]");
+      var showRooms = function () {
+        var wanted = typed.value.trim().toLowerCase();
+        rooms.forEach(function (room) {
+          room.hidden = wanted === "" ? rooms.length > 6 : room.dataset.room.indexOf(wanted) !== 0;
+        });
+        from.querySelector("[data-no-room]").hidden = wanted === "" || rooms.some(function (room) { return !room.hidden; });
+      };
+      typed.addEventListener("input", showRooms);
+      showRooms();
+    }
+  }
+
   var form = document.querySelector(".inspection-form");
   if (!form) return;
 
   var key = form.dataset.draftKey;
   var items = Array.prototype.slice.call(form.querySelectorAll(".checklist-item"));
-
-  var DRAFT_MAX_AGE = 24 * 60 * 60 * 1000;
 
   // A draft older than 24 hours is dropped.
   function readDraft() {
@@ -43,13 +108,49 @@
 
   // "2 of 6 checked", kept up to date while answering.
   var progress = form.querySelector(".checklist-progress");
+  var areas = Array.prototype.slice.call(form.querySelectorAll(".checklist-area"));
   function showProgress() {
     var checked = items.filter(function (item) {
       return item.querySelector("input[type=radio]:checked");
     }).length;
     progress.textContent = progress.dataset.template.replace(":checked", checked).replace(":total", items.length);
+    areas.forEach(function (area) {
+      var own = area.querySelectorAll(".checklist-item");
+      var done = area.querySelectorAll("input[type=radio]:checked").length;
+      area.querySelector("[data-area-progress]").textContent = area.dataset.template.replace(":checked", done).replace(":total", own.length);
+      area.classList.toggle("done", done === own.length);
+    });
   }
   showProgress();
+  // Areas that were finished before stay folded; at least one is open.
+  areas.forEach(function (area) { area.open = !area.classList.contains("done"); });
+  if (areas.length && !areas.some(function (area) { return area.open; })) areas[areas.length - 1].open = true;
+
+  // "What is wrong?": one tap on a usual reason writes the note; Other opens the note to type in.
+  function showReasons(item) {
+    var note = item.querySelector("textarea");
+    var chips = Array.prototype.slice.call(item.querySelectorAll("[data-reason]"));
+    var known = chips.some(function (chip) { return chip.dataset.reason && chip.dataset.reason === note.value; });
+    var other = item.dataset.other === "1" || (note.value !== "" && !known);
+    chips.forEach(function (chip) {
+      chip.setAttribute("aria-pressed", String(chip.dataset.reason ? !other && chip.dataset.reason === note.value : other));
+    });
+    var missing = item.querySelector(".result-missing input").checked;
+    item.querySelector(".reasons").hidden = missing;
+    note.hidden = !missing && !other;
+  }
+  items.forEach(showReasons);
+  form.addEventListener("click", function (event) {
+    var chip = event.target.closest("[data-reason]");
+    if (!chip) return;
+    var item = chip.closest(".checklist-item");
+    var note = item.querySelector("textarea");
+    item.dataset.other = chip.dataset.reason ? "0" : "1";
+    note.value = chip.dataset.reason && chip.getAttribute("aria-pressed") !== "true" ? chip.dataset.reason : "";
+    showReasons(item);
+    if (!chip.dataset.reason) note.focus();
+    saveDraft();
+  });
 
   function saveDraft() {
     var draft = {};
@@ -64,10 +165,28 @@
   form.addEventListener("change", function (event) {
     var item = event.target.closest(".checklist-item");
     if (item && item.querySelector("input[type=radio]:checked")) item.classList.remove("missing");
+    if (event.target.type === "radio") {
+      // A problem that turns out fine loses its note.
+      if (event.target.value === "working") {
+        item.querySelector("textarea").value = "";
+        item.dataset.other = "0";
+      }
+      showReasons(item);
+    }
     showProgress();
+    // Moving on to another area folds the finished ones, so the page gets shorter and nothing jumps under the thumb.
+    areas.forEach(function (area) {
+      if (area.open && area.classList.contains("done") && !area.contains(event.target)) {
+        var before = event.target.getBoundingClientRect().top;
+        area.open = false;
+        window.scrollBy(0, event.target.getBoundingClientRect().top - before);
+      }
+    });
     saveDraft();
   });
   form.addEventListener("input", saveDraft);
+  // Answers that came back from the server (a correction, or a room that changed) are kept like typed ones.
+  if (form.dataset.hasInput === "1") saveDraft();
 
   form.addEventListener("submit", function (event) {
     var missing = items.filter(function (item) {
@@ -82,6 +201,7 @@
       message.textContent = form.dataset.missingMessage;
       message.hidden = false;
       var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      areas.forEach(function (area) { if (area.querySelector(".checklist-item.missing")) area.open = true; });
       missing[0].scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
       missing[0].querySelector("input[type=radio]").focus({ preventScroll: true });
     } else {

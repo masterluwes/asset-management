@@ -79,9 +79,9 @@
                     <h3 class="kind-{{ $kind }}"><i class="fas fa-{{ $icons[$kind] }}" aria-hidden="true"></i>{{ trans('hams/calendar.kinds.'.$kind) }} ({{ $items->sum('total') }})</h3>
                     @if ($kind === 'due')
                         @if ($day->isSameDay($today))<p>{{ trans('hams/calendar.late_hint') }}</p>@endif
-                        <ul class="tap-list room-list">
+                        <ul class="due-rooms">
                             @foreach ($items as $room)
-                                @include('hams.inspections.room', ['found' => null])
+                                @include('hams.inspections.due-room', ['since' => $room->last_inspected_at ? trans('hams/inspections.last_inspected', ['date' => \App\Helpers\HamsTime::date($room->last_inspected_at)]) : trans('hams/inspections.never_inspected')])
                             @endforeach
                         </ul>
                     @else

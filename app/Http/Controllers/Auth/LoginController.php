@@ -18,6 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Session;
@@ -441,7 +442,7 @@ class LoginController extends Controller
 
     /**
      * HAMS users land on their role's workspace, unless they were opening an asset page on this site
-     * (a QR scan while signed out, TI2-185); everyone else keeps Snipe-IT's behaviour.
+     * (a QR scan while signed out, TI2-185) or their session ended during an inspection; everyone else keeps Snipe-IT's behaviour.
      */
     private function landing(): RedirectResponse
     {
@@ -449,7 +450,13 @@ class LoginController extends Controller
             return Helper::safeIntended();
         }
         $intended = Helper::sameOriginUrl(session()->pull('url.intended'));
-        $isAssetPage = $intended && preg_match('#/(hardware|asset-registry)/[0-9]{1,18}(/[a-z-]+)?/?$#', (string) parse_url($intended, PHP_URL_PATH));
+        // A checklist only for the one who opened it: phones are shared, and it is not found for anyone else.
+        $path = (string) parse_url((string) $intended, PHP_URL_PATH);
+        if (preg_match('#/inspections/checklists/([0-9]{1,18})$#', $path, $checklist)
+            && ! DB::table('hams_room_checklists')->where('id', $checklist[1])->where('opened_by', auth()->id())->exists()) {
+            return redirect()->route('hams.workspace');
+        }
+        $isAssetPage = $intended && preg_match('#/(hardware|asset-registry|inspections/checklists)/[0-9]{1,18}(/[a-z-]+)?/?$#', $path);
 
         return $isAssetPage ? redirect()->to($intended) : redirect()->route('hams.workspace');
     }

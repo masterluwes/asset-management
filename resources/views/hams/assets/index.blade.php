@@ -7,6 +7,9 @@
                 @if ($canManage)<a class="button primary" href="{{ route('hams.assets.create') }}"><i class="fas fa-plus" aria-hidden="true"></i> {{ trans('hams/assets.register') }}</a>@endif
             </div>
 
+            @if ($canManage && ($unchecked = \App\Http\Controllers\HamsFoundAssetController::unchecked((int) request()->attributes->get('hamsCompanyIds')[0])->count()))
+                <p class="feedback warning added-notice">{{ trans_choice('hams/assets.added_waiting', $unchecked, ['count' => $unchecked]) }} <a href="{{ route('hams.assets.added') }}">{{ trans('hams/assets.added_check') }}</a></p>
+            @endif
             <section class="panel">
                 <form method="get" action="{{ route($pageRoute) }}" id="asset-filters" class="asset-filters">
                     <label class="asset-search">{{ trans('hams/assets.search') }}

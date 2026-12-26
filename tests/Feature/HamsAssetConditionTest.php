@@ -52,7 +52,7 @@ class HamsAssetConditionTest extends TestCase
         $response = $this->get(route('hams.assets.condition', $tv))->assertOk();
 
         $this->assertSame(['inspection', 'event', 'inspection', 'event'], $response->viewData('timeline')->pluck('kind')->all());
-        $response->assertSeeInOrder(['Defective', 'Needs defect report', 'Inspected in Floor 3 · 302', 'Ana Cruz', 'May 1, 2026', 'Screen cracked',
+        $response->assertSeeInOrder(['Defective', 'To send for repair', 'Inspected in Floor 3 · 302', 'Ana Cruz', 'May 1, 2026', 'Screen cracked',
             'Moved from Floor 3 · 301 to Floor 3 · 302', 'Working', 'Inspected in Floor 3 · 301', 'Ben Cruz', 'Registered'], false);
         $response->assertSee(route('hams.inspections.show', $last))->assertSee(route('hams.inspections.show', $first))->assertDontSee('Edited');
     }

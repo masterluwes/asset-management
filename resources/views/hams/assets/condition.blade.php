@@ -22,7 +22,7 @@
             <div><dt>{{ trans('hams/assets.latest_condition') }}</dt><dd>
                 @if ($summary->latest)
                     {{ trans('hams/inspections.results.'.$summary->latest->result) }} &middot; {{ \App\Helpers\HamsTime::date($summary->latest->submitted_at) }}
-                    @if ($summary->latest->result !== 'working')<span class="defect-flag">{{ trans('hams/inspections.needs_defect_report') }}</span>@endif
+                    @if ($summary->latest->result !== 'working')<span class="defect-flag">{{ trans('hams/inspections.needs_repair') }}</span>@endif
                 @else
                     {{ trans('hams/assets.not_inspected') }}
                 @endif
@@ -37,7 +37,7 @@
             <article class="event" data-kind="{{ $entry->kind }}">
                 @if ($entry->kind === 'inspection')
                     <strong>{{ trans('hams/inspections.results.'.$entry->result) }}
-                        @if ($entry->result !== 'working')<span class="defect-flag">{{ trans('hams/inspections.needs_defect_report') }}</span>@endif
+                        @if ($entry->result !== 'working')<span class="defect-flag">{{ trans('hams/inspections.needs_repair') }}</span>@endif
                     </strong>
                     <small>{{ trans('hams/assets.inspected_in', ['room' => trim($entry->floor_name.' · '.$entry->room_number, ' ·')]) }} &middot; {{ $entry->who }} &middot; {{ $at }}</small>
                     @if ($entry->note)<p>{{ $entry->note }}</p>@endif
