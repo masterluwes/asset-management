@@ -59,3 +59,14 @@ document.querySelectorAll("[data-department-form]").forEach((form) => {
     }
   });
 });
+
+// Asset types: fills the empty code boxes with the suggested codes. Nothing is saved until "Save codes".
+document.querySelectorAll("[data-fill-codes]").forEach((button) => {
+  const empty = () => [...button.form.querySelectorAll("[data-suggested]")].filter((input) => input.dataset.suggested && !input.value);
+  button.hidden = empty().length === 0;
+  button.addEventListener("click", () => {
+    const boxes = empty();
+    boxes.forEach((input) => { input.value = input.dataset.suggested; });
+    boxes[0]?.focus();
+  });
+});

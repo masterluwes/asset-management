@@ -1152,8 +1152,11 @@ Route::middleware(['auth'])->prefix('property-departments')->name('hams.departme
 Route::middleware(['auth'])->prefix('asset-types')->name('hams.asset-types.')
     ->controller(\App\Http\Controllers\HamsAssetTypeController::class)->group(function () {
         Route::get('/', 'index')->name('index');
-        Route::patch('{category}', 'update')->where('category', '[0-9]{1,18}')->name('update');
+        Route::patch('/', 'update')->name('update');
     });
+
+// The property's calendar: inspections, repairs, warranties and asset records by day. Snipe-IT's own page keeps /calendar.
+Route::middleware(['auth'])->get('property-calendar', [\App\Http\Controllers\HamsCalendarController::class, 'index'])->name('hams.calendar');
 
 // My profile of any HAMS account (TI2-23): details, password, email and devices; the controller enforces the role.
 Route::middleware(['auth'])->prefix('my-profile')->name('hams.account.')
@@ -1244,8 +1247,8 @@ Route::middleware(['auth'])->get('workspace', function () {
         ]);
     }
     $managedIds = request()->attributes->get('hamsCompanyIds', []);
-    if ($role === 'property' && request()->attributes->get('hamsManaged') && count($managedIds) === 1) {
-        return view('hams.workspace', ['role' => $role, 'dashboard' => \App\Actions\Hams\BuildPropertyDashboardAction::run((int) $managedIds[0])]);
+    if (request()->attributes->get('hamsManaged') && count($managedIds) === 1) {
+        return view('hams.workspace', ['role' => $role, 'dashboard' => \App\Actions\Hams\BuildPropertyDashboardAction::run((int) $managedIds[0], $role !== 'property')]);
     }
     if (request()->attributes->get('hamsManaged')) {
         $propertyIds = $user->companies()->whereNotNull('property_code')->where('property_active', true)->pluck('companies.id');

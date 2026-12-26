@@ -690,7 +690,7 @@ class HamsAssetController extends Controller
             ->when($filters['q'] !== '', function ($query) use ($filters) {
                 $needle = '%'.addcslashes(str_replace(' ', '', $filters['q']), '%_\\').'%';
                 $query->where(function ($match) use ($needle) {
-                    foreach (['assets.asset_tag', 'assets.serial', 'assets.hams_old_label'] as $column) {
+                    foreach (['assets.asset_tag', 'assets.serial', 'assets.hams_old_label', 'assets.name', 'models.name', 'categories.name'] as $column) {
                         $match->orWhereRaw("REPLACE($column, ' ', '') LIKE ?", [$needle]);
                     }
                 });

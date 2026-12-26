@@ -8,15 +8,19 @@
             </div>
 
             <section class="panel">
-                <button type="button" class="button filter-toggle" aria-expanded="false" aria-controls="asset-filters">
-                    <i class="fas fa-filter" aria-hidden="true"></i> {{ trans('hams/assets.filters') }}
-                    @if ($active = count(array_filter($filters)))<span class="filter-count">{{ $active }}</span>@endif
-                </button>
                 <form method="get" action="{{ route($pageRoute) }}" id="asset-filters" class="asset-filters">
                     <label class="asset-search">{{ trans('hams/assets.search') }}
-                        <input type="search" name="q" maxlength="100" value="{{ $filters['q'] }}" autocomplete="off" aria-describedby="asset-search-hint">
+                        <span class="search-row">
+                            <input type="search" name="q" maxlength="100" value="{{ $filters['q'] }}" autocomplete="off" aria-describedby="asset-search-hint">
+                            {{-- On a phone the other filters are folded away with their Apply button. --}}
+                            <button class="button primary search-go">{{ trans('hams/assets.search_button') }}</button>
+                        </span>
                         <small id="asset-search-hint">{{ trans('hams/assets.search_hint') }}</small>
                     </label>
+                    <button type="button" class="button filter-toggle" aria-expanded="false" aria-controls="asset-filters">
+                        <i class="fas fa-filter" aria-hidden="true"></i> {{ trans('hams/assets.filters') }}
+                        @if ($active = count(array_filter(\Illuminate\Support\Arr::except($filters, 'q'))))<span class="filter-count">{{ $active }}</span>@endif
+                    </button>
                     <label>{{ trans('hams/assets.floor') }}
                         <select name="floor" data-floor-picker>
                             <option value="">{{ trans('hams/assets.any_floor') }}</option>

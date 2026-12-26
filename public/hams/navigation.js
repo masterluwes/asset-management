@@ -12,6 +12,7 @@ const roles = {
 const pages = {
   dashboard: ["Dashboard", "th-large", "Workspace"],
   tasks: ["My tasks", "tasks", "Workspace"],
+  calendar: ["Calendar", "calendar-alt", "Workspace"],
   overview: ["System overview", "th-large", "Workspace"],
   personalAssets: ["My assigned assets", "box", "Account"],
   assets: ["Asset registry", "boxes", "Property operations"],
@@ -47,6 +48,8 @@ const pages = {
   profile: ["My profile", "user-circle", "Account"],
   notifications: ["Notifications", "bell", "Account"],
 };
+// Signed in, Staff and Maintenance Personnel open on the same dashboard as a Property Admin.
+if (hamsSession?.managed) pages.tasks = ["Dashboard", "th-large", "Workspace"];
 // Signed in, this menu item opens the real user access screen (see workspace.js render()).
 if (hamsSession?.links?.admins) pages.admins = ["User access", "user-shield", "System administration"];
 const baseMenus = {

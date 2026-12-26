@@ -129,11 +129,11 @@ class HamsRoleRightsTest extends TestCase
     public function test_the_property_admin_role_loses_only_what_was_turned_off()
     {
         $asset = Asset::factory()->create(['company_id' => $this->property->id]);
-        $this->assertSame(['profile', 'locations', 'departments', 'assets', 'inspections', 'users', 'activity'], $this->menuLinks($this->propertyAdmin));
+        $this->assertSame(['calendar', 'profile', 'locations', 'departments', 'assets', 'inspections', 'users', 'activity'], $this->menuLinks($this->propertyAdmin));
 
         $this->saveRights(['property' => ['retire_assets']]);
 
-        $this->assertSame(['profile', 'locations', 'assets', 'activity'], $this->menuLinks($this->propertyAdmin));
+        $this->assertSame(['calendar', 'profile', 'locations', 'assets', 'activity'], $this->menuLinks($this->propertyAdmin));
         $this->get(route('hams.workspace'))->assertDontSee(route('hams.assets.create'))->assertDontSee(route('hams.inspections.index'));
         $this->get(route('hams.locations.index'))->assertOk()->assertViewHas('canManage', false);
         foreach (['hams.locations.classes.index', 'hams.departments.index', 'hams.users.index', 'hams.inspections.index', 'hams.assets.create'] as $page) {

@@ -96,12 +96,17 @@ class HamsAssetRecordController extends Controller
 
     /**
      * Print label: Snipe-IT's own label tool for this one asset, the same as its "Label" button.
+     * The tag is always printed as text too, so a person can read it when the QR code is damaged.
      */
     public function label(int $asset): LabelView
     {
         $record = self::asset($this->managedProperty(), $asset);
+        $settings = clone Setting::getSettings();
+        if (! str_contains((string) $settings->label2_fields, '=asset_tag')) {
+            $settings->label2_fields = trans('hams/assets.tag').'=asset_tag;'.$settings->label2_fields;
+        }
 
-        return (new LabelView)->with('assets', collect([$record]))->with('settings', Setting::getSettings())
+        return (new LabelView)->with('assets', collect([$record]))->with('settings', $settings)
             ->with('template', request()->input('template'))->with('offset', request()->input('offset'))
             ->with('bulkedit', false)->with('count', 0);
     }

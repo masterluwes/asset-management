@@ -1,0 +1,56 @@
+/* The property calendar (hams/calendar/index.blade.php). */
+.kind-due { --kind: var(--amber); --kind-soft: var(--amber-soft); }
+.kind-done { --kind: var(--green); --kind-soft: var(--green-soft); }
+.kind-repair { --kind: var(--blue); --kind-soft: var(--blue-soft); }
+.kind-warranty { --kind: var(--red); --kind-soft: var(--red-soft); }
+.kind-records { --kind: var(--purple); --kind-soft: var(--lavender); }
+
+.calendar-months { display: flex; gap: 8px; margin-left: auto; }
+.calendar-months .button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+.calendar-kinds { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.calendar-kinds a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: 22px; color: var(--ink); font-weight: 600; text-decoration: none; }
+.calendar-kinds a i { color: var(--kind); }
+.calendar-kinds a:hover { border-color: var(--purple); }
+.calendar-kinds [aria-current] { border-color: var(--purple); background: var(--lavender); color: var(--purple); }
+.calendar-empty { margin: 0; padding: 14px 18px; color: var(--muted); }
+
+.calendar-grid { width: 100%; table-layout: fixed; }
+.calendar-grid th { padding: 10px; text-align: left; text-transform: none; letter-spacing: 0; }
+.calendar-grid abbr { text-decoration: none; }
+.calendar-grid td { height: 104px; padding: 8px; border: 1px solid var(--line); vertical-align: top; }
+.calendar-grid tr > :first-child { border-left: 0; }
+.calendar-grid tr > :last-child { border-right: 0; }
+.calendar-grid tbody tr:hover { background: none; }
+.calendar-grid .other-month { background: var(--canvas); }
+.calendar-grid .other-month .calendar-date { font-weight: 400; color: var(--muted); }
+.calendar-grid .chosen { box-shadow: inset 0 0 0 2px var(--purple); }
+.calendar-date { display: inline-grid; place-items: center; min-width: 28px; height: 28px; margin-bottom: 4px; font-weight: 600; }
+.calendar-date small { display: none; }
+.calendar-grid [aria-current="date"] .calendar-date { border-radius: 14px; background: var(--purple); color: white; }
+.calendar-entry { display: block; overflow: hidden; margin-top: 4px; padding: 4px 8px; border-radius: 6px; background: var(--kind-soft); color: var(--kind); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.calendar-entry i { margin-right: 6px; }
+.calendar-entry:hover { outline: 1px solid var(--kind); }
+
+.calendar-day { scroll-margin-top: 80px; }
+.day-kind { padding: 16px 18px; }
+.day-kind + .day-kind { border-top: 1px solid var(--line); }
+.day-kind h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; color: var(--kind); }
+.day-kind p { margin: 6px 0 0; color: var(--muted); }
+.day-kind .tap-list { padding: 12px 0 0; }
+.day-list { margin: 8px 0 12px; padding: 0; list-style: none; }
+.day-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.day-list li:first-child { border-top: 0; }
+.day-list a { font-weight: 600; }
+.day-list small { color: var(--muted); }
+
+/* A narrow box keeps the icon and the number; the words are in the filter row above and in the link's label. */
+@media (min-width: 768px) and (max-width: 1100px) { .calendar-entry { font-size: 0; } .calendar-entry :is(i, b) { font-size: 14px; } }
+/* A phone is too narrow for seven boxes: list only the days with something on them. */
+@media (max-width: 767px) {
+  .calendar-grid, .calendar-grid tbody, .calendar-grid tr { display: block; }
+  .calendar-grid thead, .calendar-grid.is-empty, .calendar-grid td:not(.has-entries) { display: none; }
+  .calendar-grid td { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; height: auto; padding: 12px 16px; border-width: 0 0 1px; }
+  .calendar-date { width: 44px; height: auto; margin: 0; padding: 4px 0; font-size: 18px; line-height: 1.2; }
+  .calendar-date small { display: block; font-size: 14px; font-weight: 400; color: inherit; }
+  .calendar-entry { display: inline-flex; align-items: center; min-height: 44px; margin: 0; gap: 4px; }
+}

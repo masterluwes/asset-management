@@ -26,8 +26,8 @@ function stateScreen() {
     );
   if (hamsSession && current === baseMenus[role][0]) {
     const records = document.getElementById("live-inventory").innerHTML;
-    if (current === "tasks") return screen(current) + records;
     if (role === "system" || records.includes("property-dashboard")) return records;
+    if (current === "tasks") return screen(current) + records;
     const actions = [["inspections","Inspect a room","Open the room checklist","clipboard-check","teal"],
          ["defects","Defect reports","Review equipment issues","flag","amber"],
          ["assignment","Assign a repair","Review unassigned work","user-plus","violet"]];

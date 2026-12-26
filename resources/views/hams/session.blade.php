@@ -12,6 +12,7 @@
                 'assetTypes' => route('hams.asset-types.index'),
                 'audit' => route('hams.history.index'),
             ]) : (request()->attributes->get('hamsManaged') ? array_filter([
+                'calendar' => route('hams.calendar'),
                 'profile' => auth()->user()->hamsRole() ? route('hams.account.show') : route('profile'),
                 'locations' => route('hams.locations.index'),
                 'departments' => auth()->user()->hamsCan('manage_departments') ? route('hams.departments.index') : null,

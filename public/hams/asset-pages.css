@@ -10,7 +10,7 @@
 #move:focus { outline: 3px solid var(--purple); outline-offset: 2px; }
 
 .asset-table tr.row-link { cursor: pointer; }
-.asset-table tr.row-link:hover td, .asset-table tr.row-link:focus-within td { background: #f1faf7; }
+.asset-table tr.row-link:hover td, .asset-table tr.row-link:focus-within td { background: #f1f3fa; }
 
 .rooms-ticked { margin: 0; font-weight: 600; }
 details.room-floor { max-height: none; overflow: visible; padding: 0; }

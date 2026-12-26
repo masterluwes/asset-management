@@ -2,8 +2,8 @@
 .notice {
   padding: 10px 12px;
   border-radius: 7px;
-  background: #e7f5f3;
-  color: #0b5c59;
+  background: #e7ebf5;
+  color: #1a274d;
   font-size: 13px;
 }
 .notice.error {
@@ -48,18 +48,18 @@
   margin: 12px 0;
 }
 
-.auth { padding: 24px 16px; background: #edf5f4; }
+.auth { padding: 24px 16px; background: #edeff5; }
 .auth .brand { margin-bottom: 12px; }
-.auth .brand .monogram { background: #123b43; color: #a9f4e0; }
-.auth .panel { box-shadow: 0 10px 32px #123b430d; border-top: 4px solid #086b68; }
+.auth .brand .monogram { background: #152140; color: #b0c0ed; }
+.auth .panel { box-shadow: 0 10px 32px #1521400d; border-top: 4px solid #1d2c56; }
 .auth form .footer .primary { width: 100%; min-height: 44px; }
 .auth .hams-development { color: var(--muted); }
 .auth .hams-development summary { width: fit-content; cursor: pointer; }
 .auth .hams-development a { display: inline-block; padding: 10px 0; }
 
-.auth .brand {padding:24px 26px;background:#123b43;color:white;border-radius:10px 10px 0 0;margin:0}
-.auth .brand .monogram {background:#9de5d2;color:#104848}
-.auth .brand small {color:#cae5e2}
+.auth .brand {padding:24px 26px;background:#152140;color:white;border-radius:10px 10px 0 0;margin:0}
+.auth .brand .monogram {background:#9db0e5;color:#162242}
+.auth .brand small {color:#cad1e5}
 .auth .panel {border-radius:0 0 10px 10px;border-top:0;padding:28px}
 .auth .panel h1 {font-size:25px;margin-bottom:6px}
 .auth form input:not([type="checkbox"]) {min-height:44px}

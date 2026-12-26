@@ -24,7 +24,7 @@
 .access .permission-list label { display: flex; gap: 6px; align-items: center; font-weight: 400; }
 /* Invite several people at once (TI2-175): one bordered block per person, buttons big enough to tap. */
 .access .invite-rows { display: grid; gap: 12px; padding: 18px 21px 0; }
-.access fieldset.invite-row { margin: 0; padding: 12px 16px 16px; border: 1px solid #dfe5ea; border-radius: 8px; }
+.access fieldset.invite-row { margin: 0; padding: 12px 16px 16px; border: 1px solid #dfe2ea; border-radius: 8px; }
 .access .invite-row .formgrid { padding: 0; align-items: start; }
 .access [data-add-row], .access [data-remove-row] { justify-self: start; min-height: 44px; }
 .access [data-add-row] { margin: 12px 21px 0; }
@@ -34,7 +34,7 @@
 .access .role-change-form label { display: grid; gap: 4px; }
 /* One Actions menu per person (TI2-190), in the browser's top layer so the table's scroll box can't cut it off. */
 .access .actions-button { min-height: 44px; white-space: nowrap; }
-.access .actions-menu { position: absolute; inset: auto; width: min(340px, calc(100vw - 24px)); margin: 0; padding: 8px; background: var(--paper); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--surface-radius); box-shadow: 0 12px 32px rgba(16, 40, 45, .18); font-weight: 400; text-align: left; }
+.access .actions-menu { position: absolute; inset: auto; width: min(340px, calc(100vw - 24px)); margin: 0; padding: 8px; background: var(--paper); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--surface-radius); box-shadow: 0 12px 32px rgba(16, 24, 45, .18); font-weight: 400; text-align: left; }
 .access .actions-menu > strong { display: block; padding: 6px 12px 8px; overflow-wrap: anywhere; }
 .access .actions-menu > form { margin: 0; }
 .access .actions-menu > .button, .access .actions-menu > form > .button, .access .actions-menu summary.button { display: flex; justify-content: flex-start; width: 100%; min-height: 44px; padding: 0 12px; background: none; border-color: transparent; box-shadow: none; }
@@ -60,7 +60,7 @@
   /* The menu stays in view while the other columns scroll under it. */
   .access .sample-table td:has(> .actions-button), .access .sample-table:has(.actions-button) th:last-child { position: sticky; right: 0; box-shadow: inset 1px 0 var(--line); }
   .access .sample-table td:has(> .actions-button) { background: var(--paper); }
-  .access .sample-table tr:is(:hover, :focus-within) td:has(> .actions-button) { background: #f1faf7; }
+  .access .sample-table tr:is(:hover, :focus-within) td:has(> .actions-button) { background: #f1f3fa; }
 }
 @media (max-width: 850px) {
   /* Two filters per line, so the list of people starts sooner. */
