@@ -105,7 +105,7 @@ class HamsAssetSpecTest extends TestCase
         $this->register([$this->horsepower => '1.5'])->assertSessionHasNoErrors();
         $asset = (int) DB::table('assets')->value('id');
         $this->get("/asset-registry/$asset/edit")->assertOk()->assertSee('value="1.5"', false);
-        preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$asset")->getContent(), $version);
+        preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$asset/edit")->getContent(), $version);
 
         $this->patch("/asset-registry/$asset", ['model_id' => $this->aircon, 'category_id' => $this->aircons, 'status_id' => DB::table('assets')->value('status_id'),
             'department_id' => $this->department, 'purchase_date' => '2026-03-15', $this->horsepower => '2', 'version' => html_entity_decode($version[1])])

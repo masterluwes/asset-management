@@ -1,9 +1,20 @@
 @extends('hams.assets.layout')
 @include('hams.assets.heading')
-@if ($canEdit && ! $asset->retired)
+@if (($canEdit || $canRetire) && ! $asset->retired)
     @section('actions')
-        <a class="button" href="#move"><i class="fas fa-exchange-alt" aria-hidden="true"></i>{{ trans('hams/assets.move_short') }}</a>
-        <a class="button primary" href="{{ route('hams.assets.edit', $asset->id) }}"><i class="fas fa-pen" aria-hidden="true"></i>{{ trans('hams/assets.edit') }}</a>
+        @if ($canEdit)
+            <a class="button" href="{{ route('hams.assets.move.form', $asset->id) }}"><i class="fas fa-exchange-alt" aria-hidden="true"></i>{{ trans('hams/assets.move_short') }}</a>
+            <a class="button" href="{{ route('hams.assets.edit', $asset->id) }}"><i class="fas fa-pen" aria-hidden="true"></i>{{ trans('hams/assets.edit') }}</a>
+        @endif
+        {{-- Retiring stays in the menu, away from everyday buttons. --}}
+        @if ($canRetire)
+            <button type="button" class="button" popovertarget="asset-more"><i class="fas fa-ellipsis-h" aria-hidden="true"></i>{{ trans('hams/assets.more') }}</button>
+            <div popover id="asset-more" class="actions-menu">
+                @if ($canEdit)<a class="button" href="{{ route('hams.assets.label', $asset->id) }}" target="_blank" rel="noopener"><i class="fas fa-print" aria-hidden="true"></i>{{ trans('hams/assets.print_label') }}</a>@endif
+                <a class="button revoke" href="{{ route('hams.assets.retire.form', $asset->id) }}"><i class="fas fa-archive" aria-hidden="true"></i>{{ trans('hams/assets.retire') }}</a>
+            </div>
+            @pushOnce('head')<script defer src="{{ asset('hams/actions-menu.js') }}"></script>@endPushOnce
+        @endif
     @endsection
 @endif
 @section('crumbs')@if (auth()->user()->hamsRole() === 'property')<a href="{{ route('hams.assets.index') }}">{{ trans('hams/assets.title') }}</a> / @endif @endsection
@@ -38,7 +49,7 @@
         $known = $facts->map(fn ($fact) => $fact[0])->filter(fn ($value) => filled($value));
         $missing = $facts->filter(fn ($fact) => blank($fact[0]) && $fact[1])->map(fn ($fact) => $fact[1]);
     @endphp
-    <div class="directory-grid">
+    <div class="directory-grid asset-overview">
         <div>
             <section class="panel">
                 <header class="panel-head">
@@ -74,11 +85,24 @@
                         <div><dt>{{ trans('hams/assets.updated') }}</dt><dd>{{ \App\Helpers\HamsTime::dateTime($asset->updated_at) }}</dd></div>
                     </dl>
                 </details>
-                {{-- Edit and Move sit at the top of the page; retiring stays down here, away from everyday buttons. --}}
-                @if ($canRetire && ! $asset->retired)
-                    <div class="filter-actions pad">
-                        @if ($canRetire)<a class="button danger" href="{{ route('hams.assets.retire.form', $asset->id) }}">{{ trans('hams/assets.retire') }}</a>@endif
-                    </div>
+            </section>
+
+            <section class="panel">
+                <header class="panel-head"><h2>{{ trans('hams/assets.what_happened') }}</h2><a class="panel-link" href="{{ route('hams.assets.history', $asset->id) }}">{{ trans('hams/assets.full_history') }}</a></header>
+                @if ($events->isEmpty())
+                    <p class="pad">{{ trans('hams/assets.no_history') }}</p>
+                @else
+                    <ul class="overview-list">
+                        @foreach ($events as $event)
+                            <li>
+                                <div>
+                                    <strong>@include('hams.assets.event-title')</strong>
+                                    <small>{{ $event->kind === 'inspection' ? trans('hams/assets.by_inspection', ['name' => $event->who]) : $event->who }}</small>
+                                </div>
+                                <time datetime="{{ \Carbon\Carbon::parse($event->happened_at)->toIso8601String() }}">{{ \App\Helpers\HamsTime::dateTime($event->happened_at) }}</time>
+                            </li>
+                        @endforeach
+                    </ul>
                 @endif
             </section>
         </div>
@@ -106,18 +130,35 @@
                 @endif
             </section>
 
-            @if ($canEdit && ! $asset->retired)
-                <section class="panel" id="move" tabindex="-1">
-                    <header class="panel-head"><h2>{{ trans('hams/assets.move') }}</h2></header>
-                    <form method="post" action="{{ route('hams.assets.move', $asset->id) }}" class="property-fields">
-                        @csrf
-                        <input type="hidden" name="version" value="{{ $version }}">
-                        @include('hams.assets.room-picker', ['current' => $asset->location_id])
-                        <label>{{ trans('hams/assets.reason_optional') }}<textarea name="reason" maxlength="500" rows="2">{{ (is_string(old('reason')) ? old('reason') : '') }}</textarea></label>
-                        <button class="button primary">{{ trans('hams/assets.move_submit') }}</button>
-                    </form>
+            @if ($asset->room)
+                @php($roomUrl = route(auth()->user()->hamsRole() === 'property' ? 'hams.assets.index' : 'hams.assets.rooms', ['room' => $asset->location_id]))
+                <section class="panel">
+                    <header class="panel-head"><h2>{{ trans('hams/assets.also_in', ['room' => $asset->room]) }}</h2><a class="panel-link" href="{{ $roomUrl }}">{{ trans('hams/assets.open_this_room') }}</a></header>
+                    @if ($neighbours->isEmpty())
+                        <p class="pad">{{ trans('hams/assets.alone_in_room') }}</p>
+                    @else
+                        <ul class="overview-list">
+                            @foreach ($neighbours->take($shown) as $other)
+                                <li>
+                                    <div>
+                                        <strong><a href="{{ route('hams.assets.show', $other->id) }}">{{ $other->name ?: ($other->model ?: $other->asset_tag) }}</a></strong>
+                                        <small>{{ $other->asset_tag }}</small>
+                                    </div>
+                                    {{-- "Working" only when an inspection said so and its status does not say otherwise. --}}
+                                    @if ($other->condition === 'working' && $other->deployable)
+                                        <span class="inventory-condition" data-working="true">{{ trans('hams/inspections.results.working') }}</span>
+                                    @else
+                                        <x-hams-asset-badge :asset="$other" />
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                        @if ($neighbours->count() > $shown)<p class="overview-more"><a href="{{ $roomUrl }}">{{ trans('hams/assets.see_all_in_room', ['count' => $neighbours->count() + 1]) }}</a></p>@endif
+                    @endif
                 </section>
-            @elseif ($asset->retired && $canRetire)
+            @endif
+
+            @if ($asset->retired && $canRetire)
                 <section class="panel">
                     <header class="panel-head"><h2>{{ trans('hams/assets.reinstate') }}</h2></header>
                     <form method="post" action="{{ route('hams.assets.reinstate', $asset->id) }}" class="property-fields">

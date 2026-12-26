@@ -98,13 +98,13 @@ class HamsRegistryFixesTest extends TestCase
 
         $this->get("/asset-registry/$asset")->assertOk()
             ->assertSee('<h1>Samsung 43in Hotel TV</h1>', false)
-            ->assertSeeInOrder(['<h1>Samsung 43in Hotel TV</h1>', 'HBR-ENG-AC-0001', 'Floor 1 · Room 102', 'In use', trans('hams/assets.move_short'), trans('hams/assets.edit'), trans('hams/assets.details')], false)
-            ->assertSee('href="#move"', false)->assertSee('id="move"', false);
+            ->assertSeeInOrder(['<h1>Samsung 43in Hotel TV</h1>', 'Room 102', 'Floor 1', 'HBR-ENG-AC-0001', 'In use', trans('hams/assets.move_short'), trans('hams/assets.edit'), trans('hams/assets.details')], false)
+            ->assertSee(route('hams.assets.move.form', $asset), false);
 
         // Staff without "Manage assets" see the page, but neither button.
         $this->member('Staff');
         $this->get("/asset-registry/$asset")->assertOk()->assertSee('<h1>Samsung 43in Hotel TV</h1>', false)
-            ->assertDontSee('href="#move"', false)->assertDontSee(route('hams.assets.edit', $asset));
+            ->assertDontSee(route('hams.assets.move.form', $asset))->assertDontSee(route('hams.assets.edit', $asset));
     }
 
     public function test_the_history_condition_and_files_tabs_also_lead_with_the_asset_name()
@@ -115,7 +115,7 @@ class HamsRegistryFixesTest extends TestCase
         foreach (['history', 'condition', 'files'] as $tab) {
             $this->get(route('hams.assets.'.$tab, $asset))->assertOk()
                 ->assertSee('<title>Samsung 43in Hotel TV', false)
-                ->assertSeeInOrder(['<h1>Samsung 43in Hotel TV</h1>', 'HBR-ENG-AC-0001', 'Floor 1 · Room 102', 'In use'], false);
+                ->assertSeeInOrder(['<h1>Samsung 43in Hotel TV</h1>', 'Room 102', 'Floor 1', 'HBR-ENG-AC-0001', 'In use'], false);
         }
     }
 

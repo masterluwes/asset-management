@@ -67,7 +67,7 @@ class HamsAssetPurchaseTest extends TestCase
 
     private function version(int $asset): string
     {
-        preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$asset")->getContent(), $version);
+        preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$asset/edit")->getContent(), $version);
 
         return html_entity_decode($version[1]);
     }

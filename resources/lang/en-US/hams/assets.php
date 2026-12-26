@@ -183,6 +183,18 @@ return [
     'request_line' => ':name of :property asks for a new asset model.',
 
     // Asset page (TI2-185)
+    'overview' => 'Overview',
+    'more' => 'More',
+    'now_in' => 'It is now in :place. Choose where it goes; its tag stays the same.',
+    'what_happened' => 'What happened',
+    'full_history' => 'Full history',
+    'search_history' => 'Search in History',
+    'marked' => 'Marked :result',
+    'by_inspection' => ':name, room inspection',
+    'also_in' => 'Also in Room :room',
+    'open_this_room' => 'Open room',
+    'alone_in_room' => 'No other assets in this room.',
+    'see_all_in_room' => 'See all :count assets in this room',
     'details_missing' => '{1} 1 detail missing:|[2,*] :count details missing:',
     'add_them' => 'Add them',
     'all_details' => 'All details',

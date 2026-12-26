@@ -1,6 +1,6 @@
-{{-- Tabs of one asset (TI2-185): Details, History and Files for everyone of the property; Condition for the Property Admin only (TI2-171). --}}
+{{-- Tabs of one asset (TI2-185): Overview, History and Files for everyone of the property; Condition for the Property Admin only (TI2-171). --}}
 @php
-    $assetTabs = ['show' => 'details', 'history' => 'history'];
+    $assetTabs = ['show' => 'overview', 'history' => 'history'];
     if (auth()->user()->hamsRole() === 'property') {
         $assetTabs['condition'] = 'condition';
     }

@@ -11,7 +11,8 @@
             @else
                 <h1>@yield('title')</h1>
             @endif
-            @if ($property ?? null)<span>{{ $property->name }} &middot; {{ $property->property_code }}</span>@endif
+            {{-- The asset tabs have their own line under the name; the property is in the menu and under All details. --}}
+            @if (($property ?? null) && ! $__env->hasSection('subtitle'))<span>{{ $property->name }} &middot; {{ $property->property_code }}</span>@endif
             @hasSection('actions')<div class="page-actions">@yield('actions')</div>@endif
         </div>
         @yield('page')

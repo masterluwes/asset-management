@@ -1198,6 +1198,7 @@ Route::middleware(['auth'])->prefix('asset-registry/{asset}')->where(['asset' =>
         Route::get('condition', 'condition')->name('condition');
         Route::get('edit', 'edit')->name('edit');
         Route::patch('/', 'update')->name('update');
+        Route::get('move', 'moveForm')->name('move.form');
         Route::post('move', 'move')->name('move');
         Route::get('retire', 'retireForm')->name('retire.form');
         Route::post('retire', 'retire')->name('retire');

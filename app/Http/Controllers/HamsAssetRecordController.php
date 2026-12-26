@@ -12,9 +12,11 @@ use App\Models\Setting;
 use App\View\Label as LabelView;
 use Carbon\Carbon;
 use Com\Tecnick\Barcode\Barcode;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -33,9 +35,12 @@ class HamsAssetRecordController extends Controller
 
     public const CONDITION_PER_PAGE = 20;
 
+    /** How many events and room neighbours the Overview shows before its "see all" link. */
+    private const OVERVIEW_ROWS = 5;
+
     /**
-     * The Details tab (TI2-185), like Snipe-IT's Info tab. Everyone of the property may open it, so a QR scan works
-     * for them too; only people who manage assets see Edit, Move, Print label and the "Add it" links.
+     * The Overview tab (TI2-185), like Snipe-IT's Info tab. Everyone of the property may open it, so a QR scan works
+     * for them too; only people who manage assets see Edit, Move, Print label and the "Add" links.
      */
     public function show(int $asset): View
     {
@@ -58,13 +63,54 @@ class HamsAssetRecordController extends Controller
             'canEdit' => $this->canManageAssets(),
             'canRetire' => auth()->user()->hamsCan('retire_assets'),
             'returnsTo' => $details->retired ? $this->statusAfterReinstating($record) : null,
-            'rooms' => $this->rooms($property),
-            'floors' => $this->floors($property),
+            'events' => $this->timeline($record->id)->limit(self::OVERVIEW_ROWS)->get(),
+            'neighbours' => $details->room ? $this->neighbours($property, $record) : collect(),
+            'shown' => self::OVERVIEW_ROWS,
+            // The room picker is only in the Reinstate form; Move has its own page.
+            'rooms' => $details->retired ? $this->rooms($property) : collect(),
+            'floors' => $details->retired ? $this->floors($property) : collect(),
         ]);
     }
 
     /**
-     * The History tab: every recorded change of the asset, newest first.
+     * The other assets in the same room, without retired ones: problems first, then by name.
+     */
+    private function neighbours(int $property, Asset $asset): Collection
+    {
+        return DB::table('assets')->where('assets.company_id', $property)->where('assets.location_id', $asset->location_id)
+            ->where('assets.id', '!=', $asset->id)->whereNull('assets.deleted_at')
+            ->join('status_labels', 'status_labels.id', '=', 'assets.status_id')->where('status_labels.archived', 0)
+            ->leftJoin('models', 'models.id', '=', 'assets.model_id')
+            ->leftJoinSub(HamsInspectionController::latestConditions($property), 'latest', 'latest.asset_id', '=', 'assets.id')
+            ->get(['assets.id', 'assets.asset_tag', 'assets.name', 'models.name as model', 'status_labels.name as status', 'status_labels.archived as retired',
+                'status_labels.deployable', 'status_labels.pending', 'latest.condition'])
+            ->sortBy(fn ($other) => [in_array($other->condition, ['defective', 'missing'], true) ? 0 : 1, mb_strtolower($other->name ?: (string) $other->model), $other->asset_tag])
+            ->values();
+    }
+
+    /**
+     * The asset's recorded changes and inspection results in one list, newest first.
+     *
+     * @param  array<int, string>|null  $actions  only these changes, or all of them
+     */
+    private function timeline(int $asset, ?array $actions = null): Builder
+    {
+        $events = DB::table('hams_asset_history')->where('asset_id', $asset)
+            ->when($actions, fn ($query) => $query->whereIn('action', $actions))
+            ->selectRaw("id, 'event' as kind, action, created_at as happened_at, actor_name as who, role, summary, reason, changes,
+                NULL as result, NULL as note, NULL as room_number, NULL as floor_name, NULL as inspection_id");
+        // shortcut: defect and repair entries join this union as their own kind when the defect feature is built (TI2-170).
+        $results = DB::table('hams_inspection_results as r')->join('hams_inspections as i', 'i.id', '=', 'r.inspection_id')
+            ->where('r.asset_id', $asset)
+            ->selectRaw("r.id, 'inspection' as kind, NULL as action, i.submitted_at as happened_at, i.inspector_name as who, i.inspector_role as role,
+                NULL as summary, NULL as reason, NULL as changes, r.result, r.note, r.room_number, r.floor_name, r.inspection_id");
+
+        return DB::query()->fromSub($events->unionAll($results), 'timeline')
+            ->orderByDesc('happened_at')->orderByDesc('kind')->orderByDesc('id');
+    }
+
+    /**
+     * The History tab: every recorded change and inspection result of the asset, newest first.
      */
     public function history(int $asset): View
     {
@@ -74,7 +120,7 @@ class HamsAssetRecordController extends Controller
         return view('hams.assets.history', [
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
             'asset' => $this->details($record),
-            'history' => DB::table('hams_asset_history')->where('asset_id', $record->id)->orderByDesc('id')->get(),
+            'history' => $this->timeline($record->id)->paginate(self::CONDITION_PER_PAGE),
         ]);
     }
 
@@ -121,17 +167,7 @@ class HamsAssetRecordController extends Controller
         $property = $this->propertyId(['property']);
         $record = $this->asset($property, $asset);
 
-        $events = DB::table('hams_asset_history')->where('asset_id', $record->id)
-            ->whereIn('action', ['registered', 'moved', 'retired', 'reinstated'])
-            ->selectRaw("id, 'event' as kind, action, created_at as happened_at, actor_name as who, summary, reason, changes,
-                NULL as result, NULL as note, NULL as room_number, NULL as floor_name, NULL as inspection_id");
-        // shortcut: defect and repair entries join this union as their own kind when the defect feature is built (TI2-170).
-        $results = DB::table('hams_inspection_results as r')->join('hams_inspections as i', 'i.id', '=', 'r.inspection_id')
-            ->where('r.asset_id', $record->id)
-            ->selectRaw("r.id, 'inspection' as kind, NULL as action, i.submitted_at as happened_at, i.inspector_name as who,
-                NULL as summary, NULL as reason, NULL as changes, r.result, r.note, r.room_number, r.floor_name, r.inspection_id");
-        $timeline = DB::query()->fromSub($events->unionAll($results), 'timeline')
-            ->orderByDesc('happened_at')->orderByDesc('kind')->orderByDesc('id')
+        $timeline = $this->timeline($record->id, ['registered', 'moved', 'retired', 'reinstated'])
             ->paginate(self::CONDITION_PER_PAGE);
 
         $inspected = DB::table('hams_inspection_results as r')->join('hams_inspections as i', 'i.id', '=', 'r.inspection_id')
@@ -233,6 +269,23 @@ class HamsAssetRecordController extends Controller
 
         return to_route('hams.assets.show', $asset)
             ->with('success', trans($changed ? 'hams/assets.saved' : 'hams/assets.no_changes'));
+    }
+
+    public function moveForm(int $asset): View|RedirectResponse
+    {
+        $property = $this->managedProperty();
+        $record = $this->asset($property, $asset);
+        if ($this->isRetired($record)) {
+            return to_route('hams.assets.show', $record->id)->withErrors(['asset' => trans('hams/assets.retired_locked')]);
+        }
+
+        return view('hams.assets.move', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'asset' => $this->details($record),
+            'version' => $this->version($record),
+            'rooms' => $this->rooms($property),
+            'floors' => $this->floors($property),
+        ]);
     }
 
     public function move(Request $request, int $asset): RedirectResponse

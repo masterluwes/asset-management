@@ -175,7 +175,7 @@ class HamsDepartmentTest extends TestCase
         $this->get('/asset-registry')->assertSee('Engineering');
         $this->get('/property-departments')->assertOk();
 
-        preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$asset")->getContent(), $version);
+        preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$asset/edit")->getContent(), $version);
         $this->patch("/asset-registry/$asset", ['model_id' => $this->model, ...$this->kind($this->model), 'status_id' => $this->status,
             'department_id' => $housekeeping, 'version' => html_entity_decode($version[1])])->assertSessionHasNoErrors();
 
@@ -220,7 +220,7 @@ class HamsDepartmentTest extends TestCase
 
         // The asset keeps it, and can still be saved with it.
         $this->get("/asset-registry/$asset/edit")->assertSee('Engineering (ENG) · Inactive');
-        preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$asset")->getContent(), $version);
+        preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$asset/edit")->getContent(), $version);
         $this->patch("/asset-registry/$asset", ['model_id' => $this->model, ...$this->kind($this->model), 'status_id' => $this->status, 'name' => 'Lobby aircon',
             'department_id' => $engineering, 'version' => html_entity_decode($version[1])])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('assets', ['id' => $asset, 'hams_department_id' => $engineering, 'name' => 'Lobby aircon']);
