@@ -69,7 +69,7 @@ class HamsCatalog
      * The active department that looks after each asset type in a property, by type id: the one the property chose, else
      * the usual one when the property has it. A type without either is left out and must be chosen.
      *
-     * @return Collection<int, object> id, name and hams_code
+     * @return Collection<array-key, \stdClass> id, name and hams_code
      */
     public static function departments(int $property): Collection
     {

@@ -108,10 +108,10 @@ class HamsInspectionController extends Controller
         $property = $this->propertyFor('inspect_rooms');
         $found = $this->inspection($property, $inspection);
         abort_unless(self::canCorrect($found), 403);
-        $results = DB::table('hams_inspection_results')->where('inspection_id', $found->id)->get(['asset_id', 'result', 'note'])->keyBy('asset_id');
+        $results = DB::table('hams_inspection_results')->where('inspection_id', $found->id)->get(['asset_id', 'result', 'note']);
 
         return redirect()->route('hams.inspections.checklist', $this->newChecklist($property, $this->inspectableRoom($property, $found->room_id)->id, $found->id))
-            ->withInput(['results' => $results->map->result->all(), 'notes' => $results->map->note->filter()->all()]);
+            ->withInput(['results' => $results->pluck('result', 'asset_id')->all(), 'notes' => $results->pluck('note', 'asset_id')->filter()->all()]);
     }
 
     private static function canCorrect(object $inspection): bool

@@ -16,7 +16,7 @@ class HamsRoomContents
      * One row per asset type and area of each room, in the order one walks through a room.
      *
      * @param  Collection<int, object>  $rooms  rooms of one property, with id and hams_room_class_id
-     * @return Collection<int, Collection<int, object>> by room id: type_id, type, area, model_id, wanted, models, assets, to_add, extra and none
+     * @return Collection<array-key, Collection> by room id: type_id, type, area, model_id, wanted, models, assets, to_add, extra and none
      */
     public static function of(int $property, Collection $rooms): Collection
     {
