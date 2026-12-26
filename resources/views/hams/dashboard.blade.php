@@ -40,7 +40,7 @@
 
     <ul class="day-tiles">
         <li><a href="{{ $list('send') }}"><b @class(['bad' => $dashboard['send']->isNotEmpty()])>{{ number_format($dashboard['send']->count()) }}</b>
-            <span><strong>{{ trans('hams/repairs.states.send') }}</strong><small>{{ ($at = $oldest($dashboard['send'])) ? trans('hams/dashboard.oldest_waiting', ['days' => \App\Helpers\HamsRepairs::days($at)]) : trans('hams/dashboard.none_waiting') }}</small></span></a></li>
+            <span><strong>{{ trans('hams/repairs.states.send') }}</strong><small>{{ ($at = $oldest($dashboard['send'])) ? trans('hams/dashboard.oldest_waiting', ['days' => lcfirst(\App\Helpers\HamsRepairs::days($at))]) : trans('hams/dashboard.none_waiting') }}</small></span></a></li>
         <li><a href="{{ $list('missing') }}"><b @class(['bad' => $dashboard['missing']->isNotEmpty()])>{{ number_format($dashboard['missing']->count()) }}</b>
             <span><strong>{{ trans('hams/dashboard.missing') }}</strong><small>{{ trans($dashboard['missing']->isEmpty() ? 'hams/dashboard.all_found' : ($canManage ? 'hams/dashboard.missing_hint' : 'hams/dashboard.missing_look')) }}</small></span></a></li>
         @if ($showDue)
