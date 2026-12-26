@@ -29,6 +29,8 @@ return [
     'property_required' => 'Choose the property this person will manage.',
 
     'properties' => 'Properties',
+    'property_provisioning' => 'Property provisioning',
+    'property_provisioning_hint' => 'Add a hotel to HAMS. After you create it, invite its first Property Admin.',
     'active_property_admins' => 'Active Property Admins',
     'no_active_admin' => 'No active Property Admin',
 

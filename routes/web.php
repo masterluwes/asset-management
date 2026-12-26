@@ -1105,6 +1105,7 @@ Route::middleware(['auth'])->prefix('properties')->name('hams.properties.')
     ->controller(\App\Http\Controllers\HamsPropertyController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'save')->name('store');
+        Route::get('create', 'create')->name('create');
         // Up to 18 digits: a longer id overflows the controller's int and crashed with a 500.
         Route::get('{property}', 'show')->where('property', '[0-9]{1,18}')->name('show');
         Route::patch('{property}', 'save')->where('property', '[0-9]{1,18}')->name('update');

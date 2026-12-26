@@ -43,11 +43,15 @@ class HamsPropertyController extends Controller
                 ->when(in_array(request('status'), ['active', 'inactive'], true),
                     fn ($query) => $query->where('property_active', request('status') === 'active'))
                 ->orderBy('name')->orderBy('id')->paginate(20)->withQueryString(),
-            'choices' => $this->choices(),
         ]);
     }
 
-    /** Every property, for the form's property picker. */
+    public function create()
+    {
+        return view('hams.properties.create');
+    }
+
+    /** Every property, for the edit form's property picker. */
     private function choices()
     {
         return $this->properties()->orderBy('name')->orderBy('id')->get(['id', 'name', 'property_code']);
