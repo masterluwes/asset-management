@@ -191,6 +191,10 @@ return [
     'save_password' => 'Save password',
 
     // Who did what (FR-10).
+    'forgot_title' => 'Forgot your password?',
+    'forgot_send' => 'Send me a link',
+    'forgot_help' => 'Use the email address your invitation was sent to. If you cannot remember it, ask your Property Admin.',
+    'edit_property' => 'Edit property details',
     'history' => [
         'title' => 'History',
         'full_history' => 'Full history',
@@ -213,7 +217,7 @@ return [
         'clear' => 'Clear',
         'nothing' => 'No history matches these filters. Change them or clear them to see everything.',
         'none_yet' => 'Nothing has been recorded yet. Entries appear here as soon as someone adds or changes a record.',
-        'maintenance_empty' => 'Only repair entries show here, and there are none yet. Problems found by room inspections are in the asset list.',
+        'maintenance_empty' => 'Only repairs show here, and there are none yet. Problems found by room inspections are in the asset list.',
         'see_problems' => 'See assets with a problem',
         'clear_filters' => 'Clear filters',
         'count' => '{1} 1 entry|[2,*] :count entries',

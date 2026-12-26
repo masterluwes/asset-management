@@ -26,7 +26,11 @@
                 $backUrl = \App\Helpers\Helper::sameOriginUrl(url()->previous());
                 $backUrl = ($backUrl && $backUrl !== url()->current()) ? $backUrl : url('/');
             @endphp
-            <a class="button" href="{{ $backUrl }}">{{ trans('hams/errors.go_back') }}</a>
+            @if ($code === 419 && ! auth()->check())
+                <a class="button" href="{{ route('login') }}">{{ trans('hams/errors.sign_in_again') }}</a>
+            @else
+                <a class="button" href="{{ $backUrl }}">{{ trans('hams/errors.go_back') }}</a>
+            @endif
             <div class="error-ref">
                 {{ trans('hams/errors.reference') }}: <code>{{ \App\Exceptions\Handler::referenceCode() }}</code>
                 <p>{{ trans('hams/errors.reference_hint') }}</p>

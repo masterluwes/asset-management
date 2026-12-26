@@ -131,7 +131,7 @@ class HamsRoomChecklistTest extends TestCase
         $this->assertTrue($page->viewData('dueByFloor')->isEmpty());
         $page->assertDontSee('Every room is up to date.');
         $dashboard = $this->get(route('hams.workspace'))->assertOk()->assertSee('No assets yet')->assertDontSee('Every room is up to date.')->viewData('dashboard');
-        $this->assertSame([3, 0], [$dashboard['roomCount'], $dashboard['dueCount']]);
+        $this->assertSame([3, 0], [$dashboard['roomCount'], $dashboard['dueRooms']->count()]);
     }
 
     public function test_due_rooms_are_overdue_first_then_never_inspected_each_by_floor_and_room_number(): void
@@ -151,7 +151,7 @@ class HamsRoomChecklistTest extends TestCase
         // Without a floor chosen, the next room is the first of that order, and its floor is shown. After a room, it is the next door on that floor.
         $this->assertSame('G-01', $this->get(route('hams.inspections.index'))->viewData('next')->hams_room_number);
         $this->assertSame('301', $this->get(route('hams.inspections.index', ['floor' => $this->floor, 'after' => $this->room('300')]))->viewData('next')->hams_room_number);
-        $this->assertSame(array_slice($order, 0, 5), $this->get(route('hams.workspace'))->viewData('dashboard')['dueRooms']->pluck('hams_room_number')->all());
+        $this->assertSame($order, $this->get(route('hams.workspace'))->viewData('dashboard')['dueRooms']->pluck('hams_room_number')->all());
     }
 
     public function test_a_floor_lists_only_its_due_rooms_and_the_total_matches_the_dashboard(): void
@@ -172,7 +172,7 @@ class HamsRoomChecklistTest extends TestCase
         $response = $this->get(route('hams.inspections.index', ['floor' => $this->floor]))->assertOk();
 
         $this->assertSame([$never, $overdue], $response->viewData('rooms')->where('due', true)->pluck('id')->values()->all());
-        $this->assertSame($dashboard['dueCount'], $response->viewData('dueByFloor')->sum());
+        $this->assertSame($dashboard['dueRooms']->count(), $response->viewData('dueByFloor')->sum());
         $response->assertSee(['4 rooms due, 1 of them overdue', 'Due on Floor 3', '1 day overdue', 'Floor 5', 'Ground'])->assertDontSee('Floor Ground');
 
         $this->inspected($never, now());

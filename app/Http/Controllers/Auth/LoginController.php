@@ -591,9 +591,9 @@ class LoginController extends Controller
         $sloRedirectUrl = null;
         $sloRequestUrl = null;
 
-        // Only allow GET if we are doing SAML SLO otherwise abort with 405
+        // GET only signs out for SAML SLO. A typed or bookmarked /logout signs nobody out: it opens the first page, or sign-in.
         if ($request->isMethod('GET') && ! $samlLogout) {
-            abort(405);
+            return redirect()->route(auth()->check() ? 'home' : 'login');
         }
 
         if ($saml->isEnabled()) {

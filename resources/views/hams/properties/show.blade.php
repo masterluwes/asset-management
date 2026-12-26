@@ -68,6 +68,9 @@
                 @include('hams.properties.pager', ['items' => $events])
             </section>
         </div>
-        @include('hams.properties.form')
+        <details class="edit-property" @if ($errors->hasAny(['name', 'code', 'status', 'confirmation', 'reason'])) open @endif>
+            <summary class="button"><i class="fas fa-pen" aria-hidden="true"></i>{{ trans('hams.edit_property') }}</summary>
+            @include('hams.properties.form')
+        </details>
     </div>
 @stop

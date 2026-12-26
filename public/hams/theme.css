@@ -129,18 +129,17 @@ label { font-weight: 600; }
 .button:hover { border-color: #b4b9c6; }
 .button.primary { background: var(--purple); border-color: var(--purple); color: white; box-shadow: 0 1px 2px rgba(43, 82, 196, .3); }
 .button.primary:not(:disabled):hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-.button.danger { background: var(--red-soft); border-color: #f3c7c2; color: var(--red); }
 
-/* The button that carries out a removal is solid; the one that only opens its form stays light. */
-form button.button.danger { background: var(--red); border-color: var(--red); color: #fff; }
-form button.button.danger:hover { filter: brightness(.92); }
+/* Red fill only on the button that carries out a removal; one that opens its form has red words only. */
+.button.danger { background: var(--red); border-color: var(--red); color: #fff; }
+.button.danger:hover { filter: brightness(.92); }
 
 /* An action on one row or card (Edit, Inspect, History): lighter than a page's own buttons, but still a button. */
 .button.small { min-height: 34px; padding: 5px 12px; color: var(--purple); background: var(--paper); text-decoration: none; white-space: nowrap; }
 .button.small i { font-size: 12px; }
 .button.small:hover { background: var(--lavender); border-color: var(--purple); }
-.button.small.danger { color: var(--red); border-color: #f3c7c2; }
-.button.small.danger:hover { background: var(--red-soft); border-color: var(--red); }
+.button.small.danger { border-color: var(--line-strong); background: var(--paper); color: var(--red); }
+.button.small.danger:hover { background: var(--red-soft); border-color: var(--red); filter: none; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* These rows already have a gap; an older rule would push every second button 4px further. */
 .panel-head :is(.row-actions, .calendar-months) .button + .button { margin-left: 0; }
@@ -191,7 +190,6 @@ td .row-actions { flex-wrap: nowrap; justify-content: flex-end; }
   /* The menu leaves the top bar little room: the search is its icon and nothing wraps. */
   .search-trigger :is(span, kbd) { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .top .top-right { flex: none; white-space: nowrap; }
-  .dash-actions .button { white-space: nowrap; }
 }
 @media (max-width: 767px) {
   .top { height: 56px; }
@@ -201,8 +199,7 @@ td .row-actions { flex-wrap: nowrap; justify-content: flex-end; }
   .panel-head > .button.small { max-width: 100%; white-space: normal; }
   .button.small, .more-details summary, .status-options a { min-height: 44px; }
   .status-options a { display: inline-flex; align-items: center; }
-  .dash-feed p a, .property-fields small > a { display: inline-block; padding-block: 13px; }
-  .dash-feed p a { margin-block: -13px; }
+  .property-fields small > a { display: inline-block; padding-block: 13px; }
   .page-actions { margin-left: 0; width: 100%; }
   .panel-head > .row-actions { margin-left: 0; width: 100%; }
   .panel-head > .row-actions .button { flex: 1 1 40%; justify-content: center; }
@@ -212,59 +209,7 @@ td .row-actions { flex-wrap: nowrap; justify-content: flex-end; }
   .dialog-actions .button { flex: 1; }
 }
 
-/* Property Admin dashboard (hams/dashboard.blade.php) */
-.property-dashboard { display: flex; flex-direction: column; gap: 20px; }
-.dash-intro { display: flex; align-items: center; gap: 16px; margin-top: -10px; }
-.dash-intro p { margin: 0; color: var(--muted); }
-.dash-actions { margin-left: auto; display: flex; gap: 10px; }
-.dash-actions .button { display: inline-flex; align-items: center; gap: 8px; }
-.dash-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.dash-kpi { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--surface-radius); box-shadow: var(--shadow); text-decoration: none; transition: border-color .15s; }
-a.dash-kpi:hover, a.dash-kpi:focus-visible { border-color: #9facd0; color: var(--ink); text-decoration: none; }
-.dash-kpi-top { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; font-weight: 600; }
-.dash-kpi strong { font-size: 28px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.dash-kpi small { color: var(--muted); font-size: 12.5px; }
-.dash-kpi .good { color: var(--green); font-weight: 600; }
-.dash-kpi .warn { color: var(--amber); font-weight: 600; }
-.dash-kpi .bad { color: var(--red); font-weight: 600; }
-.dash-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; font-size: 14px; }
-.dash-icon.teal { background: var(--lavender); color: var(--purple); }
-.dash-icon.amber { background: var(--amber-soft); color: var(--amber); }
-.dash-icon.red { background: var(--red-soft); color: var(--red); }
-.dash-icon.blue { background: var(--blue-soft); color: var(--blue); }
-.dash-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.dash-stack { display: flex; flex-direction: column; gap: 16px; }
-.dash-grid .panel { margin: 0; overflow: hidden; }
-.dash-grid td small { display: block; color: var(--muted); font-size: 12px; }
-.dash-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.dash-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.dash-pill.amber { background: var(--amber-soft); color: var(--amber); }
-.dash-pill.red { background: var(--red-soft); color: var(--red); }
-.dash-condition { display: flex; flex-direction: column; gap: 14px; padding: 18px; }
-.dash-bar { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; }
-.dash-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
-.dash-legend li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.dash-legend b { margin-left: auto; font-variant-numeric: tabular-nums; }
-.dash-legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
-.dash-bar .teal, .dash-legend .teal { background: #2f9e68; }
-.dash-bar .mint, .dash-legend .mint { background: #8aa0d8; }
-.dash-bar .amber, .dash-legend .amber { background: #e2a54a; }
-.dash-bar .blue, .dash-legend .blue { background: #9a7bd0; }
-.dash-bar .red, .dash-legend .red { background: #d4574b; }
-.dash-feed { margin: 0; padding: 4px 18px 12px; list-style: none; }
-.dash-feed li { display: flex; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
-.dash-feed li:first-child { border-top: 0; }
-.dash-feed p { margin: 0; font-size: 13.5px; }
-.dash-feed small { color: var(--muted); font-size: 12px; }
-@media (max-width: 1100px) { .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dash-grid { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 767px) {
-  .dash-intro { flex-direction: column; align-items: stretch; margin-top: 0; }
-  .dash-actions { margin-left: 0; }
-  .dash-actions .button { flex: 1; justify-content: center; }
-  .dash-kpis { gap: 10px; }
-  .dash-kpi { padding: 12px; }
-  .dash-kpi strong { font-size: 22px; }
-}
+.property-dashboard { display: flex; flex-direction: column; }
 
 /* Collapsed sidebar: the property card shrinks to its status dot; the name stays in the card's title tooltip. */
 @media (min-width: 851px) {
@@ -295,3 +240,14 @@ a.dash-kpi:hover, a.dash-kpi:focus-visible { border-color: #9facd0; color: var(-
 /* Rooms, assets and pages in the top bar's search. */
 .search-results h3 { margin: 10px 0 0; color: var(--muted); font-size: 14px; font-weight: 600; }
 .search-results a small { display: block; color: var(--muted); font-size: 14px; font-weight: 400; }
+
+/* On paper: the page itself, without the menu, the top bar, buttons and filters. */
+@media print {
+  .sidebar, .scrim, .top, .skip, .offline-note, .button, .page-actions, .asset-tabs, .feedback, .ticked-bar, .registry-filters, .registry-chips, .registry-pages, .history-filters, .pagination, .tick, dialog { display: none !important; }
+  html, body, .workspace, .property-main, main { display: block; width: auto; min-height: 0; margin: 0; padding: 0; background: #fff; }
+  .panel { border-color: #999; box-shadow: none; break-inside: avoid-page; }
+  .panel:has(table) { break-inside: auto; overflow: visible; }
+  tr, li, article { break-inside: avoid; }
+  thead { display: table-header-group; }
+  a { color: inherit; text-decoration: none; }
+}

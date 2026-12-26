@@ -1,10 +1,10 @@
 /* History page (TI2-33): readable dates, a clear "What changed" toggle, and a short filter panel on a phone. */
-.history-count { margin: 0; padding: 12px 15px; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--line); }
+.history-count { margin: 0; padding: 12px 15px; color: var(--muted); font-size: 14px; border-bottom: 1px solid var(--line); }
 .history-when span, .history-when small { display: block; white-space: nowrap; }
-.history-when small { color: var(--muted); font-weight: 400; font-size: 12px; }
+.history-when small { color: var(--muted); font-weight: 400; font-size: 14px; }
 .history-table .asset-tag { white-space: nowrap; overflow-wrap: normal; }
-.history-table td small { display: block; color: var(--muted); font-size: 12px; }
-.history-none { color: var(--muted); font-size: 13px; }
+.history-table td small { display: block; color: var(--muted); font-size: 14px; }
+.history-none { color: var(--muted); font-size: 14px; }
 
 .history-details summary { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; color: var(--purple); font-weight: 600;
   border: 1px solid var(--line-strong); border-radius: var(--control-radius); cursor: pointer; list-style: none; white-space: nowrap; }
@@ -21,7 +21,7 @@
 
 /* Page numbers are small buttons, not bare digits. */
 .pagination { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; margin: 0; padding: 14px 15px; list-style: none; }
-.page-link { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; min-height: 38px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--control-radius); background: var(--paper); font-size: 13px; font-weight: 600; text-decoration: none; }
+.page-link { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; min-height: 38px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--control-radius); background: var(--paper); font-size: 14px; font-weight: 600; text-decoration: none; }
 a.page-link:hover { background: var(--lavender); border-color: var(--purple); }
 .active .page-link { background: var(--purple); border-color: var(--purple); color: #fff; }
 .disabled .page-link { color: var(--muted); opacity: .6; }
@@ -46,4 +46,19 @@ a.page-link:hover { background: var(--lavender); border-color: var(--purple); }
   /* Two filters a row, so the results start on the first screen. */
   .history-filters .formgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .history-filters .formgrid input, .history-filters .formgrid select { min-width: 0; width: 100%; }
+}
+
+.more-filters { padding: 0 18px 14px; }
+.more-filters > summary { width: fit-content; min-height: 44px; display: flex; align-items: center; color: var(--purple); font-size: 15px; font-weight: 600; cursor: pointer; }
+.more-filters > .formgrid { padding: 6px 0 0; }
+@media (max-width: 767px) {
+  /* A compact card: what happened and to what first, who and when small below. */
+  .history-table > tbody > tr { display: flex; flex-direction: column; gap: 4px; }
+  .history-table > tbody > tr > td { padding: 0; }
+  .history-table > tbody > tr > td::before { display: none; }
+  .history-table > tbody > tr > td:nth-child(4) { order: -2; font-weight: 600; font-size: 16px; }
+  .history-table > tbody > tr > td:nth-child(5) { order: -1; }
+  .history-table > tbody > tr > td:nth-child(3) { display: none; }
+  .history-when span, .history-when small { display: inline; }
+  .history-table > tbody > tr > .history-when, .history-table > tbody > tr > td:nth-child(2) { color: var(--muted); font-weight: 400; font-size: 14px; }
 }

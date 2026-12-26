@@ -300,7 +300,7 @@
   }
 
   const sectionIcons = {
-    "Property operations": "building", Maintenance: "tools", Administration: "briefcase",
+    "Property operations": "building", Maintenance: "tools", Administration: "users-cog",
     "System administration": "server", "Technical operations": "sliders-h", Account: "user-circle",
   };
 

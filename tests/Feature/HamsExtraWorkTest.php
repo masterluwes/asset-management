@@ -75,7 +75,7 @@ class HamsExtraWorkTest extends TestCase
         $this->assertSame('maintenance', $ben->hamsRole());
         $this->assertNull($ben->hamsExtraWork());
         $this->assertSame(['old' => 'Room inspections', 'new' => 'No extra work'], $this->lastLog($ben)['extra_work']);
-        $this->assertSame(['calendar', 'profile', 'locations'], $this->menuLinks($ben));
+        $this->assertSame(['calendar', 'profile', 'locations', 'activity'], $this->menuLinks($ben));
         $this->actingAs($ben)->get(route('hams.inspections.index'))->assertForbidden();
     }
 

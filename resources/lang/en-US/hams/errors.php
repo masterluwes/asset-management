@@ -5,6 +5,7 @@
  */
 return [
     'go_back' => 'Go back',
+    'sign_in_again' => 'Sign in again',
     'reference' => 'Reference code',
     'reference_hint' => 'If you contact IT, give them this code.',
 

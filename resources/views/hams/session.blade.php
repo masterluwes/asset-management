@@ -20,7 +20,7 @@
                 'roomAssets' => auth()->user()->hasHamsAccess(['staff']) ? route('hams.assets.rooms') : null,
                 'inspections' => auth()->user()->hamsCan('inspect_rooms') ? route('hams.inspections.index') : null,
                 'users' => $hamsRole === 'property' && auth()->user()->can('manage-property-users') ? route('hams.users.index') : null,
-                'activity' => auth()->user()->hasHamsAccess(['property', 'staff']) ? route('hams.history.index') : null,
+                'activity' => auth()->user()->hasHamsAccess(['property', 'staff', 'maintenance']) ? route('hams.history.index') : null,
             ]) : array_filter([
                 'profile' => auth()->user()->hamsRole() ? route('hams.account.show') : route('profile'),
                 'personalAssets' => route('view-assets'),

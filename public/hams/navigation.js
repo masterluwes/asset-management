@@ -422,7 +422,7 @@ if (nativeNav && hamsSession) {
   const built = navigation.filter(item => hamsSession.links[item.id]);
   const path = item => new URL(item.href).pathname;
   // The page's own menu item first: /properties/create is also under /properties.
-  const active = built.find(item => location.pathname === path(item))
+  const active = (location.pathname === new URL(hamsSession.home).pathname ? navigation[0] : built.find(item => location.pathname === path(item)))
     || built.find(item => location.pathname.startsWith(path(item) + "/"));
   window.hamsWorkflows.mount(nativeNav, {
     navigation,

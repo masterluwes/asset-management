@@ -194,3 +194,6 @@ fieldset legend {font-size:13px;color:#8c2138}
 .type-models p {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;font-size:14px}
 .type-models a {display:inline-flex;align-items:center;min-height:44px;font-size:14px}
 .type-models .link-button {min-height:44px;border:0;background:none;color:var(--purple);font:inherit;font-weight:600;cursor:pointer}
+.edit-property > summary {width:fit-content;list-style:none}
+.edit-property > summary::-webkit-details-marker {display:none}
+.edit-property[open] > summary {margin-bottom:12px}

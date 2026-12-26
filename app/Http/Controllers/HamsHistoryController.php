@@ -48,7 +48,7 @@ class HamsHistoryController extends Controller
         }
         $visible = $this->visible($role, $property);
         $entries = $visible ? $this->filtered(clone $visible, $filters)->orderByDesc('created_at')->orderByDesc('entry_id')
-            ->paginate(50)->withQueryString() : null;
+            ->paginate(25)->withQueryString() : null;
 
         return view('hams.history.index', [
             'role' => $role,
@@ -102,7 +102,7 @@ class HamsHistoryController extends Controller
     /**
      * Every entry the role may see, as one query. Super Admin: technical entries only (property setup and accounts).
      * Property Admin: their property's assets, floors and rooms, and accounts. Staff: assets, floors and rooms.
-     * Maintenance Personnel: defects and repairs only, which are not recorded yet.
+     * Maintenance Personnel: problems reported and repairs only.
      */
     private function visible(string $role, ?int $property): ?Builder
     {
@@ -110,6 +110,7 @@ class HamsHistoryController extends Controller
             'system' => [$this->propertySetup(), $this->accounts(), $this->roleRights()],
             'property' => [$this->assets(), $this->locations(), $this->checklists(), $this->inspections(), $this->accounts()],
             'staff' => [$this->assets(), $this->locations(), $this->checklists(), $this->inspections()],
+            'maintenance' => [$this->assets()->whereIn('h.action', ['problem_reported', 'sent_for_repair', 'repair_started', 'repair_fixed', 'back_in_use'])],
             default => [],
         };
         if ($sources === []) {
@@ -141,7 +142,8 @@ class HamsHistoryController extends Controller
                 ->orWhere(fn ($q) => $q->where('source', 'inspection')->whereIn('entry_id',
                     DB::table('hams_inspection_results')->where('asset_id', $id)->select('inspection_id')))))
             ->when($filters['person'] ?? null, fn ($q, $id) => $q->where('actor_id', (int) $id))
-            ->when($filters['action'] ?? null, fn ($q, $action) => $q->where('action', $action));
+            // Opening a checklist changes nothing: listed only when that action is asked for.
+            ->when($filters['action'] ?? null, fn ($q, $action) => $q->where('action', $action), fn ($q) => $q->where('source', '!=', 'checklist'));
     }
 
     /**

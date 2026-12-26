@@ -1,9 +1,9 @@
 @extends('layouts.hams-auth')
 
-@section('title', trans('auth/general.send_password_link'))
+@section('title', trans('hams.forgot_title'))
 
 @section('panel')
-    <h1>{{ trans('auth/general.send_password_link') }}</h1>
+    <h1>{{ trans('hams.forgot_title') }}</h1>
 
     @if ($snipeSettings->custom_forgot_pass_url)
         <p><a href="{{ $snipeSettings->custom_forgot_pass_url }}" rel="noopener">{{ trans('auth/general.ldap_reset_password') }}</a></p>
@@ -23,10 +23,10 @@
 
             <details>
                 <summary>{{ trans('general.show_help') }}</summary>
-                <p>{!! trans('auth/general.username_help_bottom') !!}</p>
+                <p>{{ trans('hams.forgot_help') }}</p>
             </details>
 
-            <div class="footer"><button type="submit" class="button primary">{{ trans('auth/general.email_reset_password') }}</button></div>
+            <div class="footer"><button type="submit" class="button primary">{{ trans('hams.forgot_send') }}</button></div>
         </form>
     @endif
 
