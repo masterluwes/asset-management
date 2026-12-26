@@ -45,7 +45,7 @@
                         @else
                             <ul class="room-list">
                                 @foreach ($items as $item)
-                                    <li>{{ $item->quantity }} × {{ $item->model }} <small>{{ $item->type }}{{ $item->type_code ? '' : ' ('.trans('hams/departments.types.no_code').')' }}</small></li>
+                                    <li>{{ $item->quantity }} × {{ $item->model }} <small>{{ $item->type }}{{ $item->area ? ', '.trans('hams/room-classes.areas.'.$item->area) : '' }}{{ $item->type_code ? '' : ' ('.trans('hams/departments.types.no_code').')' }}</small></li>
                                 @endforeach
                             </ul>
                         @endif

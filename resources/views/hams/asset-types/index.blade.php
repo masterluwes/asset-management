@@ -19,6 +19,15 @@
                     @foreach ($types as $type)
                         <li>
                             <span><strong>{{ $type->name }}</strong><small>{{ trans_choice('hams/departments.types.model_count', $type->models, ['count' => $type->models]) }}</small></span>
+                            <label class="type-area"><span class="sr-only">{{ trans('hams/departments.types.area_for', ['name' => $type->name]) }}</span>
+                                <select name="areas[{{ $type->id }}]" title="{{ trans('hams/departments.types.area') }}" @error('areas.'.$type->id) aria-invalid="true" @enderror>
+                                    <option value="">{{ trans('hams/departments.types.no_area') }}</option>
+                                    @foreach (\App\Helpers\HamsRoomTypes::AREAS as $area)
+                                        <option value="{{ $area }}" @selected(old('areas.'.$type->id, $type->hams_area) === $area)>{{ trans('hams/room-classes.areas.'.$area) }}</option>
+                                    @endforeach
+                                </select>
+                                @error('areas.'.$type->id)<span class="error">{{ $message }}</span>@enderror
+                            </label>
                             @if ($type->hams_code)
                                 <b class="type-code">{{ $type->hams_code }}</b>
                             @else
@@ -30,8 +39,8 @@
                         </li>
                     @endforeach
                 </ul>
-                @if ($missing)
-                    <div class="save-bar"><small>{{ trans('hams/departments.types.save_hint') }}</small><button class="button primary">{{ trans('hams/departments.types.save') }}</button></div>
+                @if ($types->isNotEmpty())
+                    <div class="save-bar"><small>{{ $missing ? trans('hams/departments.types.save_hint') : '' }}</small><button class="button primary">{{ trans('hams/departments.types.save') }}</button></div>
                 @endif
             </form>
         </main>

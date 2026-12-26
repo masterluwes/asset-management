@@ -3,7 +3,7 @@
 @section('title', trans('hams/assets.edit'))
 @section('crumbs')<a href="{{ route('hams.assets.show', $asset->id) }}">{{ $asset->asset_tag }}</a> / @endsection
 @section('page')
-    @include('hams.partials.top-error', ['beside' => ['category_id', 'model_id', '_snipeit_*', 'name', 'status_id', 'serial', 'old_label', 'notes', 'department_id', 'purchase_date', 'installed_on', 'purchase_cost', 'order_number', 'supplier', 'warranty_months', 'photo']])
+    @include('hams.partials.top-error', ['beside' => ['category_id', 'model_id', '_snipeit_*', 'name', 'status_id', 'serial', 'old_label', 'notes', 'department_id', 'purchase_date', 'installed_on', 'purchase_cost', 'order_number', 'supplier', 'warranty_months', 'photo', 'area']])
     <section class="panel register-panel">
         <header class="panel-head"><h2>{{ trans('hams/assets.details') }}</h2></header>
         <form method="post" action="{{ route('hams.assets.update', $asset->id) }}" class="property-fields" enctype="multipart/form-data">
@@ -51,6 +51,7 @@
                 <legend>{{ trans('hams/assets.group_where') }}</legend>
                 <small>{{ trans('hams/assets.group_where_edit_hint') }}</small>
                 @include('hams.assets.department-select', ['current' => $asset->hams_department_id])
+                @include('hams.assets.area-select', ['current' => $asset->hams_area])
             </fieldset>
             @include('hams.assets.purchase-fields')
             <div class="filter-actions">

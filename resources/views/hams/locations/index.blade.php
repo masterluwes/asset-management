@@ -10,13 +10,12 @@
                 // The same people who have History in their menu.
                 $seesHistory = auth()->user()->hasHamsAccess(['property', 'staff']);
             @endphp
-            @include('hams.partials.top-error', ['beside' => ['number', 'from', 'to', ...match (true) {
+            @include('hams.partials.top-error', ['beside' => match (true) {
                 $sentForm === 'add-floor', str_starts_with($sentForm, 'floor-') => ['name', 'sort_order'],
-                $sentForm === 'add-room' => ['name', 'room_class_id'],
-                $sentForm === 'range' => ['room_class_id'],
-                str_starts_with($sentForm, 'room-') => ['name', 'status', 'room_class_id'],
+                $sentForm === 'bulk' => ['rooms', 'bulk_type'],
+                str_starts_with($sentForm, 'room-') => ['name', 'status', 'type', 'room_class_id'],
                 default => [],
-            }]])
+            }])
             <div class="page-head">
                 <h1>{{ trans('hams/locations.title') }}</h1>
                 @if ($canManage)
@@ -24,36 +23,13 @@
                         <a class="button" href="{{ route('hams.locations.classes.index') }}"><i class="fas fa-layer-group" aria-hidden="true"></i>{{ trans('hams/room-classes.link') }}</a>
                         <button type="button" class="button @if ($floors->isEmpty()) primary @endif" data-opens="add-floor"><i class="fas fa-plus" aria-hidden="true"></i>{{ trans('hams/locations.add_floor') }}</button>
                         @if ($floors->isNotEmpty())
-                            <button type="button" class="button" data-opens="add-range"><i class="fas fa-list-ol" aria-hidden="true"></i>{{ trans('hams/locations.add_range') }}</button>
-                            <button type="button" class="button primary" data-opens="add-room"><i class="fas fa-plus" aria-hidden="true"></i>{{ trans('hams/locations.add_room') }}</button>
+                            <a class="button" href="{{ route('hams.locations.rooms.range.create', ['floor' => $floor->id]) }}"><i class="fas fa-list-ol" aria-hidden="true"></i>{{ trans('hams/locations.add_range') }}</a>
+                            <a class="button primary" href="{{ route('hams.locations.rooms.create', ['floor' => $floor->id]) }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ trans('hams/locations.add_room') }}</a>
                         @endif
                     </div>
                 @endif
             </div>
             <p class="location-intro">{{ $canManage ? trans('hams/locations.intro', ['property' => $property->name]) : trans('hams/locations.view_only') }}</p>
-
-            @if ($preview)
-                <section class="panel" id="range-preview">
-                    <header class="panel-head"><h2>{{ trans('hams/locations.preview_title', ['from' => $preview['from'], 'to' => $preview['to'], 'floor' => $preview['floor']->name]) }}</h2></header>
-                    <div class="property-fields">
-                        <p><strong>{{ trans('hams/locations.will_create', ['count' => count($preview['new'])]) }}</strong> &middot; {{ trans('hams/locations.types.'.$preview['type']) }}@if ($preview['room_class_id']) &middot; {{ $roomClasses[$preview['room_class_id']] ?? '' }}@endif</p>
-                        @if ($preview['new'])<p class="room-list">{{ implode(', ', $preview['new']) }}</p>@endif
-                        @if ($preview['skipped'])
-                            <p><strong>{{ trans('hams/locations.will_skip') }}</strong></p>
-                            <p class="room-list">{{ implode(', ', $preview['skipped']) }}</p>
-                        @endif
-                        <form method="post" action="{{ route('hams.locations.rooms.range') }}" class="filter-actions">
-                            @csrf
-                            @foreach (['floor_id' => $preview['floor']->id, 'from' => $preview['from'], 'to' => $preview['to'], 'type' => $preview['type'], 'room_class_id' => $preview['room_class_id'], 'confirm' => 1] as $name => $value)
-                                <input type="hidden" name="{{ $name }}" value="{{ $value }}">
-                            @endforeach
-                            <button class="button primary" @disabled(! $preview['new'])>{{ trans('hams/locations.confirm_range', ['count' => count($preview['new'])]) }}</button>
-                            <button type="button" class="button" data-opens="add-range">{{ trans('hams/locations.change_range') }}</button>
-                            <a class="button" href="{{ route('hams.locations.index', ['floor' => $floor->id]) }}">{{ trans('hams/locations.cancel') }}</a>
-                        </form>
-                    </div>
-                </section>
-            @endif
 
             @if ($floors->isNotEmpty())
                 <section class="panel floor-picker">
@@ -66,11 +42,26 @@
                         </label>
                         <button class="button">{{ trans('hams/locations.go') }}</button>
                     </form>
+                    @if ($roomClasses->isNotEmpty())
+                        <form method="get" action="{{ route('hams.locations.index') }}" class="go-to-room">
+                            <input type="hidden" name="floor" value="{{ $floor->id }}">
+                            <label>{{ trans('hams/locations.filter_type') }}
+                                <select name="type" data-submit-on-change>
+                                    <option value="">{{ trans('hams/locations.filter_all') }}</option>
+                                    <option value="none" @selected($type === 'none')>{{ trans('hams/room-classes.no_class') }}</option>
+                                    @foreach ($roomClasses as $classId => $choice)
+                                        <option value="{{ $classId }}" @selected($type === (string) $classId)>{{ $choice->name }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <noscript><button class="button">{{ trans('hams/locations.filter_show') }}</button></noscript>
+                        </form>
+                    @endif
                     <nav aria-label="{{ trans('hams/locations.floors') }}">
                         <p>{{ trans('hams/locations.choose_floor') }}</p>
                         <ul>
                             @foreach ($floors as $choice)
-                                <li><a class="button" href="{{ route('hams.locations.index', ['floor' => $choice->id]) }}#floor-{{ $choice->id }}" @if ($choice->id === $floor->id) aria-current="true" @endif>{{ $choice->name }} <small>{{ trans_choice('hams/locations.room_count', $roomCounts[$choice->id] ?? 0) }}</small></a></li>
+                                <li><a class="button" href="{{ route('hams.locations.index', array_filter(['floor' => $choice->id, 'type' => $type])) }}#floor-{{ $choice->id }}" @if ($choice->id === $floor->id) aria-current="true" @endif>{{ $choice->name }} <small>{{ trans_choice('hams/locations.room_count', $roomCounts[$choice->id] ?? 0) }}</small></a></li>
                             @endforeach
                         </ul>
                     </nav>
@@ -82,18 +73,42 @@
                             @if ($seesHistory)<a class="button small" href="{{ route('hams.history.index', ['floor' => $floor->id]) }}"><i class="fas fa-history" aria-hidden="true"></i>{{ trans('hams/locations.floor_history') }}</a>@endif
                             @if ($canManage)
                                 <button type="button" class="button small" data-opens="edit-floor"><i class="fas fa-pen" aria-hidden="true"></i>{{ trans('hams/locations.edit_floor') }}</button>
-                                @if ($rooms->isEmpty() && ! $floor->hams_used)
+                                @if ($floorIsEmpty && ! $floor->hams_used)
                                     <button type="button" class="button small danger" data-opens="remove-floor"><i class="fas fa-trash" aria-hidden="true"></i>{{ trans('hams/locations.remove_floor') }}</button>
                                 @endif
                             @endif
                         </div>
                     </header>
-                    @if ($rooms->isEmpty())
+                    @if ($rooms->isEmpty() && ! $floorIsEmpty)
+                        <div class="empty"><strong>{{ trans('hams/locations.filter_empty') }}</strong><p>{{ trans('hams/locations.filter_empty_hint') }}</p></div>
+                    @elseif ($rooms->isEmpty())
                         <div class="empty"><strong>{{ trans('hams/locations.no_rooms') }}</strong>@if ($canManage)<p>{{ trans('hams/locations.no_rooms_hint') }}</p>@endif</div>
                     @else
+                        @php
+                            $canSetTypes = $canManage && $roomClasses->isNotEmpty() && $rooms->contains('hams_room_type', 'guest_room');
+                            $bulkSent = $sentForm === 'bulk';
+                            $tickedRooms = $bulkSent ? array_map('strval', array_filter((array) old('rooms', []), 'is_scalar')) : [];
+                        @endphp
+                        @if ($canSetTypes)
+                            <form method="post" action="{{ route('hams.locations.rooms.type') }}" id="bulk-type" class="bulk-type" aria-label="{{ trans('hams/locations.bulk_title') }}">
+                                @csrf
+                                <input type="hidden" name="_form" value="bulk">
+                                <input type="hidden" name="floor_id" value="{{ $floor->id }}">
+                                <label class="room-choice"><input type="checkbox" data-tick-all> <span>{{ trans('hams/locations.bulk_all') }}</span></label>
+                                <label class="sr-only" for="bulk-type-choice">{{ trans('hams/locations.bulk_type') }}</label>
+                                <select name="bulk_type" id="bulk-type-choice" required @if ($bulkSent && $errors->has('bulk_type')) aria-invalid="true" @endif>
+                                    <option value="">{{ trans('hams/room-classes.choose') }}</option>
+                                    @foreach ($roomClasses as $classId => $choice)
+                                        <option value="{{ $classId }}" @selected($bulkSent && (string) (is_scalar(old('bulk_type')) ? old('bulk_type') : '') === (string) $classId)>{{ $choice->name }}</option>
+                                    @endforeach
+                                </select>
+                                <button class="button">{{ trans('hams/locations.bulk_save') }}</button>
+                                @if ($bulkSent && $errors->hasAny(['rooms', 'bulk_type']))<span class="error" role="alert">{{ $errors->first('rooms') ?: $errors->first('bulk_type') }}</span>@endif
+                            </form>
+                        @endif
                         <table class="sample-table wide-table">
                             <thead><tr>
-                                <th>{{ trans('hams/locations.room_number') }}</th><th>{{ trans('hams/locations.room_type') }}</th>
+                                <th>{{ trans('hams/locations.room_number') }}</th><th>{{ trans('hams/room-classes.room_class') }}</th>
                                 <th>{{ trans('hams/locations.status') }}</th><th>{{ trans('hams/locations.assets') }}</th>
                                 @if ($canManage || $seesHistory)<th class="actions-cell">{{ trans('hams/locations.actions') }}</th>@endif
                             </tr></thead>
@@ -102,10 +117,21 @@
                                 <tr id="room-{{ $room->id }}">
                                     <td data-label="{{ trans('hams/locations.room_number') }}">
                                         @if (session('success') && session('changed_room') === $room->id)<p class="feedback" role="status">{{ session('success') }}</p>@endif
-                                        <strong>{{ $room->hams_room_number }}</strong>
+                                        @if ($canSetTypes && $room->hams_room_type === 'guest_room')
+                                            <label class="room-tick"><input type="checkbox" name="rooms[]" value="{{ $room->id }}" form="bulk-type" aria-label="{{ trans('hams/locations.bulk_tick', ['number' => $room->hams_room_number]) }}" @checked(in_array((string) $room->id, $tickedRooms, true))> <strong>{{ $room->hams_room_number }}</strong></label>
+                                        @else
+                                            <strong>{{ $room->hams_room_number }}</strong>
+                                        @endif
                                         @if ($room->name !== $room->hams_room_number)<small class="room-name">{{ $room->name }}</small>@endif
                                     </td>
-                                    <td data-label="{{ trans('hams/locations.room_type') }}">{{ trans('hams/locations.types.'.$room->hams_room_type) }}@if ($room->hams_room_class_id && isset($roomClasses[$room->hams_room_class_id]))<small class="room-name">{{ $roomClasses[$room->hams_room_class_id] }}</small>@endif</td>
+                                    <td data-label="{{ trans('hams/room-classes.room_class') }}">
+                                        @if ($room->hams_room_type === 'guest_room')
+                                            @if ($choice = $roomClasses->get($room->hams_room_class_id)){{ $choice->name }}@else<span class="not-recorded">{{ trans('hams/room-classes.no_class') }}</span>@endif
+                                            <small class="room-name">{{ trans('hams/locations.types.guest_room') }}</small>
+                                        @else
+                                            {{ trans('hams/locations.types.'.$room->hams_room_type) }}
+                                        @endif
+                                    </td>
                                     <td data-label="{{ trans('hams/locations.status') }}">
                                         <span class="inventory-condition" data-working="{{ $room->hams_out_of_service ? 'false' : 'true' }}">{{ trans('hams/locations.'.($room->hams_out_of_service ? 'out_of_service' : 'in_service')) }}</span>
                                     </td>
@@ -114,6 +140,14 @@
                                             <a class="asset-count" href="{{ route($assetsRoute, ['room' => $room->id]) }}" aria-label="{{ trans_choice('hams/locations.assets_of_room', $assetCount, ['number' => $room->hams_room_number]) }}">{{ $assetCount }}</a>
                                         @else
                                             0
+                                        @endif
+                                        @if ($difference = $compared[$room->id] ?? null)
+                                            <details class="type-difference">
+                                                <summary>{{ collect(['missing', 'extra'])->filter(fn ($side) => $difference[$side])->map(fn ($side) => trans('hams/locations.'.$side.'_count', ['count' => array_sum($difference[$side])]))->implode(', ') }}<span class="sr-only"> {{ $room->hams_room_number }}</span></summary>
+                                                @foreach (['missing', 'extra'] as $side)
+                                                    @if ($difference[$side])<p>{{ trans('hams/locations.'.$side.'_list', ['list' => collect($difference[$side])->map(fn ($count, $assetType) => $count.' × '.$assetType)->implode(', ')]) }}</p>@endif
+                                                @endforeach
+                                            </details>
                                         @endif
                                     </td>
                                     @if ($canManage || $seesHistory)
@@ -158,41 +192,6 @@
                 </x-hams-dialog>
 
                 @if ($floors->isNotEmpty())
-                    @php($addRoomSent = $sentForm === 'add-room')
-                    <x-hams-dialog id="add-room" :title="trans('hams/locations.add_room')" :open="$refused('add-room')">
-                        <form method="post" action="{{ route('hams.locations.rooms.store') }}" class="property-fields">
-                            @csrf
-                            <input type="hidden" name="_form" value="add-room">
-                            @include('hams.locations.floor-select')
-                            <label>{{ trans('hams/locations.room_number') }}<input name="number" required maxlength="20" value="{{ (is_string(old('number')) ? old('number') : '') }}" @error('number') aria-invalid="true" @enderror>
-                                @error('number')<span class="error">{{ $message }}</span>@enderror
-                            </label>
-                            <label>{{ trans('hams/locations.room_name') }}<input name="name" maxlength="100" value="{{ $addRoomSent && is_string(old('name')) ? old('name') : '' }}" @if ($addRoomSent && $errors->has('name')) aria-invalid="true" @endif><small>{{ trans('hams/locations.room_name_hint') }}</small>
-                                @if ($addRoomSent && $errors->has('name'))<span class="error">{{ $errors->first('name') }}</span>@endif</label>
-                            @include('hams.locations.type-select')
-                            @include('hams.locations.class-select', ['current' => null, 'sent' => $addRoomSent])
-                            <x-hams-dialog-buttons :label="trans('hams/locations.add_room')" />
-                        </form>
-                    </x-hams-dialog>
-
-                    <x-hams-dialog id="add-range" :title="trans('hams/locations.add_range')" :open="$refused('range')">
-                        <form method="post" action="{{ route('hams.locations.rooms.range') }}" class="property-fields" data-busy="{{ trans('hams.form_wait') }}">
-                            @csrf
-                            <input type="hidden" name="_form" value="range">
-                            <p>{{ trans('hams/locations.add_range_hint') }}</p>
-                            @include('hams.locations.floor-select')
-                            <div class="formgrid">
-                                <label>{{ trans('hams/locations.from') }}<input name="from" type="number" min="1" max="99999" required value="{{ (is_string(old('from')) ? old('from') : $preview['from'] ?? '') }}" @error('from') aria-invalid="true" @enderror>
-                                    @error('from')<span class="error">{{ $message }}</span>@enderror</label>
-                                <label>{{ trans('hams/locations.to') }}<input name="to" type="number" min="1" max="99999" required value="{{ (is_string(old('to')) ? old('to') : $preview['to'] ?? '') }}" @error('to') aria-invalid="true" @enderror>
-                                    @error('to')<span class="error">{{ $message }}</span>@enderror</label>
-                            </div>
-                            @include('hams.locations.type-select')
-                            @include('hams.locations.class-select', ['current' => null, 'sent' => $sentForm === 'range'])
-                            <x-hams-dialog-buttons :label="trans('hams/locations.preview')" />
-                        </form>
-                    </x-hams-dialog>
-
                     @php($floorSent = $sentForm === 'floor-'.$floor->id)
                     <x-hams-dialog id="edit-floor" :title="trans('hams/locations.edit_floor')" :open="$refused('floor-'.$floor->id)">
                         <form method="post" action="{{ route('hams.locations.floors.update', $floor->id) }}" class="property-fields">
@@ -206,7 +205,7 @@
                             <x-hams-dialog-buttons :label="trans('hams/locations.save')" />
                         </form>
                     </x-hams-dialog>
-                    @if ($rooms->isEmpty() && ! $floor->hams_used)
+                    @if ($floorIsEmpty && ! $floor->hams_used)
                         <x-hams-dialog id="remove-floor" :title="trans('hams/locations.remove_floor')">
                             <form method="post" action="{{ route('hams.locations.floors.destroy', $floor->id) }}" class="property-fields">
                                 @csrf @method('DELETE')
@@ -224,6 +223,7 @@
                             @csrf @method('PATCH')
                             <input type="hidden" name="_form" value="room-{{ $room->id }}">
                             <input type="hidden" name="floor_id" value="{{ $floor->id }}">
+                            @include('hams.locations.type-select', ['sent' => $roomSent, 'current' => $room->hams_room_type])
                             <label>{{ trans('hams/locations.room_name') }}<input name="name" maxlength="100" value="{{ $roomSent && is_string(old('name')) ? old('name') : ($room->name === $room->hams_room_number ? '' : $room->name) }}" @if ($roomSent && $errors->has('name')) aria-invalid="true" @endif>
                                 <small>{{ trans('hams/locations.room_name_hint') }}</small>
                                 @if ($roomSent && $errors->has('name'))<span class="error">{{ $errors->first('name') }}</span>@endif</label>

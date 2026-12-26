@@ -47,7 +47,7 @@ return [
         'retire_assets' => 'Take equipment out of use, or bring it back. Example: a broken aircon.',
         'add_files' => 'Attach manuals, receipts and photos to an asset. Example: a warranty card.',
         'inspect_rooms' => 'Open a room\'s checklist, record the condition of each asset and read past inspections.',
-        'manage_rooms' => 'Add, rename and remove floors, rooms and room classes. Example: Rooms 301 to 320.',
+        'manage_rooms' => 'Add, rename and remove floors, rooms and room types. Example: Rooms 301 to 320.',
         'manage_departments' => 'Add, rename and switch off departments. Example: Housekeeping.',
         'give_access' => 'Invite people, change their role, permissions and department, and revoke or restore their access.',
         'properties' => 'Example: a new hotel, or one that closed.',

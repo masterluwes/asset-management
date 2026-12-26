@@ -281,6 +281,11 @@ class HamsHistoryController extends Controller
 
     private function actionLabel(string $source, string $action): string
     {
+        // Entries from before "room class" was called "room type" on the screens keep their stored action.
+        if ($source === 'location' && $action === 'Room class changed') {
+            return trans('hams/locations.type_changed');
+        }
+
         return $source === 'account' ? trans('general.'.str_replace(' ', '_', $action)) : ucfirst(str_replace('_', ' ', $action));
     }
 
@@ -346,6 +351,7 @@ class HamsHistoryController extends Controller
 
         return match ($key) {
             'type' => [trans('hams/locations.room_type'), fn ($value) => $value ? trans('hams/locations.types.'.$value) : '—'],
+            'class' => [trans('hams/room-classes.room_class'), fn ($value) => $this->plain($value)],
             'out_of_service' => [trans('hams/locations.status'), $flag('hams/locations.out_of_service', 'hams/locations.in_service')],
             'property_active' => [trans('hams.status'), $flag('hams.history.property_on', 'hams.history.property_off')],
             'active' => [trans('hams.history.access'), $flag('hams.statuses.active', 'hams.statuses.revoked')],

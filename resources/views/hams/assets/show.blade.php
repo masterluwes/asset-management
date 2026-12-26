@@ -40,6 +40,9 @@
                     {{-- Wesley's department row (TI2-181). --}}
                     @include('hams.assets.department-row', ['department' => $asset->department])
                     <div><dt>{{ trans('hams/assets.location') }}</dt><dd>{{ $asset->room ? $asset->floor.' · '.$asset->room : trans('hams/assets.not_placed') }}@if ($asset->room && $asset->room_name !== $asset->room)<small class="room-name">{{ $asset->room_name }}</small>@endif</dd></div>
+                    @if ($areaName = \App\Http\Controllers\HamsAssetRecordController::areaName($asset->hams_area ?? $asset->usual_area))
+                        <div><dt>{{ trans('hams/room-classes.area') }}</dt><dd>{{ $areaName }}</dd></div>
+                    @endif
                     @include('hams.assets.fact', ['label' => trans('hams/assets.old_label'), 'value' => $asset->hams_old_label, 'field' => 'old_label'])
                     @foreach ($specs as $specName => $specValue)
                         <div><dt>{{ $specName }}</dt><dd>{{ ($specValue ?? '') !== '' ? $specValue : '—' }}</dd></div>
