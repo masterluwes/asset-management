@@ -28,7 +28,7 @@
         <summary class="button primary"><i class="fas fa-user-plus" aria-hidden="true"></i> {{ trans('hams.invite_people') }}</summary>
         <section class="panel">
         <header class="panel-head"><h2>{{ trans('hams.invite_person') }}</h2></header>
-        <form method="POST" action="{{ route('hams.users.store') }}">
+        <form method="POST" action="{{ route('hams.users.store') }}" data-busy="{{ trans('hams.form_wait') }}">
             @csrf
             @if ($department)
                 <p class="pad">{{ trans('hams.joins_department', ['department' => $department->name]) }}</p>
@@ -131,7 +131,7 @@
                                     :current="$account->department" :no-department="trans('hams.no_department')" />
                             @endunless
                             @if ($status === 'invited')
-                                <form method="POST" action="{{ route('hams.users.resend', $account) }}">
+                                <form method="POST" action="{{ route('hams.users.resend', $account) }}" data-busy="{{ trans('hams.form_wait') }}">
                                     @csrf
                                     <button type="submit" class="button">{{ trans('hams.resend_invite') }}</button>
                                 </form>

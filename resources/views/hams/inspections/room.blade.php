@@ -1,6 +1,6 @@
 {{-- One room as a card. Every part keeps its place, also when a room has no name, badge or past inspection, so cards line up. --}}
 <li @if ($room->id === $found) id="found-room" class="found" @endif>
-    <form method="POST" action="{{ route('hams.inspections.open', $room->id) }}">
+    <form method="POST" action="{{ route('hams.inspections.open', $room->id) }}" data-busy="{{ trans('hams.form_wait') }}">
         @csrf
         <button class="tap room-choice">
             <span class="room-title"><strong>{{ $room->hams_room_number }}</strong>@if ($room->name !== $room->hams_room_number) <span class="room-name">{{ $room->name }}</span>@endif</span>

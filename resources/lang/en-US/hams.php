@@ -239,4 +239,13 @@ return [
     'form_hide_password' => 'Hide password',
     'form_one_problem' => '1 field needs attention. Fix it below and try again.',
     'form_many_problems' => ':count fields need attention. Fix them below and try again.',
+    'form_saving' => 'Saving…',
+    'form_wait' => 'Please wait…',
+    'form_offline' => 'No internet connection, so this was not sent. What you typed is still here. Try again when you are back online.',
+    'offline' => 'No internet connection. You can read this page, but you cannot save or open another page.',
+    'online' => 'You are back online.',
+    'unsaved_title' => 'Leave without saving?',
+    'unsaved_text' => 'What you typed on this page is not saved yet. If you continue, it will be lost.',
+    'unsaved_stay' => 'Keep editing',
+    'unsaved_discard' => 'Discard and continue',
 ];

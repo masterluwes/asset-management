@@ -1,4 +1,5 @@
 @extends('hams.inspections.layout')
+@section('offline', trans('hams/inspections.offline'))
 @section('inspection')
     <div class="page-head">
         <h1>{{ trans('hams/inspections.checklist', ['room' => $room->hams_room_number]) }}</h1>
@@ -25,7 +26,7 @@
                 <p>{{ trans('hams/inspections.no_assets_hint') }}</p>
             </div>
         @else
-            <form method="POST" action="{{ route('hams.inspections.submit', $checklist->id) }}" class="inspection-form"
+            <form method="POST" action="{{ route('hams.inspections.submit', $checklist->id) }}" class="inspection-form" data-check-connection data-offline="{{ trans('hams/inspections.offline') }}"
                   data-draft-key="hams-inspection-{{ $checklist->room_id }}" data-has-input="{{ old('results') || old('notes') ? '1' : '0' }}"
                   data-missing-message="{{ trans('hams/inspections.results_missing') }}">
                 @csrf
@@ -76,5 +77,5 @@
     </section>
 @stop
 @push('head')
-    <script defer src="{{ asset('hams/inspections.js') }}"></script>
+    <script defer src="{{ asset('hams/inspections.js') }}?v={{ filemtime(public_path('hams/inspections.js')) }}"></script>
 @endpush

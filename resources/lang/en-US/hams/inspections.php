@@ -57,6 +57,7 @@ return [
     'needs_defect_report' => 'Needs defect report',
     'past_inspections' => 'Past inspections',
     'no_past_inspections' => 'No past inspections',
+    'offline' => 'No internet connection. Your answers are saved on this device for 24 hours. Submit them when you are back online.',
     'history_title' => 'Room :room past inspections',
     'from' => 'From',
     'to' => 'To',

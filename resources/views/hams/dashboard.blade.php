@@ -112,7 +112,7 @@
                                     <span class="dash-pill {{ $room->last_inspected_at ? 'red' : 'amber' }}">{{ $room->last_inspected_at ? trans('hams/dashboard.status_overdue') : trans('hams/dashboard.not_inspected') }}</span>
                                 </td>
                                 {{-- Opening a checklist is a POST, as on the room list. --}}
-                                <td class="actions-cell">@if ($canInspect)<form method="POST" action="{{ route('hams.inspections.open', $room->id) }}">@csrf<button class="button small"><i class="fas fa-clipboard-check" aria-hidden="true"></i>{{ trans('hams/dashboard.inspect') }}<span class="sr-only"> {{ $room->hams_room_number }}</span></button></form>@endif</td>
+                                <td class="actions-cell">@if ($canInspect)<form method="POST" action="{{ route('hams.inspections.open', $room->id) }}" data-busy="{{ trans('hams.form_wait') }}">@csrf<button class="button small"><i class="fas fa-clipboard-check" aria-hidden="true"></i>{{ trans('hams/dashboard.inspect') }}<span class="sr-only"> {{ $room->hams_room_number }}</span></button></form>@endif</td>
                             </tr>
                         @endforeach
                     </tbody>

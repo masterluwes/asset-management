@@ -52,6 +52,8 @@ class HamsAccountTest extends TestCase
             ->assertSee('hams/forms.js', false)->assertSee('hams/forms.css', false)
             ->assertSee('data-required-note="* required"', false)->assertSee('data-show-password="Show password"', false)
             ->assertSee('data-many-problems=":count fields need attention', false)
+            ->assertSee('data-saving="Saving…"', false)->assertSee('data-offline="No internet connection, so this was not sent.', false)
+            ->assertSee('Leave without saving?')->assertSee('data-offline="No internet connection. You can read this page', false)
             // Pages that don't mark their fields still get the count and focus from these.
             ->assertSee('data-error-fields="first_name"', false)->assertSee('data-old-fields="first_name last_name mobile"', false)
             ->assertSee('name="first_name"', false)->assertSee('aria-invalid="true"', false)

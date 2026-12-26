@@ -28,7 +28,7 @@
                 @if ($hotel->property_active)
                     <details class="invite" @if (!$users->total() || $errors->has('email')) open @endif>
                         <summary class="button"><i class="fas fa-user-plus" aria-hidden="true"></i>Invite {{ $users->total() ? 'a' : 'the first' }} Property Admin</summary>
-                        <form method="post" action="{{ route('hams.properties.invite', $hotel->id) }}">
+                        <form method="post" action="{{ route('hams.properties.invite', $hotel->id) }}" data-busy="{{ trans('hams.form_wait') }}">
                             @csrf
                             <div class="formgrid">
                                 <label>First name<input name="first_name" required value="{{ (is_string(old('first_name')) ? old('first_name') : '') }}"></label>

@@ -13,7 +13,7 @@
     @endif
     <script defer src="{{ asset('hams/properties.js') }}?v={{ filemtime(public_path('hams/properties.js')) }}"></script>
     <link rel="stylesheet" href="{{ asset('hams/properties.css') }}">
-    <link rel="stylesheet" href="{{ asset('hams/forms.css') }}"><script defer src="{{ asset('hams/forms.js') }}" data-required-note="{{ trans('hams.form_required_note') }}" data-show-password="{{ trans('hams.form_show_password') }}" data-hide-password="{{ trans('hams.form_hide_password') }}" data-one-problem="{{ trans('hams.form_one_problem') }}" data-many-problems="{{ trans('hams.form_many_problems') }}" data-error-fields="{{ implode(' ', $errors->keys()) }}" data-old-fields="{{ implode(' ', array_keys(session()->getOldInput())) }}"></script>
+    <link rel="stylesheet" href="{{ asset('hams/forms.css') }}?v={{ filemtime(public_path('hams/forms.css')) }}"><script defer src="{{ asset('hams/forms.js') }}?v={{ filemtime(public_path('hams/forms.js')) }}" data-saving="{{ trans('hams.form_saving') }}" data-offline="{{ trans('hams.form_offline') }}" data-required-note="{{ trans('hams.form_required_note') }}" data-show-password="{{ trans('hams.form_show_password') }}" data-hide-password="{{ trans('hams.form_hide_password') }}" data-one-problem="{{ trans('hams.form_one_problem') }}" data-many-problems="{{ trans('hams.form_many_problems') }}" data-error-fields="{{ implode(' ', $errors->keys()) }}" data-old-fields="{{ implode(' ', array_keys(session()->getOldInput())) }}"></script>
 @endpush
 @section('content')
     <a class="skip" href="#main">{{ trans('general.skip_to_main_content') }}</a>
@@ -44,9 +44,19 @@
                 @include('hams.partials.account-menu')
             </div>
         </header>
+        <p class="offline-note" role="status" data-offline="@yield('offline', trans('hams.offline'))" data-online="{{ trans('hams.online') }}"></p>
         @yield('shell')
     </div>
     @if ($shellRole)
         <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
     @endif
+    <x-hams-dialog id="unsaved" :title="trans('hams.unsaved_title')">
+        <div class="property-fields">
+            <p>{{ trans('hams.unsaved_text') }}</p>
+            <div class="dialog-actions">
+                <button type="button" class="button danger" data-discard>{{ trans('hams.unsaved_discard') }}</button>
+                <button type="button" class="button primary" data-close autofocus>{{ trans('hams.unsaved_stay') }}</button>
+            </div>
+        </div>
+    </x-hams-dialog>
 @stop

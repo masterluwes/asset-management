@@ -34,7 +34,7 @@
         @if ($properties->isEmpty() && ! $canInviteSuperAdmin)
             <p class="pad">{{ trans('hams.no_properties') }}</p>
         @else
-            <form method="POST" action="{{ route('hams.access.store') }}">
+            <form method="POST" action="{{ route('hams.access.store') }}" data-busy="{{ trans('hams.form_wait') }}">
                 @csrf
                 <x-hams-invite-rows
                     :roles="$canInviteSuperAdmin ? ['property' => trans('hams.roles.property'), 'system' => trans('hams.roles.system')] : []"
@@ -119,7 +119,7 @@
                         @elseif ($account->id !== auth()->id() && ! $account->isSuperUser())
                             <x-hams-actions-menu :user="$account">
                             @if ($status === 'invited')
-                                <form method="POST" action="{{ route('hams.access.resend', $account) }}">
+                                <form method="POST" action="{{ route('hams.access.resend', $account) }}" data-busy="{{ trans('hams.form_wait') }}">
                                     @csrf
                                     <button type="submit" class="button">{{ trans('hams.resend_invite') }}</button>
                                 </form>

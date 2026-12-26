@@ -15,3 +15,11 @@
 .password-eye:focus-visible { outline: 2px solid #1f3a85; outline-offset: -4px; }
 /* The message scrolls in under the sticky top bar (up to 68px tall), so stop below it. */
 .form-summary { scroll-margin-top: 84px; }
+/* A form being sent: the button keeps its size and says so. */
+button[aria-busy="true"] { cursor: progress; opacity: .75; }
+.offline-error { margin: 0 0 12px; }
+/* No connection: a line that stays under the top bar. Empty, it takes no room but is there for screen readers. */
+.offline-note { position: sticky; top: 64px; z-index: 2; margin: 0; background: var(--green-soft); color: var(--green); font-weight: 600; text-align: center; }
+.offline-note:not(:empty) { padding: 10px 16px; border-bottom: 1px solid currentColor; }
+.offline-note.is-offline { background: var(--amber-soft); color: var(--amber); }
+@media (max-width: 767px) { .offline-note { top: 56px; } }

@@ -1,5 +1,5 @@
 @extends('hams.assets.layout')
-@push('head')<script defer src="{{ asset('hams/departments.js') }}"></script><script defer src="{{ asset('hams/asset-form.js') }}"></script>@endpush
+@push('head')<script defer src="{{ asset('hams/departments.js') }}"></script><script defer src="{{ asset('hams/asset-form.js') }}?v={{ filemtime(public_path('hams/asset-form.js')) }}"></script>@endpush
 @section('title', trans('hams/assets.register'))
 @section('crumbs')<a href="{{ route($listRoute) }}">{{ trans($listRoute === 'hams.assets.index' ? 'hams/assets.title' : 'hams/assets.rooms_title') }}</a> / @endsection
 @section('page')

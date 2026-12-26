@@ -176,7 +176,7 @@
                     </x-hams-dialog>
 
                     <x-hams-dialog id="add-range" :title="trans('hams/locations.add_range')" :open="$refused('range')">
-                        <form method="post" action="{{ route('hams.locations.rooms.range') }}" class="property-fields">
+                        <form method="post" action="{{ route('hams.locations.rooms.range') }}" class="property-fields" data-busy="{{ trans('hams.form_wait') }}">
                             @csrf
                             <input type="hidden" name="_form" value="range">
                             <p>{{ trans('hams/locations.add_range_hint') }}</p>

@@ -1,6 +1,6 @@
 @extends('hams.inspections.layout')
 @push('head')
-    <script defer src="{{ asset('hams/inspections.js') }}"></script>
+    <script defer src="{{ asset('hams/inspections.js') }}?v={{ filemtime(public_path('hams/inspections.js')) }}"></script>
 @endpush
 @section('inspection')
     @if (session('clearDraft'))<span hidden data-clear-draft="{{ session('clearDraft') }}"></span>@endif

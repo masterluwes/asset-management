@@ -1,5 +1,5 @@
 @extends('hams.assets.layout')
-@push('head')<script defer src="{{ asset('hams/asset-form.js') }}"></script>@endpush
+@push('head')<script defer src="{{ asset('hams/asset-form.js') }}?v={{ filemtime(public_path('hams/asset-form.js')) }}"></script>@endpush
 @section('title', trans('hams/assets.edit'))
 @section('crumbs')<a href="{{ route('hams.assets.show', $asset->id) }}">{{ $asset->asset_tag }}</a> / @endsection
 @section('page')
