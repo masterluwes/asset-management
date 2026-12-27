@@ -107,6 +107,7 @@
                             </td>
                             @if ($waits)
                                 <td class="registry-wrong">{{ ($asset->problem ?: $asset->condition_note) ?: trans('hams/repairs.no_note') }}
+                                    @if (\App\Helpers\HamsRepairs::missingInRepair($asset))<span class="inventory-condition" data-tone="missing">{{ trans('hams/repairs.states.missing') }}</span>@endif
                                     @if ($asset->urgent)<span class="inventory-condition" data-tone="danger">{{ trans('hams/repairs.urgent') }}</span>@endif
                                     @if ($asset->room_blocked)<span class="inventory-condition" data-tone="danger">{{ trans('hams/repairs.room_blocked') }}</span>@endif
                                     @if ($state === 'repair')<small>{{ trans('hams/repairs.'.($asset->fixed_at ? 'ready' : ($asset->started_at ? 'started' : 'not_started'))) }}</small>@endif

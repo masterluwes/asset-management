@@ -15,7 +15,7 @@
                     @if ($asset->sent_at)<li>{{ trans('hams/repairs.sent_by', ['name' => $asset->sent_by_name, 'date' => $when($asset->sent_at)]) }}</li>@endif
                     <li>{{ $asset->started_at ? trans('hams/repairs.started_by', ['name' => $asset->started_by_name, 'date' => $when($asset->started_at)]) : ($asset->fixed_at ? '' : trans('hams/repairs.not_started')) }}</li>
                     @if ($asset->fixed_at)<li>{{ trans('hams/repairs.fixed_by', ['name' => $asset->fixed_by_name, 'date' => $when($asset->fixed_at)]) }}@if ($asset->fixed_note): {{ $asset->fixed_note }}@endif</li>@endif
-                    @if ($asset->condition === 'missing' && (! $asset->sent_at || $asset->condition_at > $asset->sent_at))<li><strong>{{ trans('hams/repairs.missing_since', ['date' => $when($asset->condition_at)]) }}</strong></li>@endif
+                    @if (\App\Helpers\HamsRepairs::missingInRepair($asset))<li><strong>{{ trans('hams/repairs.missing_since', ['date' => $when($asset->condition_at)]) }}</strong></li>@endif
                 </ul>
             @else
                 @php($result = $asset->condition === 'missing' ? 'missing' : 'defective')
