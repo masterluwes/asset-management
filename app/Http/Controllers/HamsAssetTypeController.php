@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Database\Seeders\HamsModelSeeder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,32 +25,48 @@ class HamsAssetTypeController extends Controller
                 ->groupBy('categories.id', 'categories.name', 'categories.hams_code')
                 ->orderByRaw('categories.hams_code IS NOT NULL')->orderBy('categories.name')
                 ->get(['categories.id', 'categories.name', 'categories.hams_code', DB::raw('count(models.id) as models')]),
+            'suggestions' => HamsModelSeeder::CODES,
         ]);
     }
 
-    public function update(Request $request, int $category): RedirectResponse
+    /**
+     * Saves every code typed on the page at once; when one of them is wrong, none is saved.
+     */
+    public function update(Request $request): RedirectResponse
     {
         $this->authorizeSuperAdmin();
-        $type = self::types()->where('id', $category)->first(['id', 'name', 'hams_code']);
-        abort_unless($type, 404);
-        if ($type->hams_code !== null) {
-            throw ValidationException::withMessages(['code' => trans('hams/departments.types.locked')]);
+        $codes = collect($request->validate(['codes' => ['required', 'array'], 'codes.*' => ['nullable', 'string', 'max:191']])['codes'])
+            ->map(fn (?string $code) => strtoupper(trim((string) $code)))->filter(fn (string $code) => $code !== '');
+        if ($codes->isEmpty()) {
+            throw ValidationException::withMessages(['codes' => trans('hams/departments.types.none_typed')]);
         }
-        $request->merge(['code' => is_string($request->input('code')) ? strtoupper(trim($request->input('code'))) : $request->input('code')]);
-        $code = $request->validate(['code' => ['required', 'string', HamsDepartmentController::CODE_RULE]],
-            ['code.regex' => trans('hams/departments.code_format')])['code'];
-        if (DB::table('categories')->where('hams_code', $code)->exists()) {
-            throw ValidationException::withMessages(['code' => trans('hams/departments.types.code_taken')]);
+        $types = self::types()->whereIn('id', $codes->keys())->pluck('hams_code', 'id');
+        abort_unless($types->count() === $codes->count(), 404);
+
+        $taken = DB::table('categories')->whereIn('hams_code', $codes)->pluck('hams_code');
+        $typedTwice = $codes->duplicates();
+        $problems = $codes->map(fn (string $code, int $id) => match (true) {
+            $types[$id] !== null => trans('hams/departments.types.locked'),
+            validator(['code' => $code], ['code' => HamsDepartmentController::CODE_RULE])->fails() => trans('hams/departments.code_format'),
+            $taken->contains($code), $typedTwice->contains($code) => trans('hams/departments.types.code_taken'),
+            default => null,
+        })->filter();
+        if ($problems->isNotEmpty()) {
+            throw ValidationException::withMessages($problems->mapWithKeys(fn (string $problem, int $id) => ['codes.'.$id => $problem])->all());
         }
 
         try {
-            // Only while still empty, so two Super Admins cannot overwrite each other's code.
-            DB::table('categories')->where('id', $category)->whereNull('hams_code')->update(['hams_code' => $code, 'updated_at' => now()]);
+            DB::transaction(function () use ($codes) {
+                foreach ($codes as $id => $code) {
+                    // Only while still empty, so two Super Admins cannot overwrite each other's code.
+                    DB::table('categories')->where('id', $id)->whereNull('hams_code')->update(['hams_code' => $code, 'updated_at' => now()]);
+                }
+            });
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['code' => trans('hams/departments.types.code_taken')]);
+            throw ValidationException::withMessages(['codes' => trans('hams/departments.types.code_taken')]);
         }
 
-        return back()->with('success', trans('hams/departments.types.saved', ['code' => $code, 'name' => $type->name]));
+        return back()->with('success', trans_choice('hams/departments.types.saved', $codes->count(), ['count' => $codes->count()]));
     }
 
     /** Asset categories that HAMS models use. */

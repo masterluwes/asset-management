@@ -1,6 +1,6 @@
 @extends('hams.properties.layout')
 @section('directory')
-    <a href="{{ route('hams.properties.index') }}" class="back">All properties</a>
+    <a href="{{ route('hams.properties.index') }}" class="button back-button"><i class="fas fa-arrow-left" aria-hidden="true"></i>All properties</a>
     <div class="page-head"><h1>{{ $hotel->name }}</h1><span>{{ $hotel->property_code }} &middot; {{ $hotel->property_active ? 'Active' : 'Inactive' }}</span></div>
     <div class="directory-grid">
         <div>
@@ -11,7 +11,7 @@
                         <strong>{{ $member->username }}</strong>
                         <small>{{ trans('general.hams_roles.'.($member->hamsRole() ?? '')) }} &middot; {{ $member->activated ? 'Active' : 'Revoked' }}</small>
                         @if ($member->activated && !$member->isSuperUser())
-                            <details><summary>Revoke access</summary>
+                            <details><summary class="button small danger">Revoke access</summary>
                                 <form method="post" action="{{ route('hams.properties.revoke', [$hotel->id, $member->id]) }}">
                                     @csrf
                                     @if ($member->hamsRole() === 'property')<p>This also revokes accounts created under this administrator in this property.</p>@endif
@@ -27,8 +27,8 @@
                 @include('hams.properties.pager', ['items' => $users])
                 @if ($hotel->property_active)
                     <details class="invite" @if (!$users->total() || $errors->has('email')) open @endif>
-                        <summary>Invite {{ $users->total() ? 'a' : 'the first' }} Property Admin</summary>
-                        <form method="post" action="{{ route('hams.properties.invite', $hotel->id) }}">
+                        <summary class="button"><i class="fas fa-user-plus" aria-hidden="true"></i>Invite {{ $users->total() ? 'a' : 'the first' }} Property Admin</summary>
+                        <form method="post" action="{{ route('hams.properties.invite', $hotel->id) }}" data-busy="{{ trans('hams.form_wait') }}">
                             @csrf
                             <div class="formgrid">
                                 <label>First name<input name="first_name" required value="{{ (is_string(old('first_name')) ? old('first_name') : '') }}"></label>

@@ -2,8 +2,8 @@
 @include('hams.assets.heading')
 @if ($canEdit && ! $asset->retired)
     @section('actions')
-        <a class="button primary" href="{{ route('hams.assets.edit', $asset->id) }}">{{ trans('hams/assets.edit') }}</a>
-        <a class="button" href="#move">{{ trans('hams/assets.move_short') }}</a>
+        <a class="button" href="#move"><i class="fas fa-exchange-alt" aria-hidden="true"></i>{{ trans('hams/assets.move_short') }}</a>
+        <a class="button primary" href="{{ route('hams.assets.edit', $asset->id) }}"><i class="fas fa-pen" aria-hidden="true"></i>{{ trans('hams/assets.edit') }}</a>
     @endsection
 @endif
 @section('crumbs')@if (auth()->user()->hamsRole() === 'property')<a href="{{ route('hams.assets.index') }}">{{ trans('hams/assets.title') }}</a> / @endif @endsection
@@ -86,7 +86,7 @@
                     <div class="pad asset-qr">
                         <img src="{{ route('hams.assets.qr', $asset->id) }}" alt="{{ trans('hams/assets.qr_alt', ['tag' => $asset->asset_tag]) }}" width="160" height="160">
                         <p>{{ trans('hams/assets.qr_hint') }}</p>
-                        @if ($canEdit)<a class="button" href="{{ route('hams.assets.label', $asset->id) }}" target="_blank" rel="noopener">{{ trans('hams/assets.print_label') }}</a>@endif
+                        @if ($canEdit)<a class="button" href="{{ route('hams.assets.label', $asset->id) }}" target="_blank" rel="noopener"><i class="fas fa-print" aria-hidden="true"></i>{{ trans('hams/assets.print_label') }}</a>@endif
                     </div>
                 </section>
             @endif

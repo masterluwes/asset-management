@@ -1,7 +1,9 @@
 @extends('hams.properties.layout')
 @section('directory')
-    <div class="page-head"><h1>Properties</h1></div>
-    <div class="directory-grid">
+    <div class="page-head">
+        <h1>Properties</h1>
+        <div class="page-actions"><a class="button primary" href="{{ route('hams.properties.create') }}"><i class="fas fa-plus" aria-hidden="true"></i>Add property</a></div>
+    </div>
         <section class="panel">
             <header class="panel-head">
                 <h2>Property directory</h2>
@@ -14,6 +16,4 @@
             @include('hams.properties.table')
             @include('hams.properties.pager', ['items' => $properties])
         </section>
-        @include('hams.properties.form')
-    </div>
 @stop

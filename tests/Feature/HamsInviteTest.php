@@ -23,7 +23,7 @@ class HamsInviteTest extends TestCase
 
     private function property(): Company
     {
-        return Company::factory()->create(['property_code' => 'HBH', 'property_active' => 1]);
+        return Company::factory()->create(['name' => "O'Keefe & Sons Hotel", 'property_code' => 'HBH', 'property_active' => 1]);
     }
 
     /** Sends mail to a closed port, so every invite email fails. */
@@ -98,7 +98,8 @@ class HamsInviteTest extends TestCase
                 $mail = $notification->toMail();
                 $body = (string) $mail->render();
                 $this->assertSame('You are invited to HAMS at '.$property->name, $mail->subject);
-                $this->assertStringContainsString('Hospitality Asset Management System) for '.e($property->name), $body);
+                // Decoded: the mail template writes an apostrophe as it is, unlike e().
+                $this->assertStringContainsString('Hospitality Asset Management System) for '.$property->name, html_entity_decode($body, ENT_QUOTES));
                 $this->assertStringContainsString($invited->email, $body);
                 $this->assertStringContainsString('expires after 48 hours', $body);
                 $this->assertStringNotContainsString('Snipe', $mail->subject.$body);

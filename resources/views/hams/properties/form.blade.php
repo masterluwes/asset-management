@@ -1,21 +1,22 @@
-<section class="panel" id="create">
+<section class="panel {{ isset($hotel) ? '' : 'register-panel' }}" id="create">
     <header class="panel-head"><h2>{{ isset($hotel) ? 'Edit property' : 'Add property' }}</h2></header>
+    @isset($hotel)
     <div class="property-fields property-picker">
         <label>Property
             <select data-property-picker aria-describedby="property-picker-help">
-                <option value="{{ route('hams.properties.index') }}#create">New property</option>
                 @foreach ($choices as $choice)
                     <option value="{{ route('hams.properties.show', $choice->id) }}#create" @selected((int) ($hotel->id ?? 0) === (int) $choice->id)>{{ $choice->name }} ({{ $choice->property_code }})</option>
                 @endforeach
             </select>
-            <small id="property-picker-help">Choose a property to edit it, or New property to add one.</small>
+            <small id="property-picker-help">Choose another property to edit it.</small>
         </label>
     </div>
+    @endisset
     <form class="property-fields" method="post" action="{{ isset($hotel) ? route('hams.properties.update', $hotel->id) : route('hams.properties.store') }}">
         @csrf
         @isset($hotel) @method('PATCH') @endisset
         <label>Property name
-            <input name="name" required maxlength="191" value="{{ (is_string(old('name')) ? old('name') : $hotel->name ?? '') }}" @error('name') aria-invalid="true" @enderror>
+            <input name="name" required maxlength="191" @if (!isset($hotel)) autofocus @endif value="{{ (is_string(old('name')) ? old('name') : $hotel->name ?? '') }}" @error('name') aria-invalid="true" @enderror>
             @error('name')<span class="error">{{ $message }}</span>@enderror
         </label>
         <label>Code

@@ -153,6 +153,21 @@ class HamsInspectionSubmitTest extends TestCase
         $this->assertTrue($picked->last_inspected_at->isToday());
     }
 
+    public function test_each_floor_shows_how_many_of_its_rooms_are_due(): void
+    {
+        $this->member($this->property);
+        $done = $this->room('301');
+        $tv = $this->asset($done, 'TV-1');
+        $this->room('302');
+        $fourth = $this->floor($this->property, '4');
+        $this->room('401', floor: $fourth);
+        $this->room('402', floor: $fourth);
+        $this->submit($this->openedChecklist($done), ['results' => [$tv => 'working']]);
+
+        $page = $this->get(route('hams.inspections.index'))->assertOk()->assertSee('1 due')->assertSee('2 due');
+        $this->assertEquals([$this->floor => 1, $fourth => 2], $page->viewData('dueByFloor')->all());
+    }
+
     public function test_each_asset_shows_its_latest_condition_and_flags_defective_or_missing_for_a_defect_report(): void
     {
         $this->member($this->property, 'Property Admin');
@@ -166,6 +181,25 @@ class HamsInspectionSubmitTest extends TestCase
             ->assertSeeInOrder(['MB-1', 'Last inspection: Missing', 'Needs defect report', 'TV-1', 'Last inspection: Working']);
         $this->followingRedirects()->open($room)
             ->assertSeeInOrder(['MB-1', 'Last inspection: Missing', 'Needs defect report', 'TV-1', 'Last inspection: Working']);
+    }
+
+    public function test_the_next_inspector_sees_what_the_last_one_found_but_must_still_choose(): void
+    {
+        $this->member($this->property, 'Staff', 'Ana');
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $this->followingRedirects()->open($room)->assertSee('Not inspected before')->assertDontSee('Last time');
+        $this->submit($this->openedChecklist($room), ['results' => [$tv => 'defective'], 'notes' => [$tv => 'No signal']]);
+        $inspector = DB::table('hams_inspections')->value('inspector_name');
+
+        $this->member($this->property, 'Staff', 'Ben');
+        $page = $this->followingRedirects()->open($room)
+            ->assertSeeInOrder(['TV-1', 'Last inspection: Defective', 'by '.$inspector, 'Note: No signal', 'Last time'])
+            ->assertDontSee('Not inspected before');
+        // Only the Defective button is marked, and none is chosen, so an old result is never submitted unchecked.
+        $this->assertSame(1, substr_count($page->getContent(), 'last-time'));
+        $page->assertSee('result result-defective last-time', false)->assertDontSee('" checked', false);
+        $this->submit($this->openedChecklist($room), ['results' => []])->assertSessionHasErrors('results.'.$tv);
     }
 
     public function test_a_checklist_of_another_user_or_role_cannot_be_submitted(): void

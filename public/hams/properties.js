@@ -2,6 +2,8 @@
 document.querySelector("[data-property-picker]")?.addEventListener("change", event => {
   location.assign(event.target.value);
 });
+// Calendar: choosing a month or a year opens it.
+document.querySelector("[data-month-picker]")?.addEventListener("change", event => event.currentTarget.requestSubmit());
 // Also loaded on the floors and rooms page, which has no property form.
 const propertyForm = document.querySelector("form.property-fields[action*='/properties']");
 const confirmationFields = document.getElementById("switch-off");

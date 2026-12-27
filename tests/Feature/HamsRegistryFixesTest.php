@@ -57,11 +57,16 @@ class HamsRegistryFixesTest extends TestCase
         $this->asset('HBR-ENG-AC-0001', 'Defective');
         $this->asset('HBR-ENG-AC-0002', 'For repair');
         $this->asset('HBR-ENG-AC-0003', 'In use');
+        // Neither deployable, pending nor archived: in repair, whatever its name.
+        Statuslabel::factory()->create(['name' => 'For maintenance', 'deployable' => 0, 'pending' => 0, 'archived' => 0]);
+        $repair = $this->asset('HBR-ENG-AC-0004', 'For maintenance');
 
         $page = $this->get('/asset-registry')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('/data-tone="danger"\s*>Defective</', $page);
         $this->assertMatchesRegularExpression('/data-tone="warning"\s*>For repair</', $page);
         $this->assertMatchesRegularExpression('/data-working="true"\s*>In use</', $page);
+        $this->assertMatchesRegularExpression('/data-tone="warning"\s*>For maintenance</', $page);
+        $this->assertMatchesRegularExpression('/data-tone="warning"\s*>For maintenance</', $this->get("/asset-registry/$repair")->assertOk()->getContent());
     }
 
     public function test_every_tag_in_the_list_links_to_its_asset_page()
@@ -93,7 +98,7 @@ class HamsRegistryFixesTest extends TestCase
 
         $this->get("/asset-registry/$asset")->assertOk()
             ->assertSee('<h1>Samsung 43in Hotel TV</h1>', false)
-            ->assertSeeInOrder(['<h1>Samsung 43in Hotel TV</h1>', 'HBR-ENG-AC-0001', 'Floor 1 · Room 102', 'In use', trans('hams/assets.edit'), trans('hams/assets.move_short'), trans('hams/assets.details')], false)
+            ->assertSeeInOrder(['<h1>Samsung 43in Hotel TV</h1>', 'HBR-ENG-AC-0001', 'Floor 1 · Room 102', 'In use', trans('hams/assets.move_short'), trans('hams/assets.edit'), trans('hams/assets.details')], false)
             ->assertSee('href="#move"', false)->assertSee('id="move"', false);
 
         // Staff without "Manage assets" see the page, but neither button.

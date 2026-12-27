@@ -65,7 +65,7 @@ class HamsExtraWorkTest extends TestCase
         $this->assertSame('staff', $ben->hamsExtraWork());
         $this->assertSame(['old' => 'No extra work', 'new' => 'Room inspections'], $this->lastLog($ben)['extra_work']);
         $this->actingAs($this->propertyAdmin)->get(route('hams.users.index'))->assertSee('Maintenance Personnel + Room inspections');
-        $this->assertSame(['profile', 'locations', 'roomAssets', 'inspections', 'activity'], $this->menuLinks($ben));
+        $this->assertSame(['calendar', 'profile', 'locations', 'roomAssets', 'inspections', 'activity'], $this->menuLinks($ben));
         $this->actingAs($ben)->get(route('hams.inspections.index'))->assertOk();
         $this->actingAs($ben)->get(route('hams.history.index'))->assertOk();
 
@@ -75,7 +75,7 @@ class HamsExtraWorkTest extends TestCase
         $this->assertSame('maintenance', $ben->hamsRole());
         $this->assertNull($ben->hamsExtraWork());
         $this->assertSame(['old' => 'Room inspections', 'new' => 'No extra work'], $this->lastLog($ben)['extra_work']);
-        $this->assertSame(['profile', 'locations'], $this->menuLinks($ben));
+        $this->assertSame(['calendar', 'profile', 'locations'], $this->menuLinks($ben));
         $this->actingAs($ben)->get(route('hams.inspections.index'))->assertForbidden();
     }
 
@@ -89,7 +89,7 @@ class HamsExtraWorkTest extends TestCase
         $this->assertSame('staff', $mia->hamsRole());
         $this->assertTrue($mia->hasHamsAccess(['maintenance']));
         $this->actingAs($this->propertyAdmin)->get(route('hams.users.index'))->assertSee('Staff + Engineering work');
-        $this->assertSame(['profile', 'locations', 'roomAssets', 'inspections', 'activity'], $this->menuLinks($mia));
+        $this->assertSame(['calendar', 'profile', 'locations', 'roomAssets', 'inspections', 'activity'], $this->menuLinks($mia));
     }
 
     public function test_saving_permissions_from_an_old_open_tab_keeps_the_extra_work()

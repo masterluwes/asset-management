@@ -122,7 +122,8 @@ class HamsAssetTest extends TestCase
         $this->member($property, 'Staff');
         $this->get('/workspace')->assertSee('room-assets')->assertDontSee('asset-registry');
         $this->member($property, 'Maintenance Personnel');
-        $this->get('/workspace')->assertDontSee('asset-registry')->assertDontSee('room-assets');
+        // Their dashboard links to the asset list and to assets, never to the registry itself.
+        $this->get('/workspace')->assertDontSee('href="'.route('hams.assets.index').'"', false)->assertSee(route('hams.assets.rooms'));
     }
 
     public function test_filters_work_alone_and_combined_and_keep_natural_order()
@@ -149,6 +150,13 @@ class HamsAssetTest extends TestCase
         $this->assertSame(['MNL-0010'], $this->tags('?q='.urlencode(' 0 01 0 ')));
         $this->assertSame(['MNL-0002'], $this->tags('?q=sn-abc'));
         $this->assertSame(['MNL-0010'], $this->tags('?q=old77'));
+        // By the model's name and by the type's name.
+        foreach (['models' => 'Dometic Mini', 'categories' => 'Minibar'] as $table => $name) {
+            $id = $table === 'models' ? $this->minibar : DB::table('models')->where('id', $this->minibar)->value('category_id');
+            DB::table($table)->where('id', $id)->update(['name' => $name]);
+        }
+        $this->assertSame(['MNL-0010'], $this->tags('?q=dometic'));
+        $this->assertSame(['MNL-0010'], $this->tags('?q=minibar'));
         $this->assertSame(['MNL-0003'], $this->tags('?floor='.$second.'&type='.DB::table('models')->where('id', $this->television)->value('category_id')));
         $this->get('/asset-registry?q=zzz')->assertOk()->assertSee('No assets found')->assertSee('Clear filters');
         $this->get('/asset-registry?floor=abc&room=%27%20OR%201=1')->assertOk()->assertSee('4 assets');

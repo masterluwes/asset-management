@@ -35,17 +35,6 @@ document.querySelectorAll("[data-category-picker]").forEach((category) => {
   filterModels();
 });
 
-// Register by room class (TI2-183): one press of the main button sends the form once; the server also refuses a repeat.
-document.querySelectorAll("form[data-submit-once]").forEach((form) => {
-  form.addEventListener("submit", () => {
-    form.querySelectorAll("button").forEach((button) => { button.disabled = true; });
-  });
-});
-// A page brought back with the Back button gets its buttons back.
-window.addEventListener("pageshow", () => {
-  document.querySelectorAll("form[data-submit-once] button").forEach((button) => { button.disabled = false; });
-});
-
 // Register asset rooms: one floor open at a time, and ticked rooms counted per floor and in total, so
 // rooms ticked on a closed floor are not forgotten. Closed floors keep their ticks and still send them.
 document.querySelectorAll("[data-rooms-total]").forEach((total) => {

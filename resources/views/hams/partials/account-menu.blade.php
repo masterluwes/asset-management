@@ -8,7 +8,7 @@
     </summary>
     <div class="popover">
         <a href="{{ auth()->user()->hamsRole() ? route('hams.account.show') : route('profile') }}"><i aria-hidden="true" class="fas fa-user"></i>{{ trans('hams/account.title') }}</a>
-        <form method="post" action="{{ route('logout.post') }}">
+        <form method="post" action="{{ route('logout.post') }}" data-busy="{{ trans('hams.form_wait') }}">
             @csrf
             <button type="submit" class="plain"><i aria-hidden="true" class="fas fa-sign-out-alt"></i>{{ trans('hams/assets.sign_out') }}</button>
         </form>

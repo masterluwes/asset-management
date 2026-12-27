@@ -41,16 +41,18 @@ class HamsInspectionController extends Controller
         $found = $wanted === '' ? null : DB::table('locations')->where('company_id', $property)->where('hams_type', 'room')->whereNull('deleted_at')
             ->where('hams_out_of_service', false)->whereIn('parent_id', $floors->pluck('id'))->where('hams_room_number', $wanted)->first(['id', 'parent_id']);
         $floor = $found ? $floors->firstWhere('id', $found->parent_id) : $floor;
+        $rooms = self::rooms($property, null, $company->hams_inspection_interval_days);
         // The dashboard's "Rooms due": every due room of the property, in the dashboard's order, so the numbers match.
-        $dueRooms = ! $floor && $request->boolean('due') ? self::rooms($property, null, $company->hams_inspection_interval_days)
-            ->where('due', true)->sortBy('last_inspected_at')->values()->each(fn ($room) => $room->floor = $floors->firstWhere('id', $room->parent_id)?->name)
+        $dueRooms = ! $floor && $request->boolean('due') ? $rooms->where('due', true)
+            ->sortBy('last_inspected_at')->values()->each(fn ($room) => $room->floor = $floors->firstWhere('id', $room->parent_id)?->name)
             : null;
 
         return view('hams.inspections.index', [
             'property' => $company,
             'floors' => $floors,
             'floor' => $floor,
-            'rooms' => $floor ? self::rooms($property, $floor->id, $company->hams_inspection_interval_days) : collect(),
+            'dueByFloor' => $rooms->where('due', true)->countBy('parent_id'),
+            'rooms' => $floor ? $rooms->where('parent_id', $floor->id) : collect(),
             'wanted' => $wanted,
             'found' => $found?->id,
             'dueRooms' => $dueRooms,
@@ -275,13 +277,13 @@ class HamsInspectionController extends Controller
     }
 
     /**
-     * Each asset's latest inspection result and when it was submitted, for the property's assets.
+     * Each asset's latest inspection result with its note, when it was submitted and by whom, for the property's assets.
      */
     public static function latestConditions(int $property): QueryBuilder
     {
         return DB::table('hams_inspection_results as r')->join('hams_inspections as i', 'i.id', '=', 'r.inspection_id')
             ->whereIn('r.id', DB::table('hams_inspection_results')->selectRaw('MAX(id)')->where('company_id', $property)->groupBy('asset_id'))
-            ->select(['r.asset_id', 'r.result as condition', 'i.submitted_at as condition_at']);
+            ->select(['r.asset_id', 'r.result as condition', 'r.note as condition_note', 'i.submitted_at as condition_at', 'i.inspector_name as condition_by']);
     }
 
     private function newChecklist(int $property, int $room): int

@@ -118,10 +118,45 @@ class HamsDashboardTest extends TestCase
         $this->get(route('hams.history.index'))->assertOk()->assertSee('File added')->assertDontSee('File_added');
     }
 
-    public function test_staff_keep_their_assigned_assets_home(): void
+    public function test_staff_see_the_rooms_due_and_only_links_they_may_open(): void
     {
+        $room = $this->room('301');
+        $this->asset($room, 'TV-1');
+        $this->asset($room, 'TV-2', ['status_id' => $this->retired]);
+        $this->asset($room, 'TV-3', ['location_id' => null]);
         $this->member($this->property, 'Staff');
 
-        $this->get(route('hams.workspace'))->assertOk()->assertDontSee('property-dashboard', false)->assertViewMissing('dashboard');
+        $dashboard = $this->get(route('hams.workspace'))->assertOk()->assertSee('property-dashboard', false)
+            ->assertSee('Rooms due for inspection')->assertSee('action="'.route('hams.inspections.open', $room).'"', false)
+            ->assertSee(route('hams.assets.rooms'))->assertDontSee('href="'.route('hams.assets.index').'"', false)
+            ->assertDontSee('Register asset')->assertDontSee('Assets for repair')->viewData('dashboard');
+
+        // Not the retired one, and not the one outside a room: the same number as their asset list.
+        $this->assertSame(1, $dashboard['assetCount']);
+        $this->get(route('hams.assets.rooms'))->assertSee('1 asset');
+    }
+
+    public function test_maintenance_see_the_assets_for_repair_and_the_problems_found(): void
+    {
+        $room = $this->room('301');
+        $repair = Statuslabel::factory()->create(['name' => 'For maintenance', 'deployable' => 0, 'pending' => 0, 'archived' => 0])->id;
+        $broken = $this->asset($room, 'TV-1', ['status_id' => $repair]);
+        $missing = $this->asset($room, 'TV-2');
+        $other = $this->property('CEB');
+        $this->asset($this->room('101', [], $other, $this->floor($other, 'Floor 1')), 'CEB-TV', ['company_id' => $other, 'status_id' => $repair]);
+        $this->member($this->property, 'Staff');
+        $this->open($room);
+        $this->post(route('hams.inspections.submit', DB::table('hams_room_checklists')->latest('id')->value('id')), ['results' => [$broken => 'working', $missing => 'missing']]);
+        $this->member($this->property, 'Maintenance Personnel', 'Ben');
+
+        $dashboard = $this->get(route('hams.workspace'))->assertOk()->assertSee('Assets for repair')
+            ->assertSee(route('hams.assets.show', $broken))->assertSee('Problems found in rooms')
+            // They have no inspections and no history to open.
+            ->assertDontSee('Rooms due for inspection')->assertDontSee('Recent activity')->assertDontSee(route('hams.history.index').'"', false)
+            ->viewData('dashboard');
+
+        $this->assertSame(['TV-1'], $dashboard['repairAssets']->pluck('asset_tag')->all());
+        $this->assertSame([['TV-2', 'missing']], $dashboard['defectAssets']->map(fn ($asset) => [$asset->asset_tag, $asset->condition])->all());
+        $this->get(route('hams.assets.rooms', ['status' => $dashboard['inRepairStatusId']]))->assertOk()->assertSee('TV-1')->assertDontSee('TV-2');
     }
 }

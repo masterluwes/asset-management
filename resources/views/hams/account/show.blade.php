@@ -59,7 +59,7 @@
 
         <section class="panel register-panel" aria-labelledby="account-email">
             <header class="panel-head"><h2 id="account-email">{{ trans('hams/account.change_email') }}</h2></header>
-            <form method="post" action="{{ route('hams.account.email') }}" class="property-fields">
+            <form method="post" action="{{ route('hams.account.email') }}" data-busy="{{ trans('hams.form_wait') }}" class="property-fields">
                 @csrf
                 <p>{{ trans('hams/account.email_intro') }}</p>
                 <label>{{ trans('hams/account.new_email') }}
@@ -90,7 +90,7 @@
                                     <small>{{ trans('hams/account.last_active') }}: <time datetime="{{ $device['last_active']->toIso8601String() }}">{{ $device['last_active']->diffForHumans() }}</time>@if ($device['ip']) &middot; {{ $device['ip'] }}@endif</small>
                                 </div>
                                 @unless ($device['current'])
-                                    <form method="post" action="{{ route('hams.account.devices.destroy', $device['key']) }}">
+                                    <form method="post" action="{{ route('hams.account.devices.destroy', $device['key']) }}" data-busy="{{ trans('hams.form_wait') }}">
                                         @csrf
                                         @method('DELETE')
                                         <button class="button">{{ trans('hams/account.sign_out') }}<span class="sr-only"> {{ $device['browser'] }} &middot; {{ $device['platform'] }}</span></button>
@@ -102,7 +102,7 @@
                     @if ($devices->where('current', false)->isEmpty())
                         <p>{{ trans('hams/account.no_devices') }}</p>
                     @else
-                        <form method="post" action="{{ route('hams.account.devices.others') }}">
+                        <form method="post" action="{{ route('hams.account.devices.others') }}" data-busy="{{ trans('hams.form_wait') }}">
                             @csrf
                             @method('DELETE')
                             <button class="button danger">{{ trans('hams/account.sign_out_others') }}</button>

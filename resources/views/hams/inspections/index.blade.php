@@ -1,6 +1,6 @@
 @extends('hams.inspections.layout')
 @push('head')
-    <script defer src="{{ asset('hams/inspections.js') }}"></script>
+    <script defer src="{{ asset('hams/inspections.js') }}?v={{ filemtime(public_path('hams/inspections.js')) }}"></script>
 @endpush
 @section('inspection')
     @if (session('clearDraft'))<span hidden data-clear-draft="{{ session('clearDraft') }}"></span>@endif
@@ -25,7 +25,7 @@
         @else
             <nav class="tap-list floor-list" aria-label="{{ trans('hams/inspections.choose_floor') }}">
                 @foreach ($floors as $choice)
-                    <a class="tap" href="{{ route('hams.inspections.index', ['floor' => $choice->id]) }}" @if ($floor && $floor->id === $choice->id) aria-current="true" @endif>{{ $choice->name }}</a>
+                    <a class="tap" href="{{ route('hams.inspections.index', ['floor' => $choice->id]) }}" @if ($floor && $floor->id === $choice->id) aria-current="true" @endif>{{ $choice->name }}@if ($count = $dueByFloor[$choice->id] ?? 0) <span class="due-badge">{{ trans('hams/inspections.floor_due', ['count' => $count]) }}</span>@endif</a>
                 @endforeach
             </nav>
         @endif
@@ -61,13 +61,15 @@
 
     @if (auth()->user()->hamsRole() === 'property')
         <section class="panel">
+            <header class="panel-head"><h2>{{ trans('hams/inspections.schedule') }}</h2></header>
             <form method="POST" action="{{ route('hams.inspections.interval') }}" class="interval-form">
                 @csrf @method('PATCH')
                 <label>{{ trans('hams/inspections.interval') }}
-                    <input type="number" name="interval" min="1" max="365" required inputmode="numeric" value="{{ is_string(old('interval')) ? old('interval') : $property->hams_inspection_interval_days }}">
+                    <input type="number" name="interval" min="1" max="365" required inputmode="numeric" aria-describedby="interval-hint" value="{{ is_string(old('interval')) ? old('interval') : $property->hams_inspection_interval_days }}">
                     {{ trans('hams/inspections.interval_days') }}
                 </label>
                 <button class="button">{{ trans('hams/inspections.interval_save') }}</button>
+                <small id="interval-hint">{{ trans('hams/inspections.interval_hint') }}</small>
             </form>
         </section>
     @endif

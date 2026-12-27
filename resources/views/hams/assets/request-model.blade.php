@@ -5,7 +5,7 @@
     @include('hams.partials.top-error', ['beside' => ['model', 'maker', 'details']])
     <section class="panel register-panel">
         <header class="panel-head"><h2>{{ trans('hams/assets.request_model') }}</h2></header>
-        <form method="post" action="{{ route('hams.assets.request-model.send') }}" class="property-fields">
+        <form method="post" action="{{ route('hams.assets.request-model.send') }}" data-busy="{{ trans('hams.form_wait') }}" class="property-fields">
             @csrf
             <p>{{ trans('hams/assets.request_intro') }}</p>
             <label>{{ trans('hams/assets.model') }}

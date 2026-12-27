@@ -4,7 +4,7 @@
 @section('page')
     @include('hams.assets.tabs', ['assetId' => $asset->id])
     <section class="panel">
-        <header class="panel-head"><h2>{{ trans('hams/assets.history') }}</h2><a href="{{ route('hams.history.index', ['asset' => $asset->id]) }}">{{ trans('hams.history.full_history') }}</a></header>
+        <header class="panel-head"><h2>{{ trans('hams/assets.history') }}</h2><a class="button small" href="{{ route('hams.history.index', ['asset' => $asset->id]) }}">{{ trans('hams.history.full_history') }}</a></header>
         {{-- Dates in a change, such as the purchase date, read like every other date. --}}
         @php($shown = fn ($value) => is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) ? \App\Helpers\HamsTime::day($value) : $value)
         @forelse ($history as $event)

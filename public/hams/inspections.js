@@ -64,7 +64,6 @@
   });
   form.addEventListener("input", saveDraft);
 
-  var submitting = false;
   form.addEventListener("submit", function (event) {
     var missing = items.filter(function (item) {
       return !item.querySelector("input[type=radio]:checked");
@@ -80,21 +79,8 @@
       var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       missing[0].scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
       missing[0].querySelector("input[type=radio]").focus({ preventScroll: true });
-      return;
-    }
-    // The server ignores a repeated submit; this just avoids sending one.
-    if (submitting) {
-      event.preventDefault();
-      return;
-    }
-    submitting = true;
-    form.querySelector(".submit-bar button").disabled = true;
-  });
-  // Coming back with the Back button restores the page from cache with Submit still disabled.
-  window.addEventListener("pageshow", function (event) {
-    if (event.persisted) {
-      submitting = false;
-      form.querySelector(".submit-bar button").disabled = false;
+    } else {
+      message.hidden = true;
     }
   });
 })();

@@ -50,7 +50,8 @@ class HamsPropertyTest extends TestCase
     public function test_directory_and_validation()
     {
         $id = $this->hotel();
-        $this->get('/properties')->assertOk()->assertSee('Manila Hotel')->assertSee('Manila Hotel (MNL-01)');
+        $this->get('/properties')->assertOk()->assertSee('Manila Hotel')->assertSee('MNL-01')
+            ->assertSee('href="'.route('hams.properties.create').'"', false)->assertDontSee('name="code"', false);
         $this->get('/properties/'.$id)->assertOk()->assertSee('Invite the first Property Admin')
             ->assertSee('<option value="'.route('hams.properties.show', $id).'#create" selected>', false);
         $this->post('/properties', ['name' => ' ', 'code' => ' '])->assertSessionHasErrors(['name', 'code']);
@@ -66,6 +67,22 @@ class HamsPropertyTest extends TestCase
         $this->patch('/properties/'.$id, ['name' => 'New', 'code' => 'xyz'])->assertSessionHasErrors('code');
         $this->patch('/properties/'.$id, ['name' => 'Renamed', 'code' => 'ABC'])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('companies', ['id' => $id, 'name' => 'Renamed']);
+    }
+
+    public function test_page_renders()
+    {
+        $this->asAccount($this->superAdmin())->get('/properties/create')->assertOk()
+            ->assertSee('Property provisioning')->assertSee('name="code"', false)->assertSee('Create property');
+        $this->from('/properties/create')->post('/properties', ['name' => 'Typed Hotel', 'code' => '!'])->assertRedirect('/properties/create');
+        $this->get('/properties/create')->assertSee('value="Typed Hotel"', false)->assertSee('Use 2 to 10 letters, numbers or hyphens.');
+    }
+
+    public function test_requires_permission()
+    {
+        $id = $this->hotel();
+        foreach (['Property Admin', 'Staff', 'Maintenance Personnel'] as $role) {
+            $this->asAccount($this->member($id, $role))->get('/properties/create')->assertForbidden();
+        }
     }
 
     public function test_asset_permanently_locks_code()

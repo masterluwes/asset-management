@@ -6,9 +6,9 @@
     }
     $assetTabs['files'] = 'files';
 @endphp
-<nav class="filter-actions asset-tabs" aria-label="{{ trans('hams/assets.asset_tabs') }}">
+<nav class="asset-tabs" aria-label="{{ trans('hams/assets.asset_tabs') }}">
     @foreach ($assetTabs as $route => $label)
-        <a class="button {{ request()->routeIs('hams.assets.'.$route) ? 'primary' : '' }}" href="{{ route('hams.assets.'.$route, $assetId) }}"
+        <a href="{{ route('hams.assets.'.$route, $assetId) }}"
            @if (request()->routeIs('hams.assets.'.$route)) aria-current="page" @endif>{{ trans('hams/assets.'.$label) }}</a>
     @endforeach
 </nav>

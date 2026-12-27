@@ -90,7 +90,8 @@ class HamsLocationTest extends TestCase
         $this->room($upper, '1001');
         $this->room($upper, '201');
         $this->room($ground, 'PH 1', 'public_area');
-        $this->get('/floors-and-rooms')->assertSeeInOrder(['Ground', 'PH 1', '201', '1001']);
+        $this->get('/floors-and-rooms')->assertSeeInOrder(['Ground', 'PH 1'])->assertDontSee('1001');
+        $this->get("/floors-and-rooms?floor=$upper")->assertSeeInOrder(['<strong>201<', '<strong>1001<'], false);
 
         $this->post('/floors-and-rooms/rooms', ['floor_id' => $ground, 'number' => ' 2 01 ', 'type' => 'guest_room'])
             ->assertSessionHasErrors(['number' => 'Room 2 01 already exists in this property.']);
@@ -127,7 +128,7 @@ class HamsLocationTest extends TestCase
         // A refused rename stays in its own row, which opens; the Add floor form stays empty.
         $page = $this->from('/floors-and-rooms')->followingRedirects()->patch("/floors-and-rooms/floors/$upper", ['_form' => "floor-$upper", 'name' => 'Ground', 'sort_order' => 2])->getContent();
         $this->assertSame(1, substr_count($page, 'already a floor called Ground'));
-        $this->assertMatchesRegularExpression('/<details\s+open\s*>.*value="floor-'.$upper.'".*value="Ground".*already a floor called Ground/s', $page);
+        $this->assertMatchesRegularExpression('/<dialog id="edit-floor"[^>]* data-open.*value="floor-'.$upper.'".*value="Ground".*already a floor called Ground/s', $page);
         $this->assertMatchesRegularExpression('/value="add-floor">\s*<label>[^<]*<input name="name" required maxlength="50" value=""/', $page);
 
         foreach (['0', '00', '0-0'] as $number) {

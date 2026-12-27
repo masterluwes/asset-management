@@ -1,6 +1,6 @@
 @extends('hams.assets.layout')
 @section('title', trans('hams/room-classes.register'))
-@push('head')<script defer src="{{ asset('hams/asset-form.js') }}"></script>@endpush
+@push('head')<script defer src="{{ asset('hams/asset-form.js') }}?v={{ filemtime(public_path('hams/asset-form.js')) }}"></script>@endpush
 @section('crumbs')<a href="{{ route('hams.assets.index') }}">{{ trans('hams/assets.title') }}</a> / @endsection
 @section('page')
     @php
@@ -35,7 +35,7 @@
                 </form>
             </div>
             @if ($class)
-                <form method="post" action="{{ route('hams.assets.store-by-class') }}" class="property-fields" data-submit-once>
+                <form method="post" action="{{ route('hams.assets.store-by-class') }}" class="property-fields">
                     @csrf
                     <input type="hidden" name="room_class_id" value="{{ $class->id }}">
                     <fieldset class="form-section">

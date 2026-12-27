@@ -108,8 +108,6 @@ class HamsLocationController extends Controller
             'canManage' => auth()->user()->hamsCan('manage_rooms'),
             'preview' => $preview,
             'roomClasses' => HamsRoomClassController::classes($property)->orderBy('name')->pluck('name', 'id'),
-            'history' => DB::table('hams_location_history')->where('company_id', $property)
-                ->orderByDesc('id')->limit(15)->get(),
         ]);
     }
 

@@ -102,7 +102,8 @@ class HamsRoomClassTest extends TestCase
         $this->get('/floors-and-rooms/room-classes');
         // A taken name on rename is shown beside that class's rename field, not on the Add field.
         $this->patch("/floors-and-rooms/room-classes/$executive", ['name' => 'Standard', 'renaming' => $executive])->assertSessionHasErrorsIn('rename', 'name');
-        $this->get('/floors-and-rooms/room-classes')->assertSee(['value="Standard"  aria-invalid="true"', 'This property already has a room class with this name.'], false)->assertDontSee('value=""  aria-invalid="true"', false);
+        $this->get('/floors-and-rooms/room-classes')->assertSee(['value="Standard"  aria-invalid="true"', 'This property already has a room class with this name.'], false)->assertDontSee('value=""  aria-invalid="true"', false)
+            ->assertSee('<dialog id="rename-class-'.$executive.'"', false)->assertSeeInOrder(['id="rename-class-'.$executive.'"', ' data-open '], false);
         $this->patch("/floors-and-rooms/room-classes/$executive", ['name' => 'Executive king'])->assertSessionHas('success', 'Room class saved as Executive king.');
 
         $this->post("/floors-and-rooms/room-classes/$executive/items", ['model_id' => $this->aircon, 'quantity' => 1])

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Helpers\Helper;
+use App\Http\Controllers\HamsAssetRecordController;
 use App\Models\AssetModel;
 use App\Models\Category;
 use App\Models\Group;
@@ -67,6 +68,33 @@ class HamsAssetPageTest extends TestCase
         $this->get("/asset-registry/$this->asset/files")->assertOk()->assertSee('No files yet')->assertSee('Add files');
         $this->get("/asset-registry/$this->asset/qr")->assertOk()->assertHeader('Content-Type', 'image/png');
         $this->get("/asset-registry/$this->asset/label")->assertOk()->assertSee('MNL-01-00001');
+    }
+
+    public function test_the_printed_label_shows_the_tag_as_text_without_changing_the_label_settings()
+    {
+        $this->settings->set(['label2_fields' => 'Serial=serial;']);
+        $this->member();
+        // The action itself, because rendering it would print the PDF into the test output.
+        request()->attributes->set('hamsCompanyIds', [$this->property]);
+        $fields = fn () => app(HamsAssetRecordController::class)->label($this->asset)->getData()['settings']->label2_fields;
+
+        $this->assertSame('Tag=asset_tag;Serial=serial;', $fields());
+        $this->assertDatabaseHas('settings', ['label2_fields' => 'Serial=serial;']);
+        // An administrator who already prints the tag gets it once.
+        $this->settings->set(['label2_fields' => 'Asset=asset_tag;Serial=serial;']);
+        $this->assertSame('Asset=asset_tag;Serial=serial;', $fields());
+    }
+
+    public function test_costs_are_labelled_in_philippine_pesos()
+    {
+        $this->settings->set(['default_currency' => 'USD']);
+        (require database_path('migrations/2026_12_26_090637_set_hams_currency_to_philippine_peso.php'))->up();
+        $this->assertDatabaseHas('settings', ['default_currency' => 'PHP']);
+
+        // A currency an administrator chose is kept.
+        $this->settings->set(['default_currency' => 'EUR']);
+        (require database_path('migrations/2026_12_26_090637_set_hams_currency_to_philippine_peso.php'))->up();
+        $this->assertDatabaseHas('settings', ['default_currency' => 'EUR']);
     }
 
     public function test_a_photo_whose_file_is_missing_shows_no_photo_instead_of_a_broken_image()

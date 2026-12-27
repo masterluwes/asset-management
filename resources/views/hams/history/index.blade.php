@@ -25,7 +25,6 @@
                 {{ trans('hams.history.times_in', ['zone' => $zone]) }}
             </p>
         </div>
-        <a class="button" href="{{ route('hams.workspace') }}">{{ trans('hams.back_to_workspace') }}</a>
     </header>
 
     @include('partials.hams-notices')
@@ -54,7 +53,7 @@
             </div>
             <div class="footer">
                 @if ($filtering)
-                    <a href="{{ route('hams.history.index') }}">{{ trans('hams.history.clear') }}</a>
+                    <a class="button" href="{{ route('hams.history.index') }}">{{ trans('hams.history.clear') }}</a>
                 @else
                     <span></span>
                 @endif

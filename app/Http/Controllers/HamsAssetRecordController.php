@@ -96,12 +96,17 @@ class HamsAssetRecordController extends Controller
 
     /**
      * Print label: Snipe-IT's own label tool for this one asset, the same as its "Label" button.
+     * The tag is always printed as text too, so a person can read it when the QR code is damaged.
      */
     public function label(int $asset): LabelView
     {
         $record = self::asset($this->managedProperty(), $asset);
+        $settings = clone Setting::getSettings();
+        if (! str_contains((string) $settings->label2_fields, '=asset_tag')) {
+            $settings->label2_fields = trans('hams/assets.tag').'=asset_tag;'.$settings->label2_fields;
+        }
 
-        return (new LabelView)->with('assets', collect([$record]))->with('settings', Setting::getSettings())
+        return (new LabelView)->with('assets', collect([$record]))->with('settings', $settings)
             ->with('template', request()->input('template'))->with('offset', request()->input('offset'))
             ->with('bulkedit', false)->with('count', 0);
     }
@@ -484,7 +489,7 @@ class HamsAssetRecordController extends Controller
             ->first([
                 'assets.id', 'assets.asset_tag', 'assets.name', 'assets.serial', 'assets.hams_old_label', 'assets.notes',
                 'assets.model_id', 'assets.status_id', 'assets.location_id', 'models.name as model', 'categories.name as type',
-                'status_labels.name as status', 'status_labels.archived as retired', 'room.hams_room_number as room',
+                'status_labels.name as status', 'status_labels.archived as retired', 'status_labels.deployable', 'status_labels.pending', 'room.hams_room_number as room',
                 'room.name as room_name', 'floor.name as floor', 'assets.hams_department_id', 'departments.name as department',
                 'assets.purchase_date', 'assets.purchase_cost', 'assets.warranty_months', 'suppliers.name as supplier',
                 'assets.order_number', 'assets.hams_installed_on', 'assets.image', 'models.category_id',
