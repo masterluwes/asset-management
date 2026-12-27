@@ -65,7 +65,9 @@ class HamsRoomContentsTest extends TestCase
 
     private function room(string $number, ?int $type, ?int $property = null): int
     {
-        return DB::table('locations')->insertGetId(['name' => $number, 'company_id' => $property ?? $this->property, 'parent_id' => $this->floor, 'hams_type' => 'room',
+        $floor = $property ? DB::table('locations')->insertGetId(['name' => 'Floor of '.$number, 'company_id' => $property, 'hams_type' => 'floor']) : $this->floor;
+
+        return DB::table('locations')->insertGetId(['name' => $number, 'company_id' => $property ?? $this->property, 'parent_id' => $floor, 'hams_type' => 'room',
             'hams_room_number' => $number, 'hams_room_key' => $number, 'hams_room_type' => 'guest_room', 'hams_room_class_id' => $type]);
     }
 
@@ -184,7 +186,8 @@ class HamsRoomContentsTest extends TestCase
         $department = fn (int $property) => DB::table('departments')->insertGetId(['name' => 'Engineering', 'hams_code' => 'ENG', 'company_id' => $property, 'created_at' => now()]);
         [$mine, $theirs] = [$department($this->property), $department($this->other)];
         $add = fn (int $department, array $fields = []) => $this->post('/floors-and-rooms/asset-list', $fields + ['own_name' => 'Sauna bench', 'own_area' => 'bathroom', 'own_department' => $department, 'own_code' => 'sbn']);
-        $add($mine, ['own_name' => 'bathtub'])->assertSessionHasErrors('own_name');
+        $add($mine, ['own_name' => 'bathtub'])->assertSessionHasErrors(['own_name' => 'bathtub is already on your list.']);
+        $add($mine, ['own_name' => ['a list']])->assertSessionHasErrors('own_name');
         $add($mine, ['own_code' => 'TV'])->assertSessionHasErrors('own_code');
         $add($theirs)->assertSessionHasErrors('own_department');
         $add($mine)->assertSessionHas('success', 'Sauna bench added to your list.');
@@ -246,7 +249,8 @@ class HamsRoomContentsTest extends TestCase
         $this->get('/asset-types/create')->assertOk()->assertSee('A new asset type');
         $this->post('/asset-types', ['type_id' => 'new', 'name' => 'Air purifier', 'code' => 'air', 'area' => 'bedroom', 'model' => 'Sharp FP-J30', 'maker' => 'Sharp'])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('categories', ['name' => 'Air purifier', 'hams_code' => 'AIR', 'hams_area' => 'bedroom', 'hams_company_id' => null, 'category_type' => 'asset']);
-        $this->post('/asset-types', ['type_id' => 'new', 'name' => 'air purifier', 'code' => 'TV', 'model' => 'X'])->assertSessionHasErrors(['name', 'code']);
+        $this->post('/asset-types', ['type_id' => 'new', 'name' => 'air purifier', 'code' => 'TV', 'model' => 'X'])
+            ->assertSessionHasErrors(['name' => 'This asset type is already on the list.', 'code' => 'Another asset type already has this code.']);
         $television = $this->category('Television');
         $this->post('/asset-types', ['type_id' => (string) $television, 'model' => 'LG 55in Hotel TV'])->assertSessionHasNoErrors();
         $this->post('/asset-types', ['type_id' => (string) $television, 'model' => 'lg 55in hotel tv'])->assertSessionHasErrors('model');

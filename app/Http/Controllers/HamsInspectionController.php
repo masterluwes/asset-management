@@ -153,7 +153,7 @@ class HamsInspectionController extends Controller
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
             'room' => $room,
             // In the order one walks through a room; the same things in one place are told apart as "1 of 2".
-            'areas' => self::numbered($assets)->groupBy('area')->sortBy(fn ($group, string $area) => HamsRoomContents::areaOrder($area ?: null)),
+            'areas' => self::numbered($assets)->groupBy('area')->sortKeysUsing(fn (string $a, string $b) => HamsRoomContents::areaOrder($a ?: null) <=> HamsRoomContents::areaOrder($b ?: null)),
             'photos' => json_decode((string) $checklist->photos, true) ?: [],
             'conditions' => self::latestConditions($property)->whereIn('r.asset_id', $assets->pluck('id'))->get()->keyBy('asset_id'),
             'canAdd' => self::canAddAssets($property),

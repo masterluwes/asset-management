@@ -32,7 +32,9 @@ class HamsScanTest extends TestCase
 
     private function room(string $number): int
     {
-        return DB::table('locations')->insertGetId(['name' => $number, 'company_id' => $this->property, 'hams_type' => 'room', 'hams_room_number' => $number, 'hams_room_key' => $number]);
+        $floor = DB::table('locations')->insertGetId(['name' => 'Floor of '.$number, 'company_id' => $this->property, 'hams_type' => 'floor']);
+
+        return DB::table('locations')->insertGetId(['name' => $number, 'company_id' => $this->property, 'parent_id' => $floor, 'hams_type' => 'room', 'hams_room_number' => $number, 'hams_room_key' => $number]);
     }
 
     private function asset(string $tag, ?int $room = null): int

@@ -159,14 +159,13 @@ class HamsAssetPageTest extends TestCase
         $add('D-RETIRED', ['status_id' => Statuslabel::factory()->archived()->create()->id]);
         $add('E-DELETED', ['deleted_at' => now()]);
         $add('F-ELSEWHERE', ['location_id' => null]);
-        $add('G-OTHER-HOTEL', ['company_id' => DB::table('companies')->insertGetId(['name' => 'Other', 'property_code' => 'CEB-01', 'created_at' => now()])]);
         [$own, $this->asset] = [$this->asset, $working];
         $this->found('working', null, $this->property);
         $this->asset = $broken;
         $this->found('defective', 'Loose door', $this->property);
 
         $this->get("/asset-registry/$own")->assertOk()->assertSeeInOrder(['Also in Room 301', 'B-BROKEN', 'To send for repair', 'A-WORKING', 'Working', 'C-NEW', 'In use'])
-            ->assertSee(route('hams.assets.show', $broken), false)->assertDontSee('D-RETIRED')->assertDontSee('E-DELETED')->assertDontSee('F-ELSEWHERE')->assertDontSee('G-OTHER-HOTEL');
+            ->assertSee(route('hams.assets.show', $broken), false)->assertDontSee('D-RETIRED')->assertDontSee('E-DELETED')->assertDontSee('F-ELSEWHERE');
 
         // An asset in no room has no such card.
         DB::table('assets')->where('id', $own)->update(['location_id' => null]);

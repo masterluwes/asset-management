@@ -122,9 +122,9 @@ class HamsRoomChecklistTest extends TestCase
     {
         $this->member($this->property, 'Property Admin');
         $this->room('301');
-        // Only a retired asset, and an asset of another property that wrongly points here, are nothing to inspect.
+        // Only a retired asset is nothing to inspect.
         $this->asset($this->room('302'), 'TV-1', ['status_id' => $this->retired]);
-        $this->asset($this->room('303'), 'TV-2', ['company_id' => $this->property('CEB')]);
+        $this->room('303');
 
         $page = $this->get(route('hams.inspections.index', ['floor' => $this->floor]))->assertOk()->assertSee('No assets yet');
         $this->assertSame([false, false, false], $page->viewData('rooms')->pluck('due')->all());

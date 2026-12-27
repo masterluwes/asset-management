@@ -29,7 +29,7 @@ class HamsAssetListController extends Controller
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
             'areas' => HamsCatalog::types($property)->orderBy('categories.name')
                 ->get(['id', 'name', 'hams_code', 'hams_area', 'hams_company_id'])
-                ->groupBy(fn (object $type) => (string) $type->hams_area)->sortBy(fn ($types, string $area) => $order[$area] ?? count($order)),
+                ->groupBy(fn (object $type) => (string) $type->hams_area)->sortKeysUsing(fn (string $a, string $b) => ($order[$a] ?? count($order)) <=> ($order[$b] ?? count($order))),
             'looksAfter' => HamsCatalog::departments($property),
             'departments' => HamsDepartmentController::choices($property)->orderBy('name')->get(['id', 'name', 'hams_code']),
         ]);
@@ -63,13 +63,14 @@ class HamsAssetListController extends Controller
         $property = $this->propertyFor('manage_rooms');
         $request->merge(['own_name' => self::tidy($request->input('own_name')),
             'own_code' => is_string($request->input('own_code')) ? strtoupper(trim($request->input('own_code'))) : $request->input('own_code')]);
+        $name = $request->input('own_name');
+        $taken = is_string($name) && HamsCatalog::nameTaken($name, $property) ? [$name] : [];
         $data = $request->validate([
-            'own_name' => ['required', 'string', 'max:100', fn ($attribute, $value, $fail) => HamsCatalog::nameTaken($value, $property)
-                ? $fail(trans('hams/rooms.own_name_taken', ['name' => $value])) : null],
+            'own_name' => ['required', 'string', 'max:100', Rule::notIn($taken)],
             'own_area' => ['nullable', Rule::in(HamsRoomTypes::AREAS)],
             'own_department' => ['required', ...array_slice(HamsDepartmentController::rule($property, $request->input('own_department')), 1)],
             'own_code' => ['required', 'string', HamsDepartmentController::CODE_RULE],
-        ], ['own_code.regex' => trans('hams/departments.code_format'), 'own_area.*' => trans('hams/room-classes.area_invalid'), 'own_department.*' => trans('hams/departments.invalid')],
+        ], ['own_name.not_in' => trans('hams/rooms.own_name_taken', ['name' => $taken[0] ?? '']), 'own_code.regex' => trans('hams/departments.code_format'), 'own_area.*' => trans('hams/room-classes.area_invalid'), 'own_department.*' => trans('hams/departments.invalid')],
             ['own_name' => trans('hams/rooms.own_name'), 'own_code' => trans('hams/rooms.own_code')]);
         DB::transaction(function () use ($property, $data) {
             // One at a time per property, so two people cannot take the same code.

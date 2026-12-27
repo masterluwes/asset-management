@@ -97,16 +97,17 @@ class HamsAssetTypeController extends Controller
         $tidy = fn (mixed $value) => is_string($value) ? preg_replace('/\s+/u', ' ', trim($value)) : $value;
         $request->merge(array_map($tidy, $request->only('name', 'model', 'maker')) + ['code' => is_string($request->input('code')) ? strtoupper(trim($request->input('code'))) : null]);
         $new = $request->input('type_id') === 'new';
+        [$name, $code] = [$request->input('name'), $request->input('code')];
         $data = $request->validate([
             'type_id' => ['required', Rule::in(['new', ...self::types()->pluck('id')->map(fn ($id) => (string) $id)->all()])],
             'model' => ['required', 'string', 'max:255'],
             'maker' => ['nullable', 'string', 'max:255'],
             ...$new ? [
-                'name' => ['required', 'string', 'max:100', fn ($attribute, $value, $fail) => HamsCatalog::nameTaken($value, null) ? $fail(trans('hams/departments.types.name_taken')) : null],
-                'code' => ['required', 'string', HamsDepartmentController::CODE_RULE, fn ($attribute, $value, $fail) => HamsCatalog::codeTaken($value, null) ? $fail(trans('hams/departments.types.code_taken')) : null],
+                'name' => ['required', 'string', 'max:100', Rule::notIn(is_string($name) && HamsCatalog::nameTaken($name, null) ? [$name] : [])],
+                'code' => ['required', 'string', HamsDepartmentController::CODE_RULE, Rule::notIn($code && HamsCatalog::codeTaken($code, null) ? [$code] : [])],
                 'area' => ['nullable', Rule::in(HamsRoomTypes::AREAS)],
             ] : [],
-        ], ['type_id.*' => trans('hams/departments.types.choose_type'), 'code.regex' => trans('hams/departments.code_format'), 'area.*' => trans('hams/room-classes.area_invalid')]);
+        ], ['type_id.*' => trans('hams/departments.types.choose_type'), 'name.not_in' => trans('hams/departments.types.name_taken'), 'code.not_in' => trans('hams/departments.types.code_taken'), 'code.regex' => trans('hams/departments.code_format'), 'area.*' => trans('hams/room-classes.area_invalid')]);
         if (! $new && HamsCatalog::models(null)->where('categories.id', $data['type_id'])->whereRaw('lower(models.name) = ?', [mb_strtolower($data['model'])])->exists()) {
             throw ValidationException::withMessages(['model' => trans('hams/departments.types.model_taken')]);
         }

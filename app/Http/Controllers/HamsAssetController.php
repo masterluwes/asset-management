@@ -203,7 +203,7 @@ class HamsAssetController extends Controller
      * would be registered in it. A room where an asset was retired or moved out is listed but not ticked, because someone
      * already decided about that room. A room is worked out again when it is saved, so nothing is ever registered twice.
      */
-    public function createByClass(Request $request): View
+    public function createByClass(): View
     {
         $property = $this->managedProperty();
         $rooms = $this->roomsToFill($property);

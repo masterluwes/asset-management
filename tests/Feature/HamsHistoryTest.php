@@ -152,7 +152,8 @@ class HamsHistoryTest extends TestCase
         foreach (['1001', '102', 'G-02', '11'] as $number) {
             $this->place(['name' => 'A '.$number, 'hams_type' => 'room', 'hams_room_number' => $number, 'parent_id' => $this->floor]);
         }
-        $this->place(['name' => 'Room 9', 'hams_type' => 'room', 'hams_room_number' => '9'], Company::factory()->create());
+        $other = Company::factory()->create();
+        $this->place(['name' => 'Room 9', 'hams_type' => 'room', 'hams_room_number' => '9', 'parent_id' => $this->place(['name' => 'Floor 9', 'hams_type' => 'floor'], $other)], $other);
 
         $rooms = $this->actingAs($this->propertyAdmin)->get(route('hams.history.index'))->assertOk()->viewData('options')['rooms'];
         $this->assertSame(['11', '101', '102', '1001', 'G-02'], $rooms->values()->all());

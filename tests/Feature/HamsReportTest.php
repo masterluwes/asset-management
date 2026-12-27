@@ -30,7 +30,7 @@ class HamsReportTest extends TestCase
         $this->asset($room, 'NOCOST', ['purchase_date' => $today->copy()->subYears(3)->toDateString(), 'warranty_months' => 12]);
         $this->asset($room, 'RETIRED', ['purchase_cost' => 9000, 'status_id' => $this->retired]);
         $other = $this->property('CEB');
-        $this->asset($this->room('1', [], $other), 'OTHER', ['purchase_cost' => 7000, 'company_id' => $other]);
+        $this->asset($this->room('1', [], $other, $this->floor($other, 'Floor 1')), 'OTHER', ['purchase_cost' => 7000, 'company_id' => $other]);
 
         $this->member($this->property, 'Property Admin');
         $page = $this->get(route('hams.assets.value'))->assertOk()->assertDontSee('OTHER')->assertDontSee('RETIRED');

@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Helpers\HamsCatalog;
 use App\Helpers\HamsRoomTypes;
 use App\Http\Traits\ResolvesHamsProperty;
-use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -165,7 +164,7 @@ class HamsRoomClassController extends Controller
             'type_id' => $choices[0]->type_id, 'models' => $choices, 'model_id' => (HamsRoomTypes::usualModel($choices) ?? $choices[0])->id, 'quantity' => 0]);
         $all = $rows->flatMap(function (object $row) use ($held) {
             $usual = $held->get($row->type_id.'|'.$row->area, collect());
-            $elsewhere = $held->filter(fn ($items, string $key) => str_starts_with($key, $row->type_id.'|') && $key !== $row->type_id.'|'.$row->area)->collapse();
+            $elsewhere = $held->only($held->keys()->filter(fn (string $key) => str_starts_with($key, $row->type_id.'|') && $key !== $row->type_id.'|'.$row->area)->all())->collapse();
             $holding = $usual->concat($elsewhere)->map(fn (object $item) => (object) ['model_id' => $item->model_id, 'area' => $item->area, 'quantity' => (int) $item->quantity])
                 ->map(fn (object $item) => (object) ((array) $item + (array) $row));
 
@@ -299,13 +298,13 @@ class HamsRoomClassController extends Controller
         if ($request->input('type') !== 'guest_room') {
             return [];
         }
-        $nameIsFree = fn (string $attribute, mixed $value, Closure $fail) => is_string($value) && self::nameTaken($property, self::tidy($value))
-            ? $fail(trans('hams/room-classes.name_taken')) : null;
+        $name = $request->input('new_type_name');
+        $taken = is_string($name) && self::nameTaken($property, self::tidy($name)) ? [$name] : [];
 
         return [
             'room_class_id' => ['required', Rule::in(['new', ...self::copyable($property)])],
             ...$request->input('room_class_id') === 'new'
-                ? ['new_type_name' => ['required', 'string', 'max:50', $nameIsFree], ...self::copyRules($property)] : [],
+                ? ['new_type_name' => ['required', 'string', 'max:50', Rule::notIn($taken)], ...self::copyRules($property)] : [],
         ];
     }
 
@@ -314,7 +313,7 @@ class HamsRoomClassController extends Controller
     {
         return array_map('trans', [
             'room_class_id.required' => 'hams/room-classes.class_required', 'room_class_id.*' => 'hams/room-classes.class_invalid',
-            'new_type_name.required' => 'hams/room-classes.new_name_required', 'new_type_copy.*' => 'hams/room-classes.class_invalid',
+            'new_type_name.required' => 'hams/room-classes.new_name_required', 'new_type_name.not_in' => 'hams/room-classes.name_taken', 'new_type_copy.*' => 'hams/room-classes.class_invalid',
         ]);
     }
 
