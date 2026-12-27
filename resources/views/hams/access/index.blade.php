@@ -104,7 +104,7 @@
                 @php($status = $account->hamsStatus())
                 <tr>
                     <td data-label="{{ trans('hams.name') }}">{{ $account->full_name }}</td>
-                    <td data-label="{{ trans('hams.email') }}">{{ $account->email }}</td>
+                    <td class="email-cell" data-label="{{ trans('hams.email') }}">{{ $account->email }}</td>
                     <td data-label="{{ trans('hams.role') }}"><x-hams-role :user="$account" /></td>
                     <td data-label="{{ trans('hams.property') }}">{{ $account->companies->pluck('name')->join(', ') ?: trans('hams.no_property') }}
                         @if ($account->department)<small class="base-right">{{ $account->department->name }}</small>@elseif ($account->department_id)<small class="base-right">{{ trans('hams.removed_department') }}</small>@endif

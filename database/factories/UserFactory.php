@@ -42,7 +42,7 @@ class UserFactory extends Factory
             'country' => $this->faker->country(),
             'created_by' => 1,
             'display_name' => null,
-            'email' => $this->faker->safeEmail(),
+            'email' => $this->faker->unique()->safeEmail(),
             'employee_num' => $this->faker->numberBetween(3500, 35050),
             'end_date' => $endDate,
             'first_name' => $this->faker->firstName(),
