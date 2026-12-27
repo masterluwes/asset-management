@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Helpers;
+
+use App\Http\Controllers\HamsAssetRecordController;
+use App\Http\Controllers\HamsInspectionController;
+use App\Models\Statuslabel;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Where an asset is between "something is wrong" and "back in use". Every list, count and badge reads the state from here:
+ * send (to send for repair), repair (in repair), missing, retired, or ok.
+ */
+class HamsRepairs
+{
+    private const REPAIR_STATUS = ['deployable' => 0, 'pending' => 0, 'archived' => 0];
+
+    public const STATES = ['send', 'repair', 'missing', 'never', 'retired'];
+
+    /** What a list of assets needs to show the state; see select() for the columns. The query has status_labels joined. */
+    public static function join(Builder $assets, int $property): Builder
+    {
+        return $assets->leftJoinSub(HamsInspectionController::latestConditions($property), 'latest', 'latest.asset_id', '=', 'assets.id')
+            ->leftJoinSub(self::open($property), 'fix', 'fix.asset_id', '=', 'assets.id');
+    }
+
+    /** @return array<int, mixed> */
+    public static function columns(): array
+    {
+        return ['latest.condition', 'latest.condition_at', 'latest.condition_note', 'latest.condition_by', 'latest.condition_inspection',
+            'fix.problem', 'fix.urgent', 'fix.room_blocked',  'fix.reported_at', 'fix.reported_by_name', 'fix.sent_at', 'fix.sent_by_name',
+            'fix.started_at', 'fix.started_by_name', 'fix.fixed_at', 'fix.fixed_by_name', 'fix.fixed_note',
+            // The photo of the report, else the one from the inspection.
+            DB::raw('COALESCE('.DB::getTablePrefix().'fix.photo, '.DB::getTablePrefix().'latest.condition_photo) as problem_photo'),
+            DB::raw(self::state().' as state'), DB::raw(self::since().' as since')];
+    }
+
+    public static function state(): string
+    {
+        $p = DB::getTablePrefix();
+
+        return "CASE WHEN {$p}status_labels.archived = 1 THEN 'retired'
+            WHEN {$p}status_labels.deployable = 0 AND {$p}status_labels.pending = 0 THEN 'repair'
+            WHEN {$p}latest.condition = 'missing' THEN 'missing'
+            WHEN {$p}latest.condition = 'defective' OR ({$p}fix.asset_id IS NOT NULL AND {$p}fix.sent_at IS NULL) THEN 'send'
+            ELSE 'ok' END";
+    }
+
+    /** Since when it has been in that state. */
+    public static function since(): string
+    {
+        $p = DB::getTablePrefix();
+
+        return "CASE WHEN {$p}status_labels.deployable = 0 AND {$p}status_labels.pending = 0 THEN {$p}fix.sent_at
+            WHEN {$p}latest.condition = 'missing' THEN {$p}latest.condition_at
+            WHEN {$p}fix.sent_at IS NULL THEN COALESCE({$p}fix.reported_at, {$p}latest.condition_at) ELSE {$p}latest.condition_at END";
+    }
+
+    /** The repair of each asset that is not closed yet. */
+    public static function open(int $property): Builder
+    {
+        return DB::table('hams_repairs')->whereIn('id', DB::table('hams_repairs')->selectRaw('MAX(id)')
+            ->where('company_id', $property)->whereNull('closed_at')->groupBy('asset_id'));
+    }
+
+    /** When an asset was last put back in use; an older inspection result no longer counts after that. */
+    public static function closed(int $property): Builder
+    {
+        return DB::table('hams_repairs')->selectRaw('asset_id, MAX(closed_at) as closed_at')
+            ->where('company_id', $property)->whereNotNull('closed_at')->groupBy('asset_id');
+    }
+
+    /** Problems reported and not sent for repair yet, by asset id. */
+    public static function reported(int $property, array $assets): Collection
+    {
+        return self::open($property)->whereIn('asset_id', $assets)->whereNull('sent_at')->whereNotNull('reported_at')
+            ->get(['id', 'asset_id', 'problem', 'reported_at', 'reported_by_name'])->keyBy('asset_id');
+    }
+
+    /** An inspection that finds the assets working answers the problems its checklist showed; a later report stays open. */
+    public static function foundWorking(int $property, array $assets, string $openedAt): void
+    {
+        $reported = self::reported($property, $assets)->where('reported_at', '<', $openedAt)->pluck('asset_id', 'id');
+        DB::table('hams_repairs')->whereIn('id', $reported->keys())->update(['closed_at' => now(), 'closed_by_name' => self::me()]);
+        foreach ($reported as $asset) {
+            HamsAssetRecordController::record($property, $asset, 'back_in_use', null, null, trans('hams/repairs.found_working'));
+        }
+    }
+
+    public static function close(int $property, int $asset): void
+    {
+        DB::table('hams_repairs')->where('company_id', $property)->where('asset_id', $asset)->whereNull('closed_at')
+            ->update(['closed_at' => now(), 'closed_by_name' => self::me()]);
+    }
+
+    /** The status of an asset that is in repair, e.g. "For maintenance"; null when the installation has none. */
+    public static function status(): ?object
+    {
+        return DB::table('status_labels')->whereNull('deleted_at')->where(self::REPAIR_STATUS)->orderBy('id')->first(['id', 'name']);
+    }
+
+    /** The same status for sending an asset; a new installation has none yet, so it is added the first time. */
+    public static function statusToSend(): object
+    {
+        return self::status() ?? (object) Statuslabel::forceCreate(['name' => 'For maintenance', 'created_by' => auth()->id()] + self::REPAIR_STATUS)->only(['id', 'name']);
+    }
+
+    /** "21 days", "Today". */
+    public static function days(?string $since): ?string
+    {
+        if (! $since) {
+            return null;
+        }
+        $days = self::dayCount($since);
+
+        return $days === 0 ? trans('hams/repairs.today') : trans_choice('hams/repairs.days', $days, ['count' => $days]);
+    }
+
+    public static function dayCount(string $since): int
+    {
+        return (int) HamsTime::local($since)->startOfDay()->diffInDays(HamsTime::local(now())->startOfDay());
+    }
+
+    public static function me(): string
+    {
+        return auth()->user()->display_name ?: auth()->user()->getFullNameAttribute();
+    }
+}

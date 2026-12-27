@@ -1,6 +1,6 @@
 @extends('hams.assets.layout')
 @include('hams.assets.heading')
-@section('crumbs')<a href="{{ route('hams.assets.index') }}">{{ trans('hams/assets.title') }}</a> / @endsection
+@section('crumbs')<a href="{{ session('hams.asset_list', route('hams.assets.index')) }}">{{ trans('hams/assets.title') }}</a> / @endsection
 @section('page')
     @include('hams.assets.tabs', ['assetId' => $asset->id])
     @once
@@ -12,7 +12,7 @@
     <section class="panel">
         <header class="panel-head">
             <h2>{{ trans('hams/assets.condition_summary') }}</h2>
-            <x-hams-asset-status :asset="$asset" />
+            <x-hams-asset-badge :asset="$asset" />
         </header>
         <dl class="facts asset-facts">
             <div><dt>{{ trans('hams/assets.asset') }}</dt><dd>{{ $asset->name ?: $asset->model }}</dd></div>
@@ -22,9 +22,9 @@
             <div><dt>{{ trans('hams/assets.latest_condition') }}</dt><dd>
                 @if ($summary->latest)
                     {{ trans('hams/inspections.results.'.$summary->latest->result) }} &middot; {{ \App\Helpers\HamsTime::date($summary->latest->submitted_at) }}
-                    @if ($summary->latest->result !== 'working')<span class="defect-flag">{{ trans('hams/inspections.needs_defect_report') }}</span>@endif
+                    @if ($asset->state === 'send')<span class="defect-flag">{{ trans('hams/inspections.needs_repair') }}</span>@endif
                 @else
-                    {{ trans('hams/assets.not_inspected') }}
+                    {{ trans('hams/inspections.never_inspected') }}
                 @endif
             </dd></div>
         </dl>
@@ -36,9 +36,7 @@
             @php($at = \App\Helpers\HamsTime::dateTime($entry->happened_at))
             <article class="event" data-kind="{{ $entry->kind }}">
                 @if ($entry->kind === 'inspection')
-                    <strong>{{ trans('hams/inspections.results.'.$entry->result) }}
-                        @if ($entry->result !== 'working')<span class="defect-flag">{{ trans('hams/inspections.needs_defect_report') }}</span>@endif
-                    </strong>
+                    <strong>{{ trans('hams/inspections.results.'.$entry->result) }}</strong>
                     <small>{{ trans('hams/assets.inspected_in', ['room' => trim($entry->floor_name.' · '.$entry->room_number, ' ·')]) }} &middot; {{ $entry->who }} &middot; {{ $at }}</small>
                     @if ($entry->note)<p>{{ $entry->note }}</p>@endif
                     @if (auth()->user()->hamsCan('inspect_rooms'))<p><a class="button small" href="{{ route('hams.inspections.show', $entry->inspection_id) }}">{{ trans('hams/assets.view_inspection') }}</a></p>@endif

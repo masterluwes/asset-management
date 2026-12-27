@@ -55,7 +55,7 @@
                     <label>{{ trans('admin/users/table.password') }}
                         <input type="password" name="password" autocomplete="{{ $autocomplete }}" required>
                     </label>
-                    <label class="check"><input type="checkbox" name="remember" value="1"> {{ trans('auth/general.remember_me') }}</label>
+                    <label class="check"><input type="checkbox" name="remember" value="1"> {{ trans('hams.keep_signed_in') }}</label>
 
                     <div class="footer"><button type="submit" class="button primary">{{ trans('general.sign_in') }}</button></div>
                 </form>

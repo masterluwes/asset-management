@@ -22,3 +22,8 @@ button[aria-busy="true"] { cursor: progress; opacity: .75; }
 .offline-note:not(:empty) { padding: 10px 16px; border-bottom: 1px solid currentColor; }
 .offline-note.is-offline { background: var(--amber-soft); color: var(--amber); }
 @media (max-width: 767px) { .offline-note { top: 56px; } }
+
+/* A tick box with its words beside it. */
+.form-dialog .check-line {display:flex;align-items:flex-start;gap:10px}
+.form-dialog .check-line input {flex:none;width:20px;height:20px;min-height:0;margin-top:2px}
+.check-line small {display:block;font-weight:400}

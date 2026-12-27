@@ -22,11 +22,13 @@
             <h1>{{ trans("hams/errors.{$code}_title") }}</h1>
             <p>{{ trans("hams/errors.{$code}_text") }}</p>
             @php
-                // Never back to this same page (a 429 on the login page would loop) and never off-site.
+                // Never back to this same page (a 429 on the login page would loop) and never off-site. A checklist is sent to its own
+                // address, and opening it again is what brings the answers kept on the phone back.
                 $backUrl = \App\Helpers\Helper::sameOriginUrl(url()->previous());
-                $backUrl = ($backUrl && $backUrl !== url()->current()) ? $backUrl : url('/');
+                $backUrl = ($backUrl && ($backUrl !== url()->current() || ($code === 419 && request()->routeIs('hams.inspections.submit')))) ? $backUrl : url('/');
             @endphp
-            <a class="button" href="{{ $backUrl }}">{{ trans('hams/errors.go_back') }}</a>
+            {{-- Signed out, going back asks to sign in first and then opens that page. --}}
+            <a class="button" href="{{ $backUrl }}">{{ trans($code === 419 && ! auth()->check() ? 'hams/errors.sign_in_again' : 'hams/errors.go_back') }}</a>
             <div class="error-ref">
                 {{ trans('hams/errors.reference') }}: <code>{{ \App\Exceptions\Handler::referenceCode() }}</code>
                 <p>{{ trans('hams/errors.reference_hint') }}</p>

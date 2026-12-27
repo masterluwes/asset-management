@@ -43,7 +43,7 @@ class HamsInspectionSubmitTest extends TestCase
             'notes' => [$minibar => 'Door does not close'],
             // Sent by a tampered phone; the server must ignore them.
             'inspector_id' => 999, 'submitted_at' => '2020-01-01 00:00:00',
-        ])->assertRedirect(route('hams.inspections.index', ['floor' => $this->floor]));
+        ])->assertRedirect(route('hams.inspections.index', ['floor' => $this->floor, 'after' => $room]));
 
         $inspection = DB::table('hams_inspections')->sole();
         $this->assertSame($inspector->id, (int) $inspection->inspector_id);
@@ -95,6 +95,58 @@ class HamsInspectionSubmitTest extends TestCase
         $this->assertDatabaseCount('hams_inspections', 0);
     }
 
+    public function test_an_asset_found_working_no_longer_waits_for_the_repair_reported_before(): void
+    {
+        $room = $this->room('301');
+        [$tv, $broken] = [$this->asset($room, 'TV-1'), $this->asset($room, 'TV-2')];
+        $this->member($this->property);
+        foreach ([$tv, $broken] as $asset) {
+            $this->post(route('hams.assets.report', $asset), ['problem' => 'No sound'])->assertSessionHasNoErrors();
+        }
+        $this->travel(1)->minutes();
+        $checklist = $this->openedChecklist($room);
+        $this->get(route('hams.inspections.checklist', $checklist))->assertSee('Problem reported: No sound')->assertDontSee('hams/room-classes.');
+        $this->submit($checklist, ['results' => [$tv => 'working', $broken => 'defective']])->assertSessionHasNoErrors();
+
+        $this->assertNotNull(DB::table('hams_repairs')->where('asset_id', $tv)->value('closed_at'));
+        $this->assertNull(DB::table('hams_repairs')->where('asset_id', $broken)->value('closed_at'));
+        $this->member($this->property, 'Property Admin');
+        $this->get(route('hams.assets.history', $tv))->assertSee(trans('hams/repairs.found_working'));
+    }
+
+    public function test_an_inspection_leaves_a_problem_its_checklist_did_not_show_open(): void
+    {
+        $tv = $this->asset($room = $this->room('301'), 'TV-1');
+        $this->member($this->property);
+        $report = fn () => $this->post(route('hams.assets.report', $tv), ['problem' => 'No sound'])->assertSessionHasNoErrors();
+        $open = fn () => DB::table('hams_repairs')->where('asset_id', $tv)->whereNull('closed_at')->count();
+
+        // Reported while the checklist was already open.
+        $checklist = $this->openedChecklist($room);
+        $this->travel(5)->minutes();
+        $report();
+        $this->submit($checklist, ['results' => [$tv => 'working']])->assertSessionHasNoErrors();
+        $this->assertSame(1, $open());
+
+        // Correcting that inspection later says nothing about the report either.
+        $this->travel(5)->minutes();
+        $this->post(route('hams.inspections.correct', DB::table('hams_inspections')->value('id')))->assertRedirect();
+        $this->submit((int) DB::table('hams_room_checklists')->max('id'), ['results' => [$tv => 'working']])->assertSessionHasNoErrors();
+        $this->assertSame(2, DB::table('hams_inspections')->count());
+        $this->assertSame(1, $open());
+    }
+
+    public function test_an_expired_session_leads_back_to_the_same_checklist(): void
+    {
+        config(['app.debug' => false]);
+        $this->member($this->property);
+        $this->asset($room = $this->room('301'), 'TV-1');
+        $address = route('hams.inspections.checklist', $this->openedChecklist($room));
+        $this->app->bind(\App\Http\Controllers\HamsInspectionController::class, fn () => throw new \Illuminate\Session\TokenMismatchException);
+
+        $this->from($address)->post($address, [])->assertStatus(419)->assertSee('href="'.$address.'"', false);
+    }
+
     public function test_a_repeated_submit_never_saves_a_second_copy(): void
     {
         $this->member($this->property);
@@ -132,6 +184,23 @@ class HamsInspectionSubmitTest extends TestCase
         $this->assertDatabaseCount('hams_inspections', 0);
     }
 
+    public function test_the_draft_on_a_shared_phone_belongs_to_one_user(): void
+    {
+        $room = $this->room('301');
+        $tv = $this->asset($room, 'TV-1');
+        $keys = [];
+        foreach (['Ana', 'Ben'] as $name) {
+            $user = $this->member($this->property, 'Staff', $name);
+            $checklist = $this->openedChecklist($room);
+            $keys[$name] = 'hams-inspection-user-'.$user->id.'-room-'.$room;
+
+            $this->get(route('hams.inspections.checklist', $checklist))->assertOk()->assertSee('data-draft-key="'.$keys[$name].'"', false);
+            // Sending the inspection clears this user's own draft, not the other one's.
+            $this->submit($checklist, ['results' => [$tv => 'working']])->assertSessionHas('clearDraft', $keys[$name]);
+        }
+        $this->assertNotSame($keys['Ana'], $keys['Ben']);
+    }
+
     public function test_an_empty_room_has_nothing_to_submit(): void
     {
         $this->member($this->property);
@@ -158,10 +227,10 @@ class HamsInspectionSubmitTest extends TestCase
         $this->member($this->property);
         $done = $this->room('301');
         $tv = $this->asset($done, 'TV-1');
-        $this->room('302');
+        $this->furnishedRoom('302');
         $fourth = $this->floor($this->property, '4');
-        $this->room('401', floor: $fourth);
-        $this->room('402', floor: $fourth);
+        $this->furnishedRoom('401', floor: $fourth);
+        $this->furnishedRoom('402', floor: $fourth);
         $this->submit($this->openedChecklist($done), ['results' => [$tv => 'working']]);
 
         $page = $this->get(route('hams.inspections.index'))->assertOk()->assertSee('1 due')->assertSee('2 due');
@@ -178,9 +247,9 @@ class HamsInspectionSubmitTest extends TestCase
         $this->submit($this->openedChecklist($room), ['results' => [$tv => 'working', $minibar => 'missing']]);
 
         $this->get(route('hams.assets.index'))->assertOk()
-            ->assertSeeInOrder(['MB-1', 'Last inspection: Missing', 'Needs defect report', 'TV-1', 'Last inspection: Working']);
+            ->assertSeeInOrder(['MB-1', 'data-tone="missing">Missing<', 'TV-1', '>In use<'], false);
         $this->followingRedirects()->open($room)
-            ->assertSeeInOrder(['MB-1', 'Last inspection: Missing', 'Needs defect report', 'TV-1', 'Last inspection: Working']);
+            ->assertSeeInOrder(['MB-1', 'Last inspection: Missing', 'TV-1', 'Last inspection: Working']);
     }
 
     public function test_the_next_inspector_sees_what_the_last_one_found_but_must_still_choose(): void
@@ -188,17 +257,16 @@ class HamsInspectionSubmitTest extends TestCase
         $this->member($this->property, 'Staff', 'Ana');
         $room = $this->room('301');
         $tv = $this->asset($room, 'TV-1');
-        $this->followingRedirects()->open($room)->assertSee('Not inspected before')->assertDontSee('Last time');
+        $this->followingRedirects()->open($room)->assertSee('Never inspected')->assertDontSee('Last inspection:');
         $this->submit($this->openedChecklist($room), ['results' => [$tv => 'defective'], 'notes' => [$tv => 'No signal']]);
         $inspector = DB::table('hams_inspections')->value('inspector_name');
 
         $this->member($this->property, 'Staff', 'Ben');
         $page = $this->followingRedirects()->open($room)
-            ->assertSeeInOrder(['TV-1', 'Last inspection: Defective', 'by '.$inspector, 'Note: No signal', 'Last time'])
-            ->assertDontSee('Not inspected before');
-        // Only the Defective button is marked, and none is chosen, so an old result is never submitted unchecked.
-        $this->assertSame(1, substr_count($page->getContent(), 'last-time'));
-        $page->assertSee('result result-defective last-time', false)->assertDontSee('" checked', false);
+            ->assertSeeInOrder(['TV-1', 'Last inspection: Defective', 'by '.$inspector, 'Note: No signal'])
+            ->assertDontSee('Never inspected');
+        // None is chosen, so an old result is never submitted unchecked.
+        $page->assertDontSee('" checked', false);
         $this->submit($this->openedChecklist($room), ['results' => []])->assertSessionHasErrors('results.'.$tv);
     }
 

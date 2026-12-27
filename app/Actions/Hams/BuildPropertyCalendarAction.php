@@ -40,14 +40,14 @@ class BuildPropertyCalendarAction
             ->groupBy(['date', 'kind']);
     }
 
-    /** Rooms on the day their next inspection is due. A room that is late or was never inspected is due today. */
+    /** Rooms on the day their next inspection is due. A room that is late or was never inspected is due today; one without assets is never due. */
     private static function due(int $property): Collection
     {
         $interval = (int) DB::table('companies')->where('id', $property)->value('hams_inspection_interval_days');
         $floors = DB::table('locations')->where('company_id', $property)->where('hams_type', 'floor')->pluck('name', 'id');
         $today = HamsTime::today();
 
-        return HamsInspectionController::rooms($property, null, $interval)->each(function (object $room) use ($interval, $floors, $today) {
+        return HamsInspectionController::rooms($property, null, $interval)->where('asset_count', '>', 0)->each(function (object $room) use ($interval, $floors, $today) {
             $room->floor = $floors[$room->parent_id] ?? null;
             $next = $room->last_inspected_at ? HamsTime::local($room->last_inspected_at)->addDays($interval)->toDateString() : $today;
             $room->date = max($next, $today);

@@ -46,7 +46,7 @@ class HamsLocationTest extends TestCase
 
     private function room(int $floor, string $number, string $type = 'guest_room'): int
     {
-        $this->post('/floors-and-rooms/rooms', ['floor_id' => $floor, 'number' => $number, 'type' => $type])
+        $this->post('/floors-and-rooms/rooms', ['floor_id' => $floor, 'number' => $number, 'type' => $type, 'room_class_id' => 'usual:Standard'])
             ->assertSessionHasNoErrors();
 
         return DB::table('locations')->where('parent_id', $floor)->where('hams_room_number', $number)->value('id');
@@ -71,7 +71,7 @@ class HamsLocationTest extends TestCase
         foreach (['Staff', 'Maintenance Personnel'] as $role) {
             $this->member($property, $role);
             $this->post('/floors-and-rooms/floors', ['name' => 'Roof', 'sort_order' => 9])->assertForbidden();
-            $this->post('/floors-and-rooms/rooms', ['floor_id' => $floor, 'number' => '101', 'type' => 'guest_room'])->assertForbidden();
+            $this->post('/floors-and-rooms/rooms', ['floor_id' => $floor, 'number' => '101', 'type' => 'guest_room', 'room_class_id' => 'usual:Standard'])->assertForbidden();
             $this->patch('/floors-and-rooms/floors/'.$floor, ['name' => 'Lobby', 'sort_order' => 0])->assertForbidden();
             $this->delete('/floors-and-rooms/floors/'.$floor)->assertForbidden();
         }
@@ -93,9 +93,9 @@ class HamsLocationTest extends TestCase
         $this->get('/floors-and-rooms')->assertSeeInOrder(['Ground', 'PH 1'])->assertDontSee('1001');
         $this->get("/floors-and-rooms?floor=$upper")->assertSeeInOrder(['<strong>201<', '<strong>1001<'], false);
 
-        $this->post('/floors-and-rooms/rooms', ['floor_id' => $ground, 'number' => ' 2 01 ', 'type' => 'guest_room'])
+        $this->post('/floors-and-rooms/rooms', ['floor_id' => $ground, 'number' => ' 2 01 ', 'type' => 'guest_room', 'room_class_id' => 'usual:Standard'])
             ->assertSessionHasErrors(['number' => 'Room 2 01 already exists in this property.']);
-        $this->post('/floors-and-rooms/rooms', ['floor_id' => $ground, 'number' => 'ph1', 'type' => 'guest_room'])
+        $this->post('/floors-and-rooms/rooms', ['floor_id' => $ground, 'number' => 'ph1', 'type' => 'guest_room', 'room_class_id' => 'usual:Standard'])
             ->assertSessionHasErrors('number');
         foreach (['', 'A/1', 'bad type'] as $number) {
             $this->post('/floors-and-rooms/rooms', ['floor_id' => $ground, 'number' => $number, 'type' => 'suite'])
@@ -132,15 +132,15 @@ class HamsLocationTest extends TestCase
         $this->assertMatchesRegularExpression('/value="add-floor">\s*<label>[^<]*<input name="name" required maxlength="50" value=""/', $page);
 
         foreach (['0', '00', '0-0'] as $number) {
-            $this->post('/floors-and-rooms/rooms', ['floor_id' => $ground, 'number' => $number, 'type' => 'guest_room'])
+            $this->post('/floors-and-rooms/rooms', ['floor_id' => $ground, 'number' => $number, 'type' => 'guest_room', 'room_class_id' => 'usual:Standard'])
                 ->assertSessionHasErrors(['number' => 'Room numbers start at 1, so 0 can\'t be used.']);
         }
-        $this->post('/floors-and-rooms/rooms/range', ['floor_id' => $ground, 'from' => 0, 'to' => 5, 'type' => 'guest_room'])
+        $this->post('/floors-and-rooms/rooms/range', ['floor_id' => $ground, 'from' => 0, 'to' => 5, 'type' => 'guest_room', 'room_class_id' => 'usual:Standard'])
             ->assertSessionHasErrors(['from' => 'Room numbers start at 1, so 0 can\'t be used.']);
-        $page = $this->get('/floors-and-rooms')->getContent();
+        $page = $this->get('/floors-and-rooms/rooms/range')->getContent();
         $this->assertSame(1, substr_count($page, 'Room numbers start at 1'));
         $this->assertMatchesRegularExpression('/name="from".*Room numbers start at 1/s', $page);
-        $page = $this->from('/floors-and-rooms')->followingRedirects()->post('/floors-and-rooms/rooms', ['floor_id' => $ground, 'number' => '0', 'type' => 'guest_room'])->getContent();
+        $page = $this->from('/floors-and-rooms/rooms/create')->followingRedirects()->post('/floors-and-rooms/rooms', ['floor_id' => $ground, 'number' => '0', 'type' => 'guest_room', 'room_class_id' => 'usual:Standard'])->getContent();
         $this->assertSame(1, substr_count($page, 'Room numbers start at 1'));
         $this->room($ground, '10');
         $this->assertSame(0, DB::table('locations')->where('hams_room_key', '0')->count());
@@ -155,7 +155,7 @@ class HamsLocationTest extends TestCase
         $this->member($this->property('MNL-01'));
         $floor = $this->floor('1');
         $this->room($floor, '105');
-        $range = ['floor_id' => $floor, 'from' => 101, 'to' => 110, 'type' => 'guest_room'];
+        $range = ['floor_id' => $floor, 'from' => 101, 'to' => 110, 'type' => 'guest_room', 'room_class_id' => 'usual:Standard'];
 
         $this->post('/floors-and-rooms/rooms/range', $range)->assertOk()
             ->assertSee('9 rooms will be created')->assertSee('Already used, will be skipped');
@@ -215,7 +215,7 @@ class HamsLocationTest extends TestCase
         $this->patch('/floors-and-rooms/floors/999999', ['name' => 'Missing', 'sort_order' => 0])->assertNotFound();
         $this->assertCount(0, $securityLog->getRecords());
 
-        $this->post('/floors-and-rooms/rooms', ['floor_id' => $floor, 'number' => '9', 'type' => 'guest_room'])->assertNotFound();
+        $this->post('/floors-and-rooms/rooms', ['floor_id' => $floor, 'number' => '9', 'type' => 'guest_room', 'room_class_id' => 'usual:Standard'])->assertNotFound();
         $this->patch('/floors-and-rooms/floors/'.$floor, ['name' => 'Taken', 'sort_order' => 0])->assertNotFound();
         $this->patch('/floors-and-rooms/rooms/'.$room, ['name' => 'Taken', 'status' => 'in_service'])->assertNotFound();
         $this->delete('/floors-and-rooms/floors/'.$floor)->assertNotFound();

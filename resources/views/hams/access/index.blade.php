@@ -20,6 +20,7 @@
         @unless (auth()->user()->hamsRole())
             <a class="button" href="{{ route('home') }}">{{ trans('hams.back_to_admin') }}</a>
         @endunless
+        <button type="button" class="button primary" data-opens="invite"><i class="fas fa-user-plus" aria-hidden="true"></i>{{ trans('hams.invite_people') }}</button>
         </div>
     </header>
 
@@ -27,8 +28,8 @@
 
     {{-- Closed until it is needed, so the list comes first (TI2-190); a refused invite opens it again with what was typed. --}}
     @php($canInviteSuperAdmin = auth()->user()->isSuperUser())
-    <details class="invite-panel" @if (old('people') !== null) open @endif>
-        <summary class="button primary"><i class="fas fa-user-plus" aria-hidden="true"></i> {{ trans('hams.invite_people') }}</summary>
+    <details class="invite-panel" id="invite" @if (old('people') !== null) open @endif>
+        <summary hidden>{{ trans('hams.invite_people') }}</summary>
         <section class="panel">
         <header class="panel-head"><h2>{{ trans($canInviteSuperAdmin ? 'hams.invite_title_break_glass' : 'hams.invite_title') }}</h2></header>
         @if ($properties->isEmpty() && ! $canInviteSuperAdmin)

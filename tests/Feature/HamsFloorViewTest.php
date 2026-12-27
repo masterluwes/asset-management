@@ -82,11 +82,11 @@ class HamsFloorViewTest extends TestCase
     public function test_adding_opens_the_floor_that_was_added_to()
     {
         $this->member($this->property, 'Property Admin');
-        $range = ['_form' => 'range', 'floor_id' => $this->upper, 'from' => 1201, 'to' => 1203, 'type' => 'guest_room'];
+        $range = ['_form' => 'range', 'floor_id' => $this->upper, 'from' => 1201, 'to' => 1203, 'type' => 'guest_room', 'room_class_id' => 'usual:Standard'];
 
         $this->post(route('hams.locations.floors.store'), ['name' => 'Rooftop', 'sort_order' => 20])
             ->assertRedirect($this->onFloor((int) DB::table('locations')->where('name', 'Rooftop')->value('id')));
-        $this->post(route('hams.locations.rooms.store'), ['floor_id' => $this->upper, 'number' => '1200', 'type' => 'guest_room'])
+        $this->post(route('hams.locations.rooms.store'), ['floor_id' => $this->upper, 'number' => '1200', 'type' => 'guest_room', 'room_class_id' => 'usual:Standard'])
             ->assertRedirect($this->onFloor($this->upper, (int) DB::table('locations')->where('hams_room_key', '1200')->value('id')));
         $this->assertSame($this->upper, (int) $this->post(route('hams.locations.rooms.range'), $range)->assertOk()->viewData('floor')->id);
         $this->post(route('hams.locations.rooms.range'), $range + ['confirm' => 1])->assertRedirect($this->onFloor($this->upper));

@@ -111,5 +111,16 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(config('auth.two_factor.max_attempts_per_min'))->by(optional($request->user())->id ?: $request->ip());
         });
 
+        // HAMS pages: far more than a person needs, but a script or a stuck button is stopped. By account, because everyone
+        // in a hotel shares one address. Saving is counted apart from opening pages.
+        RateLimiter::for('hams', function (Request $request) {
+            $who = $request->user()?->id ?: $request->ip();
+
+            return $request->isMethodSafe() ? Limit::perMinute(300)->by('hams-open:'.$who) : Limit::perMinute(120)->by('hams-save:'.$who);
+        });
+
+        // Each invitation sends an email.
+        RateLimiter::for('hams-invites', fn (Request $request) => Limit::perHour(30)->by('hams-invites:'.($request->user()?->id ?: $request->ip())));
+
     }
 }

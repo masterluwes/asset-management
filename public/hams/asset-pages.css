@@ -1,10 +1,82 @@
 /* Asset pages: name first with tag, room and status under it, the main actions at the top, clickable list
    rows, and the register form's rooms one floor at a time. */
 .page-title { display: grid; gap: 6px; min-width: 0; }
-.page-head .page-subtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; color: var(--muted); font-size: 14px; }
-.page-subtitle .asset-tag { color: var(--ink); font-weight: 600; }
-#move { scroll-margin-top: 84px; }
-#move:focus { outline: 3px solid var(--purple); outline-offset: 2px; }
+.page-head .page-subtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; color: var(--muted); font-size: 16px; }
+.page-subtitle .inventory-condition { margin-left: 6px; }
+.page-subtitle strong { color: var(--ink); }
+
+/* The problem the latest inspection found, before anything else. */
+.inventory-condition[data-tone="missing"] { background: #5f1412; color: #fff; }
+.inventory-condition[data-tone="missing"]::before { background: #fff; }
+.asset-problem { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 16px; padding: 16px; border: 1px solid #f3c7c2; border-radius: var(--surface-radius); background: #fff5f4; }
+.asset-problem-icon { display: grid; flex: none; width: 40px; height: 40px; place-items: center; border-radius: 8px; background: var(--red); color: #fff; }
+.asset-problem > div { flex: 1 1 220px; min-width: 0; }
+.asset-problem h2 { margin: 0; color: var(--ink); font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
+.asset-problem p { margin: 4px 0 0; color: var(--muted); font-size: 16px; }
+.asset-problem .button { min-height: 44px; }
+.problem-note { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+
+.asset-problem[data-state="repair"] { border-color: #ecd3a6; background: #fffaf0; }
+.asset-problem[data-state="repair"] .asset-problem-icon { background: #8a4b04; }
+.asset-problem[data-state="missing"] .asset-problem-icon { background: #5f1412; }
+.asset-problem p a { display: inline-block; margin-left: 6px; font-weight: 600; }
+.asset-problem > .problem-actions { display: flex; flex: 0 1 auto; flex-wrap: wrap; gap: 8px; }
+.asset-problem > .problem-actions:not(:has(*)) { display: none; }
+.repair-steps { margin: 4px 0 0; padding: 0; color: var(--muted); font-size: 16px; list-style: none; }
+.problem-flags { display: flex; flex-wrap: wrap; gap: 6px; }
+.problem-photo img { display: block; margin-top: 10px; border-radius: 8px; object-fit: cover; }
+@media (max-width: 767px) { .asset-problem > .problem-actions { flex-basis: 100%; } .problem-actions > *, .problem-actions .button { flex: 1 1 auto; justify-content: center; white-space: nowrap; } .problem-actions form .button { width: 100%; } }
+
+/* The Details card: readable sizes, only what is known, and what is missing in one line. */
+.details-status { color: var(--muted); font-size: 16px; }
+.asset-details { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 22px 24px; margin: 0; padding: 22px 20px; background: var(--paper); }
+.asset-details .wide { grid-column: 1 / -1; }
+.asset-details dt { color: var(--muted); font-size: 14px; font-weight: 400; }
+.asset-details dd { margin: 4px 0 0; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.asset-details .wide dd { font-weight: 400; }
+.asset-details .wide dd span { white-space: pre-line; }
+.asset-details small { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; font-weight: 400; }
+.asset-details dd a { display: flex; align-items: center; min-height: 32px; width: max-content; font-size: 14px; }
+.warranty-badge { display: block; width: max-content; margin-top: 6px; padding: 2px 9px; border-radius: 6px; background: var(--green-soft); color: #17653f; font-size: 14px; }
+.warranty-badge[data-covered="false"] { background: var(--amber-soft); color: #8a4b04; }
+.details-missing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 20px; border-top: 1px solid var(--line); background: #f3f5fb; }
+.details-missing p { flex: 1 1 260px; margin: 0; color: var(--muted); font-size: 14px; }
+.details-missing strong { color: var(--ink); }
+.details-missing .button { min-height: 44px; }
+.details-more { border-top: 1px solid var(--line); }
+.details-more > summary { border-radius: 0; min-height: 48px; padding: 0 20px; color: var(--purple); font-size: 14px; cursor: pointer; }
+.details-more > summary::-webkit-details-marker { display: none; }
+.details-more > summary::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.details-more[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.details-more > summary:focus-visible { outline: 3px solid var(--purple); outline-offset: -3px; }
+
+.asset-media { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.asset-media > div { display: grid; align-content: center; justify-items: center; gap: 10px; padding: 20px 14px; text-align: center; }
+.asset-media > div + div { border-left: 1px solid var(--line); }
+.asset-media p { margin: 0; color: var(--muted); font-size: 14px; }
+.asset-media img { image-rendering: pixelated; }
+.asset-media .asset-media-photo { max-width: 100%; max-height: 220px; border-radius: 8px; object-fit: contain; image-rendering: auto; }
+.asset-media-empty { display: grid; width: 120px; height: 120px; place-items: center; border: 1px dashed var(--line-strong); border-radius: 8px; color: var(--muted); font-size: 28px; }
+.asset-media .button { min-height: 44px; }
+
+/* The Overview's cards: one heading size, a quiet link beside it, and rows with a title, a small line and a date or badge. */
+.asset-overview .panel-head h2 { font-size: 18px; }
+.asset-tabs a { font-size: 16px; }
+.panel-link { display: inline-flex; align-items: center; min-height: 32px; margin-left: auto; color: var(--purple); font-size: 14px; font-weight: 600; }
+.overview-list { margin: 0; padding: 0; list-style: none; }
+.overview-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding: 12px 20px; }
+.overview-list li + li { border-top: 1px solid var(--line); }
+.overview-list li > div { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.overview-list strong { font-size: 16px; font-weight: 600; }
+.overview-list strong a { color: var(--ink); }
+.overview-list strong a:hover { color: var(--purple); text-decoration: underline; }
+.overview-list small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; }
+.overview-list time { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.overview-more { margin: 0; padding: 0 20px; border-top: 1px solid var(--line); }
+.overview-more a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; }
+.asset-overview .panel > .pad { color: var(--muted); font-size: 16px; }
+@media (max-width: 767px) { .page-head .page-actions > .button { flex: 1 1 auto; padding-inline: 10px; } .panel-link { min-height: 44px; } .overview-list strong a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -8px; } }
+
 
 .asset-table tr.row-link { cursor: pointer; }
 .asset-table tr.row-link:hover td, .asset-table tr.row-link:focus-within td { background: #f1f3fa; }
@@ -17,7 +89,12 @@ details.room-floor > summary::before { content: ""; flex: none; width: 7px; heig
 details.room-floor[open] > summary::before { transform: rotate(45deg); }
 details.room-floor > summary small { margin-left: auto; padding: 2px 9px; border-radius: 12px; background: var(--lavender); color: var(--purple); font-size: 14px; }
 details.room-floor > summary:focus-visible { outline: 3px solid var(--purple); outline-offset: -3px; }
+details.room-floor > .room-choice { min-height: 44px; padding: 0 12px; }
 details.room-floor > .room-grid { max-height: 260px; overflow: auto; padding: 4px 12px 12px; }
 @media (max-width: 600px) {
 }
 .asset-table [data-row-link] { white-space: nowrap; overflow-wrap: normal; }
+
+/* Purchase group: the value worked out from the cost, date and useful life. */
+.value-preview { grid-column: 1 / -1; margin: 0; padding: 12px 14px; background: var(--canvas); border: 1px solid var(--line); border-radius: 6px; font-weight: 600; }
+.value-preview:empty { display: none; }

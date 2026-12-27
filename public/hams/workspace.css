@@ -1493,7 +1493,8 @@ dialog {border-radius:8px; max-height:85dvh;}
 .workspace .shortcuts .teal {color:#1e2d59;background:#dee4f5}
 .room-condition[data-attention="true"],.inventory-condition[data-working="false"] {color:#804610}
 .inventory-condition[data-working="false"] {background:#fff0d6}
-.room-condition[data-attention="false"],.inventory-condition[data-working="true"] {color:#1f2f5c}
+.room-condition[data-attention="false"] {color:#1f2f5c}
+.inventory-condition[data-working="true"] {color:var(--green);background:var(--green-soft)}
 .queue-filters button[aria-pressed="true"],.condition-picker button[aria-pressed="true"] {
   color:#182549;background:#d9dff1;box-shadow:inset 0 0 0 1px #7d8ebb;
 }

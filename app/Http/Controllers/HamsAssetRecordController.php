@@ -3,18 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Enums\FileStorage;
+use App\Helpers\HamsPhotos;
+use App\Helpers\HamsRepairs;
 use App\Helpers\HamsTime;
 use App\Helpers\Helper;
 use App\Helpers\SecurityLog;
 use App\Http\Traits\ResolvesHamsProperty;
 use App\Models\Asset;
 use App\Models\Setting;
-use App\View\Label as LabelView;
 use Carbon\Carbon;
 use Com\Tecnick\Barcode\Barcode;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -29,13 +32,16 @@ class HamsAssetRecordController extends Controller
 {
     use ResolvesHamsProperty;
 
-    public const RETIRE_REASONS = ['broken', 'disposed', 'lost', 'sold', 'other'];
+    public const RETIRE_REASONS = ['broken', 'disposed', 'lost', 'sold', 'mistake', 'other'];
 
     public const CONDITION_PER_PAGE = 20;
 
+    /** How many events and room neighbours the Overview shows before its "see all" link. */
+    private const OVERVIEW_ROWS = 5;
+
     /**
-     * The Details tab (TI2-185), like Snipe-IT's Info tab. Everyone of the property may open it, so a QR scan works
-     * for them too; only people who manage assets see Edit, Move, Print label and the "Add it" links.
+     * The Overview tab (TI2-185), like Snipe-IT's Info tab. Everyone of the property may open it, so a QR scan works
+     * for them too; only people who manage assets see Edit, Move, Print label and the "Add" links.
      */
     public function show(int $asset): View
     {
@@ -54,16 +60,78 @@ class HamsAssetRecordController extends Controller
             'specs' => HamsAssetController::specFields($record->model_id)->mapWithKeys(fn ($field) => [$field->name => $record->{$field->db_column}]),
             'photo' => self::photoUrl($record),
             'warrantyEnds' => $warrantyEnds,
+            'value' => self::currentValue($details),
             'version' => $this->version($record),
             'canEdit' => $this->canManageAssets(),
             'canRetire' => auth()->user()->hamsCan('retire_assets'),
-            'rooms' => $this->rooms($property),
-            'floors' => $this->floors($property),
+            'returnsTo' => $details->retired ? $this->statusAfterReinstating($record) : null,
+            'events' => $this->timeline($record->id)->limit(self::OVERVIEW_ROWS)->get(),
+            'neighbours' => $details->room ? $this->neighbours($property, $record) : collect(),
+            'shown' => self::OVERVIEW_ROWS,
+            // The room picker is only in the Reinstate form; Move has its own page.
+            'rooms' => $details->retired ? $this->rooms($property) : collect(),
+            'floors' => $details->retired ? $this->floors($property) : collect(),
         ]);
     }
 
     /**
-     * The History tab: every recorded change of the asset, newest first.
+     * What the asset is worth today: its cost goes down by the same amount every full month of its useful life, to zero.
+     * public/hams/asset-form.js shows the same sum while the form is filled in.
+     *
+     * @return array{amount: float, used: int, months: int}|null
+     */
+    public static function currentValue(object $asset): ?array
+    {
+        if (! $asset->purchase_date || $asset->purchase_cost === null || ! $asset->hams_useful_life_years) {
+            return null;
+        }
+        [$bought, $today] = [Carbon::parse($asset->purchase_date), Carbon::parse(HamsTime::today())];
+        $months = (int) $asset->hams_useful_life_years * 12;
+        $passed = ($today->year - $bought->year) * 12 + $today->month - $bought->month - ($today->day < $bought->day ? 1 : 0);
+        $used = max(0, min($months, $passed));
+
+        return ['amount' => round((float) $asset->purchase_cost * (1 - $used / $months), 2), 'used' => $used, 'months' => $months];
+    }
+
+    /**
+     * The other assets in the same room, without retired ones: problems first, then by name.
+     */
+    private function neighbours(int $property, Asset $asset): Collection
+    {
+        return DB::table('assets')->where('assets.company_id', $property)->where('assets.location_id', $asset->location_id)
+            ->where('assets.id', '!=', $asset->id)->whereNull('assets.deleted_at')
+            ->join('status_labels', 'status_labels.id', '=', 'assets.status_id')->where('status_labels.archived', 0)
+            ->leftJoin('models', 'models.id', '=', 'assets.model_id')
+            ->where('assets.hams_mistake', false)->tap(fn ($query) => HamsRepairs::join($query, $property))
+            ->get(['assets.id', 'assets.asset_tag', 'assets.name', 'models.name as model', 'status_labels.name as status', 'status_labels.archived as retired',
+                'status_labels.deployable', 'status_labels.pending', ...HamsRepairs::columns()])
+            ->sortBy(fn ($other) => [$other->state === 'ok' ? 1 : 0, mb_strtolower($other->name ?: (string) $other->model), $other->asset_tag])
+            ->values();
+    }
+
+    /**
+     * The asset's recorded changes and inspection results in one list, newest first.
+     *
+     * @param  array<int, string>|null  $actions  only these changes, or all of them
+     */
+    private function timeline(int $asset, ?array $actions = null): Builder
+    {
+        $events = DB::table('hams_asset_history')->where('asset_id', $asset)
+            ->when($actions, fn ($query) => $query->whereIn('action', $actions))
+            ->selectRaw("id, 'event' as kind, action, created_at as happened_at, actor_name as who, role, summary, reason, changes,
+                NULL as result, NULL as note, NULL as room_number, NULL as floor_name, NULL as inspection_id");
+        // shortcut: defect and repair entries join this union as their own kind when the defect feature is built (TI2-170).
+        $results = DB::table('hams_inspection_results as r')->join('hams_inspections as i', 'i.id', '=', 'r.inspection_id')
+            ->where('r.asset_id', $asset)
+            ->selectRaw("r.id, 'inspection' as kind, NULL as action, i.submitted_at as happened_at, i.inspector_name as who, i.inspector_role as role,
+                NULL as summary, NULL as reason, NULL as changes, r.result, r.note, r.room_number, r.floor_name, r.inspection_id");
+
+        return DB::query()->fromSub($events->unionAll($results), 'timeline')
+            ->orderByDesc('happened_at')->orderByDesc('kind')->orderByDesc('id');
+    }
+
+    /**
+     * The History tab: every recorded change and inspection result of the asset, newest first.
      */
     public function history(int $asset): View
     {
@@ -73,7 +141,7 @@ class HamsAssetRecordController extends Controller
         return view('hams.assets.history', [
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
             'asset' => $this->details($record),
-            'history' => DB::table('hams_asset_history')->where('asset_id', $record->id)->orderByDesc('id')->get(),
+            'history' => $this->timeline($record->id)->paginate(self::CONDITION_PER_PAGE),
         ]);
     }
 
@@ -95,20 +163,13 @@ class HamsAssetRecordController extends Controller
     }
 
     /**
-     * Print label: Snipe-IT's own label tool for this one asset, the same as its "Label" button.
-     * The tag is always printed as text too, so a person can read it when the QR code is damaged.
+     * Print label: the same HAMS label as on the Print labels page, for this one asset.
      */
-    public function label(int $asset): LabelView
+    public function label(int $asset): RedirectResponse
     {
         $record = self::asset($this->managedProperty(), $asset);
-        $settings = clone Setting::getSettings();
-        if (! str_contains((string) $settings->label2_fields, '=asset_tag')) {
-            $settings->label2_fields = trans('hams/assets.tag').'=asset_tag;'.$settings->label2_fields;
-        }
 
-        return (new LabelView)->with('assets', collect([$record]))->with('settings', $settings)
-            ->with('template', request()->input('template'))->with('offset', request()->input('offset'))
-            ->with('bulkedit', false)->with('count', 0);
+        return to_route('hams.assets.labels.print', ['ids' => [$record->id]]);
     }
 
     /**
@@ -120,17 +181,7 @@ class HamsAssetRecordController extends Controller
         $property = $this->propertyId(['property']);
         $record = $this->asset($property, $asset);
 
-        $events = DB::table('hams_asset_history')->where('asset_id', $record->id)
-            ->whereIn('action', ['registered', 'moved', 'retired', 'reinstated'])
-            ->selectRaw("id, 'event' as kind, action, created_at as happened_at, actor_name as who, summary, reason, changes,
-                NULL as result, NULL as note, NULL as room_number, NULL as floor_name, NULL as inspection_id");
-        // shortcut: defect and repair entries join this union as their own kind when the defect feature is built (TI2-170).
-        $results = DB::table('hams_inspection_results as r')->join('hams_inspections as i', 'i.id', '=', 'r.inspection_id')
-            ->where('r.asset_id', $record->id)
-            ->selectRaw("r.id, 'inspection' as kind, NULL as action, i.submitted_at as happened_at, i.inspector_name as who,
-                NULL as summary, NULL as reason, NULL as changes, r.result, r.note, r.room_number, r.floor_name, r.inspection_id");
-        $timeline = DB::query()->fromSub($events->unionAll($results), 'timeline')
-            ->orderByDesc('happened_at')->orderByDesc('kind')->orderByDesc('id')
+        $timeline = $this->timeline($record->id, ['registered', 'moved', 'retired', 'reinstated'])
             ->paginate(self::CONDITION_PER_PAGE);
 
         $inspected = DB::table('hams_inspection_results as r')->join('hams_inspections as i', 'i.id', '=', 'r.inspection_id')
@@ -165,9 +216,11 @@ class HamsAssetRecordController extends Controller
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
             'asset' => $this->details($record),
             'version' => $this->version($record),
-            ...HamsAssetController::modelChoices(),
+            ...HamsAssetController::modelChoices($property),
             'specValues' => $record->getAttributes(),
-            'statuses' => HamsAssetController::statuses()->orderBy('name')->get(['id', 'name']),
+            // Repairs have their own buttons, so only statuses in use are offered, and the one it has now. Snipe-IT's own
+            // "Ready to Deploy" means nothing in a hotel.
+            'statuses' => HamsAssetController::statuses()->where(fn ($query) => $query->where(fn ($usable) => $usable->where('deployable', 1)->where('name', '!=', 'Ready to Deploy'))->orWhere('id', $record->status_id))->orderBy('name')->get(['id', 'name']),
             'departments' => HamsDepartmentController::choices($property, $record->hams_department_id)->orderBy('name')->get(['id', 'name', 'hams_code', 'hams_active']),
             'suppliers' => HamsAssetController::supplierNames($property),
         ]);
@@ -183,7 +236,7 @@ class HamsAssetRecordController extends Controller
             $request->only('name', 'serial', 'old_label', 'notes', 'supplier', 'purchase_cost', 'order_number')));
         // Once an asset has a purchase date it cannot be cleared: depreciation needs it.
         $hadDate = (bool) DB::table('assets')->where('id', $asset)->where('company_id', $property)->value('purchase_date');
-        [$details, $specNames] = HamsAssetController::detailRules($request, $hadDate);
+        [$details, $specNames] = HamsAssetController::detailRules($request, $property, $hadDate);
         $data = $request->validate([
             'status_id' => HamsAssetController::statusRule(),
             'department_id' => HamsDepartmentController::rule($property, $request->input('department_id'),
@@ -207,9 +260,12 @@ class HamsAssetRecordController extends Controller
                 'serial' => ($data['serial'] ?? null) ?: null, 'hams_old_label' => ($data['old_label'] ?? null) ?: null,
                 'notes' => ($data['notes'] ?? null) ?: null,
             ] + HamsAssetController::detailColumns($property, $data, $record->supplier_id ? (int) $record->supplier_id : null));
+            if (array_key_exists('area', $data)) {
+                $record->forceFill(['hams_area' => $data['area'] ?: null]);
+            }
             $oldPhoto = $record->image;
             if ($photo) {
-                $record->image = HamsAssetController::savePhoto($photo->get(), $photo->extension());
+                $record->image = HamsAssetController::savePhoto(HamsPhotos::clean($photo), $photo->extension());
             }
             $after = $this->editable($record);
             $changes = [];
@@ -225,6 +281,9 @@ class HamsAssetRecordController extends Controller
                     Storage::disk('public')->delete(FileStorage::Assets->publicPath().$oldPhoto);
                 }
                 self::record($property, $record->id, 'updated', $changes, null, null);
+                if (isset($changes['Status']) && $changes['Status']['old'] === HamsRepairs::status()?->name) {
+                    HamsRepairs::close($property, $record->id);
+                }
             }
 
             return (bool) $changes;
@@ -232,6 +291,23 @@ class HamsAssetRecordController extends Controller
 
         return to_route('hams.assets.show', $asset)
             ->with('success', trans($changed ? 'hams/assets.saved' : 'hams/assets.no_changes'));
+    }
+
+    public function moveForm(int $asset): View|RedirectResponse
+    {
+        $property = $this->managedProperty();
+        $record = $this->asset($property, $asset);
+        if ($this->isRetired($record)) {
+            return to_route('hams.assets.show', $record->id)->withErrors(['asset' => trans('hams/assets.retired_locked')]);
+        }
+
+        return view('hams.assets.move', [
+            'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            'asset' => $this->details($record),
+            'version' => $this->version($record),
+            'rooms' => $this->rooms($property),
+            'floors' => $this->floors($property),
+        ]);
     }
 
     public function move(Request $request, int $asset): RedirectResponse
@@ -249,12 +325,7 @@ class HamsAssetRecordController extends Controller
             if ((int) $record->location_id === (int) $data['room_id']) {
                 throw ValidationException::withMessages(['room_id' => trans('hams/assets.same_room')]);
             }
-            $from = $this->place($record->location_id);
-            $record->forceFill(['location_id' => $data['room_id'], 'rtd_location_id' => $data['room_id']]);
-            $this->save($record);
-            self::record($property, $record->id, 'moved', ['Room' => ['old' => $from, 'new' => $this->place($data['room_id'])]],
-                trans('hams/assets.moved_summary', ['from' => $from, 'to' => $this->place($data['room_id'])]),
-                ($data['reason'] ?? null) ?: null);
+            $this->moveTo($property, $record, (int) $data['room_id'], ($data['reason'] ?? null) ?: null);
         });
 
         return to_route('hams.assets.show', $asset)->with('success', trans('hams/assets.moved'));
@@ -285,31 +356,44 @@ class HamsAssetRecordController extends Controller
             'confirm' => ['accepted'],
             'version' => ['required', 'string'],
         ]);
+        DB::transaction(function () use ($property, $asset, $data) {
+            $record = $this->lockedForChange($property, $asset, $data['version']);
+            if ($this->isRetired($record)) {
+                throw ValidationException::withMessages(['asset' => trans('hams/assets.already_retired')]);
+            }
+            $this->retireAs($property, $record, $data['reason'], $data['note'] ?? null, $data['retired_on']);
+        });
+
+        return to_route('hams.assets.show', $asset)->with('success', trans('hams/assets.retired'));
+    }
+
+    /** Retires a locked asset; "mistake" also leaves it out of every count. */
+    public function retireAs(int $property, Asset $record, string $reason, ?string $note, string $date): void
+    {
         $retired = DB::table('status_labels')->whereNull('deleted_at')->where('archived', 1)
             ->orderByRaw("CASE WHEN name = 'Retired' THEN 0 ELSE 1 END")->orderBy('id')->first(['id', 'name']);
         if (! $retired) {
             throw ValidationException::withMessages(['reason' => trans('hams/assets.no_retired_status')]);
         }
+        $previousStatus = (int) $record->status_id;
+        $record->forceFill(['status_id' => $retired->id, 'hams_mistake' => $reason === 'mistake']);
+        $this->save($record);
+        HamsRepairs::close($property, $record->id);
+        self::record($property, $record->id, 'retired', [
+            'Status' => ['old' => DB::table('status_labels')->where('id', $previousStatus)->value('name'), 'new' => $retired->name],
+            'Retired on' => ['old' => null, 'new' => $date],
+            'meta' => ['status_id' => $previousStatus],
+        ], null, trans('hams/assets.retire_reasons.'.$reason).($note ? ': '.$note : ''));
+    }
 
-        DB::transaction(function () use ($property, $asset, $data, $retired) {
-            $record = $this->lockedForChange($property, $asset, $data['version']);
-            if ($this->isRetired($record)) {
-                throw ValidationException::withMessages(['asset' => trans('hams/assets.already_retired')]);
-            }
-            $previousStatus = (int) $record->status_id;
-            $before = DB::table('status_labels')->where('id', $previousStatus)->value('name');
-            $record->forceFill(['status_id' => $retired->id]);
-            $this->save($record);
-            $reason = trans('hams/assets.retire_reasons.'.$data['reason']).(($data['note'] ?? null) ? ': '.$data['note'] : '');
-            // shortcut: no defects module exists yet, so there is no open defect to warn about or close; add both here when it lands.
-            self::record($property, $record->id, 'retired', [
-                'Status' => ['old' => $before, 'new' => $retired->name],
-                'Retired on' => ['old' => null, 'new' => $data['retired_on']],
-                'meta' => ['status_id' => $previousStatus],
-            ], null, $reason);
-        });
-
-        return to_route('hams.assets.show', $asset)->with('success', trans('hams/assets.retired'));
+    /** Moves a locked asset to a room of its property and records it. */
+    public function moveTo(int $property, Asset $record, int $room, ?string $reason): void
+    {
+        $from = $this->place($record->location_id);
+        $record->forceFill(['location_id' => $room, 'rtd_location_id' => $room]);
+        $this->save($record);
+        self::record($property, $record->id, 'moved', ['Room' => ['old' => $from, 'new' => $this->place($room)]],
+            trans('hams/assets.moved_summary', ['from' => $from, 'to' => $this->place($room)]), $reason);
     }
 
     public function reinstate(Request $request, int $asset): RedirectResponse
@@ -322,30 +406,40 @@ class HamsAssetRecordController extends Controller
             'version' => ['required', 'string'],
         ], array_map('trans', HamsAssetController::MESSAGES));
 
-        DB::transaction(function () use ($property, $asset, $data) {
+        $status = DB::transaction(function () use ($property, $asset, $data) {
             $record = $this->lockedForChange($property, $asset, $data['version']);
             if (! $this->isRetired($record)) {
                 throw ValidationException::withMessages(['asset' => trans('hams/assets.not_retired')]);
             }
-            // Back to the status it had before retirement, or the first usable status if that one is gone.
-            $previous = json_decode((string) DB::table('hams_asset_history')->where('asset_id', $record->id)
-                ->where('action', 'retired')->orderByDesc('id')->value('changes'), true)['meta']['status_id'] ?? null;
-            $status = HamsAssetController::statuses()->where('id', $previous)->value('id')
-                ?? HamsAssetController::statuses()->orderByDesc('deployable')->orderBy('id')->value('id');
+            $status = $this->statusAfterReinstating($record);
             if (! $status) {
                 throw ValidationException::withMessages(['reason' => trans('hams/assets.status_invalid')]);
             }
             $from = $this->place($record->location_id);
             $before = DB::table('status_labels')->where('id', $record->status_id)->value('name');
-            $record->forceFill(['status_id' => $status, 'location_id' => $data['room_id'], 'rtd_location_id' => $data['room_id']]);
+            $record->forceFill(['status_id' => $status->id, 'hams_mistake' => false, 'location_id' => $data['room_id'], 'rtd_location_id' => $data['room_id']]);
             $this->save($record);
             self::record($property, $record->id, 'reinstated', [
-                'Status' => ['old' => $before, 'new' => DB::table('status_labels')->where('id', $status)->value('name')],
+                'Status' => ['old' => $before, 'new' => $status->name],
                 'Room' => ['old' => $from, 'new' => $this->place($data['room_id'])],
             ], null, $data['reason']);
+
+            return $status->name;
         });
 
-        return to_route('hams.assets.show', $asset)->with('success', trans('hams/assets.reinstated'));
+        return to_route('hams.assets.show', $asset)->with('success', trans('hams/assets.reinstated', ['status' => $status]));
+    }
+
+    /**
+     * The status a retired asset returns to: the one it had before retirement, or the first usable status if that one is gone.
+     */
+    private function statusAfterReinstating(Asset $asset): ?object
+    {
+        $previous = json_decode((string) DB::table('hams_asset_history')->where('asset_id', $asset->id)
+            ->where('action', 'retired')->orderByDesc('id')->value('changes'), true)['meta']['status_id'] ?? null;
+
+        return HamsAssetController::statuses()->where('id', $previous)->first(['id', 'name'])
+            ?? HamsAssetController::statuses()->orderByDesc('deployable')->orderBy('id')->first(['id', 'name']);
     }
 
     /**
@@ -391,7 +485,7 @@ class HamsAssetRecordController extends Controller
             $last = DB::table('hams_asset_history')->where('asset_id', $asset->id)->orderByDesc('id')->first(['actor_name', 'created_at']);
             throw ValidationException::withMessages(['version' => trans('hams/assets.stale', [
                 'name' => $last->actor_name ?? trans('hams/assets.someone'),
-                'time' => $last->created_at ?? (string) $asset->updated_at,
+                'time' => HamsTime::dateTime($last->created_at ?? $asset->updated_at),
             ])]);
         }
         // Retire and reinstate check the retired state themselves, with their own message.
@@ -434,7 +528,7 @@ class HamsAssetRecordController extends Controller
         return null;
     }
 
-    private function isRetired(Asset $asset): bool
+    public function isRetired(Asset $asset): bool
     {
         return (bool) DB::table('status_labels')->where('id', $asset->status_id)->value('archived');
     }
@@ -450,12 +544,15 @@ class HamsAssetRecordController extends Controller
             'Model' => DB::table('models')->where('id', $asset->model_id)->value('name'),
             'Status' => DB::table('status_labels')->where('id', $asset->status_id)->value('name'),
             'Department' => $asset->hams_department_id ? DB::table('departments')->where('id', $asset->hams_department_id)->value('name') : null,
+            'Area' => self::areaName($asset->hams_area ?? DB::table('models')->join('categories', 'categories.id', '=', 'models.category_id')
+                ->where('models.id', $asset->model_id)->value('categories.hams_area')),
             'Name' => $asset->name ?: null,
             'Serial' => $asset->serial ?: null,
             'Old label' => $asset->hams_old_label ?: null,
             'Notes' => $asset->notes ?: null,
             'Purchase date' => $asset->purchase_date ? substr((string) $asset->purchase_date, 0, 10) : null,
             'Cost' => $asset->purchase_cost !== null ? number_format((float) $asset->purchase_cost, 2, '.', '') : null,
+            'Useful life (years)' => $asset->hams_useful_life_years !== null ? (string) $asset->hams_useful_life_years : null,
             'Supplier' => $asset->supplier_id ? DB::table('suppliers')->where('id', $asset->supplier_id)->value('name') : null,
             'Warranty (months)' => $asset->warranty_months !== null ? (string) $asset->warranty_months : null,
             'Order number' => $asset->order_number ?: null,
@@ -463,6 +560,12 @@ class HamsAssetRecordController extends Controller
             'Photo' => $asset->image ?: null,
         ] + HamsAssetController::specFields($asset->model_id)
             ->mapWithKeys(fn ($field) => [$field->name => ($asset->{$field->db_column} ?? '') === '' ? null : (string) $asset->{$field->db_column}])->all();
+    }
+
+    /** "Bathroom" for bathroom; null for an asset without an area. */
+    public static function areaName(?string $area): ?string
+    {
+        return $area ? trans('hams/room-classes.areas.'.$area) : null;
     }
 
     /** "Floor · Room", the way the asset lists show a location. */
@@ -486,14 +589,17 @@ class HamsAssetRecordController extends Controller
             ->leftJoin('departments', 'departments.id', '=', 'assets.hams_department_id')
             ->leftJoin('suppliers', 'suppliers.id', '=', 'assets.supplier_id')
             ->leftJoin('manufacturers', 'manufacturers.id', '=', 'models.manufacturer_id')
+            ->tap(fn ($query) => HamsRepairs::join($query, (int) $asset->company_id))
             ->first([
                 'assets.id', 'assets.asset_tag', 'assets.name', 'assets.serial', 'assets.hams_old_label', 'assets.notes',
                 'assets.model_id', 'assets.status_id', 'assets.location_id', 'models.name as model', 'categories.name as type',
                 'status_labels.name as status', 'status_labels.archived as retired', 'status_labels.deployable', 'status_labels.pending', 'room.hams_room_number as room',
                 'room.name as room_name', 'floor.name as floor', 'assets.hams_department_id', 'departments.name as department',
-                'assets.purchase_date', 'assets.purchase_cost', 'assets.warranty_months', 'suppliers.name as supplier',
+                'assets.purchase_date', 'assets.purchase_cost', 'assets.hams_useful_life_years', 'assets.warranty_months', 'suppliers.name as supplier',
                 'assets.order_number', 'assets.hams_installed_on', 'assets.image', 'models.category_id',
+                'assets.hams_area', 'categories.hams_area as usual_area',
                 'manufacturers.name as manufacturer', 'manufacturers.support_url', 'assets.created_at', 'assets.updated_at',
+                ...HamsRepairs::columns(),
             ]);
     }
 

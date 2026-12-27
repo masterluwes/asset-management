@@ -13,10 +13,10 @@
     <link rel="stylesheet" href="{{ url('hams/theme.css') }}?v={{ filemtime(public_path('hams/theme.css')) }}">
 </head>
 <body>
-    {{-- Before the first paint: the side menu as last chosen on this device, or icons only on a small laptop. --}}
+    {{-- Before the first paint: the side menu as last chosen on this device, or with its words where they fit. --}}
     <script>
         try { var hamsMenu = localStorage.getItem('hamsMenu'); } catch (error) {}
-        document.body.classList.toggle('collapsed', hamsMenu ? hamsMenu === 'icons' : innerWidth <= 1100);
+        document.body.classList.toggle('collapsed', hamsMenu ? hamsMenu === 'icons' : innerWidth <= 960);
     </script>
     @yield('content')
 </body>

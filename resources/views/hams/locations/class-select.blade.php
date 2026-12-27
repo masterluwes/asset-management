@@ -1,9 +1,10 @@
-{{-- TI2-183: the room's class (Standard, Executive, ...); optional. $current is the room's class when editing; $sent says this is the form that was refused. --}}
-<label>{{ trans('hams/room-classes.room_class') }}
+{{-- TI2-183: the room type (Standard, Executive, ...) of a room being edited. $current is the room's type; $sent says this is the form that was refused.
+     A guest room from before room types may stay without one, so only a room that has a type must keep one. --}}
+<label data-guest-only>{{ trans('hams/room-classes.room_class') }}
     <select name="room_class_id" @if ($sent && $errors->has('room_class_id')) aria-invalid="true" @endif>
-        <option value="">{{ trans('hams/room-classes.no_class') }}</option>
-        @foreach ($roomClasses as $classId => $className)
-            <option value="{{ $classId }}" @selected((int) ($sent && is_scalar(old('room_class_id')) ? old('room_class_id') : ($current ?? $preview['room_class_id'] ?? 0)) === (int) $classId)>{{ $className }}</option>
+        @unless ($current)<option value="">{{ trans('hams/room-classes.no_class') }}</option>@endunless
+        @foreach ($roomClasses as $classId => $choice)
+            <option value="{{ $classId }}" @selected((int) ($sent && is_scalar(old('room_class_id')) ? old('room_class_id') : $current) === (int) $classId)>{{ $choice->label }}</option>
         @endforeach
     </select>
     <small>{{ trans('hams/room-classes.room_class_hint') }}</small>

@@ -75,6 +75,15 @@ trait BuildsHamsRooms
             'model_id' => $this->television, 'status_id' => $this->ready, 'created_at' => now()]);
     }
 
+    /** A room with one asset in it, so there is something to inspect and it can be due. */
+    private function furnishedRoom(string $number, array $extra = [], ?int $property = null, ?int $floor = null): int
+    {
+        $room = $this->room($number, $extra, $property, $floor);
+        $this->asset($room, 'TAG-'.$room, ['company_id' => $property ?? $this->property]);
+
+        return $room;
+    }
+
     private function inspected(int $room, string $when): void
     {
         DB::table('hams_inspections')->insert(['company_id' => $this->property, 'room_id' => $room, 'checklist_id' => ++$this->nextChecklistId,

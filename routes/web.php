@@ -1101,7 +1101,7 @@ Route::withoutMiddleware(['web'])->get(
 )->name('health');
 
 // Property management is for the Super Admin role (User::hamsRole() === 'system'); HamsPropertyAccess enforces it.
-Route::middleware(['auth'])->prefix('properties')->name('hams.properties.')
+Route::middleware(['auth', 'throttle:hams'])->prefix('properties')->name('hams.properties.')
     ->controller(\App\Http\Controllers\HamsPropertyController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'save')->name('store');
@@ -1109,28 +1109,42 @@ Route::middleware(['auth'])->prefix('properties')->name('hams.properties.')
         // Up to 18 digits: a longer id overflows the controller's int and crashed with a 500.
         Route::get('{property}', 'show')->where('property', '[0-9]{1,18}')->name('show');
         Route::patch('{property}', 'save')->where('property', '[0-9]{1,18}')->name('update');
-        Route::post('{property}/invite', 'invite')->where('property', '[0-9]{1,18}')->name('invite');
+        Route::post('{property}/invite', 'invite')->where('property', '[0-9]{1,18}')->middleware('throttle:hams-invites')->name('invite');
         Route::post('{property}/members/{member}/revoke', 'revoke')->where(['property' => '[0-9]{1,18}', 'member' => '[0-9]{1,18}'])->name('revoke');
     });
 
 // Floors and rooms of the signed-in user's property; the controller enforces role and property.
 // Ids are capped at 18 digits so a huge id is a 404, not a 500 from the int type hint.
-Route::middleware(['auth'])->prefix('floors-and-rooms')->name('hams.locations.')
+Route::middleware(['auth', 'throttle:hams'])->prefix('floors-and-rooms')->name('hams.locations.')
     ->controller(\App\Http\Controllers\HamsLocationController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('floors', 'storeFloor')->name('floors.store');
+        Route::post('floors/several', 'storeFloors')->name('floors.several');
         Route::patch('floors/{floor}', 'updateFloor')->where('floor', '[0-9]{1,18}')->name('floors.update');
         Route::delete('floors/{floor}', 'destroyFloor')->where('floor', '[0-9]{1,18}')->name('floors.destroy');
+        Route::get('rooms/create', 'createRoom')->name('rooms.create');
         Route::post('rooms', 'storeRoom')->name('rooms.store');
         Route::post('rooms/range', 'storeRange')->name('rooms.range');
-        // The range preview is shown at this address, so a refused form there comes back here with its errors.
-        Route::get('rooms/range', 'index');
+        // The range preview is shown at this address too, so a refused form there comes back here with its errors.
+        Route::get('rooms/range', 'createRange')->name('rooms.range.create');
+        Route::post('rooms/type', 'setRoomTypes')->name('rooms.type');
+        Route::get('rooms/change-type', 'changeType')->name('rooms.change-type');
+        Route::get('rooms/{room}', 'showRoom')->where('room', '[0-9]{1,18}')->name('rooms.show');
+        Route::post('rooms/{room}/none', 'markNone')->where('room', '[0-9]{1,18}')->name('rooms.none');
+        Route::delete('rooms/{room}/none/{mark}', 'undoNone')->where(['room' => '[0-9]{1,18}', 'mark' => '[0-9]{1,18}'])->name('rooms.none.undo');
         Route::patch('rooms/{room}', 'updateRoom')->where('room', '[0-9]{1,18}')->name('rooms.update');
         Route::delete('rooms/{room}', 'destroyRoom')->where('room', '[0-9]{1,18}')->name('rooms.destroy');
     });
 
-// Room classes of the property and what each holds (TI2-183).
-Route::middleware(['auth'])->prefix('floors-and-rooms/room-classes')->name('hams.locations.classes.')
+// Room types (classes in the code) of the property and what each holds (TI2-183).
+Route::middleware(['auth', 'throttle:hams'])->prefix('floors-and-rooms/asset-list')->name('hams.locations.asset-list.')
+    ->controller(\App\Http\Controllers\HamsAssetListController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::patch('/', 'update')->name('update');
+        Route::post('/', 'store')->name('store');
+        Route::delete('{type}', 'destroy')->where('type', '[0-9]{1,18}')->name('destroy');
+    });
+Route::middleware(['auth', 'throttle:hams'])->prefix('floors-and-rooms/room-classes')->name('hams.locations.classes.')
     ->controller(\App\Http\Controllers\HamsRoomClassController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
@@ -1138,9 +1152,12 @@ Route::middleware(['auth'])->prefix('floors-and-rooms/room-classes')->name('hams
         Route::patch('{roomClass}', 'update')->where('roomClass', '[0-9]{1,18}')->name('update');
         Route::delete('{roomClass}', 'destroy')->where('roomClass', '[0-9]{1,18}')->name('destroy');
         Route::post('{roomClass}/items', 'setItem')->where('roomClass', '[0-9]{1,18}')->name('items');
+        Route::get('{roomClass}/edit', 'edit')->where('roomClass', '[0-9]{1,18}')->name('edit');
+        Route::put('{roomClass}/contents', 'saveContents')->where('roomClass', '[0-9]{1,18}')->name('contents');
+        Route::post('{roomClass}/fill', 'fill')->where('roomClass', '[0-9]{1,18}')->name('fill');
     });
 // Departments of the signed-in Property Admin's property (TI2-180); Snipe-IT's own pages keep /departments.
-Route::middleware(['auth'])->prefix('property-departments')->name('hams.departments.')
+Route::middleware(['auth', 'throttle:hams'])->prefix('property-departments')->name('hams.departments.')
     ->controller(\App\Http\Controllers\HamsDepartmentController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
@@ -1150,17 +1167,20 @@ Route::middleware(['auth'])->prefix('property-departments')->name('hams.departme
     });
 
 // Codes of the shared asset types (categories) for asset tags (TI2-180), kept by the Super Admin.
-Route::middleware(['auth'])->prefix('asset-types')->name('hams.asset-types.')
+Route::middleware(['auth', 'throttle:hams'])->prefix('asset-types')->name('hams.asset-types.')
     ->controller(\App\Http\Controllers\HamsAssetTypeController::class)->group(function () {
         Route::get('/', 'index')->name('index');
+        Route::get('create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::delete('models/{model}', 'destroyModel')->where('model', '[0-9]{1,18}')->name('models.destroy');
         Route::patch('/', 'update')->name('update');
     });
 
 // The property's calendar: inspections, repairs, warranties and asset records by day. Snipe-IT's own page keeps /calendar.
-Route::middleware(['auth'])->get('property-calendar', [\App\Http\Controllers\HamsCalendarController::class, 'index'])->name('hams.calendar');
+Route::middleware(['auth', 'throttle:hams'])->get('property-calendar', [\App\Http\Controllers\HamsCalendarController::class, 'index'])->name('hams.calendar');
 
 // My profile of any HAMS account (TI2-23): details, password, email and devices; the controller enforces the role.
-Route::middleware(['auth'])->prefix('my-profile')->name('hams.account.')
+Route::middleware(['auth', 'throttle:hams'])->prefix('my-profile')->name('hams.account.')
     ->controller(\App\Http\Controllers\HamsAccountController::class)->group(function () {
         Route::get('/', 'show')->name('show');
         Route::patch('/', 'updateProfile')->name('profile');
@@ -1172,24 +1192,39 @@ Route::middleware(['auth'])->prefix('my-profile')->name('hams.account.')
     });
 
 // Searchable asset list of the signed-in user's property; the controller enforces role and property.
-Route::middleware(['auth'])->get('asset-registry', [\App\Http\Controllers\HamsAssetController::class, 'index'])
+Route::middleware(['auth', 'throttle:hams'])->get('asset-registry', [\App\Http\Controllers\HamsAssetController::class, 'index'])
     ->name('hams.assets.index');
-Route::middleware(['auth'])->get('asset-registry/register', [\App\Http\Controllers\HamsAssetController::class, 'create'])
+Route::middleware(['auth', 'throttle:hams'])->get('asset-registry/register', [\App\Http\Controllers\HamsAssetController::class, 'create'])
     ->name('hams.assets.create');
-Route::middleware(['auth'])->post('asset-registry', [\App\Http\Controllers\HamsAssetController::class, 'store'])
+Route::middleware(['auth', 'throttle:hams'])->post('asset-registry', [\App\Http\Controllers\HamsAssetController::class, 'store'])
     ->name('hams.assets.store');
 // Registers what a room class holds in every room of that class (TI2-183).
-Route::middleware(['auth'])->get('asset-registry/register-by-room-class', [\App\Http\Controllers\HamsAssetController::class, 'createByClass'])
+Route::middleware(['auth', 'throttle:hams'])->get('asset-registry/register-by-room-class', [\App\Http\Controllers\HamsAssetController::class, 'createByClass'])
     ->name('hams.assets.create-by-class');
-Route::middleware(['auth'])->post('asset-registry/register-by-room-class', [\App\Http\Controllers\HamsAssetController::class, 'storeByClass'])
+Route::middleware(['auth', 'throttle:hams'])->post('asset-registry/register-by-room-class', [\App\Http\Controllers\HamsAssetController::class, 'storeByClass'])
     ->name('hams.assets.store-by-class');
-Route::middleware(['auth'])->get('asset-registry/request-model', [\App\Http\Controllers\HamsAssetController::class, 'requestModelForm'])
+// What staff added during an inspection, for the Property Admin to check.
+Route::middleware(['auth', 'throttle:hams'])->prefix('asset-registry/added-by-staff')->name('hams.assets.')->controller(\App\Http\Controllers\HamsFoundAssetController::class)->group(function () {
+    Route::get('/', 'review')->name('added');
+    Route::post('{found}/right', 'looksRight')->where('found', '[0-9]{1,18}')->name('added.right');
+    Route::post('{found}/fix', 'fix')->where('found', '[0-9]{1,18}')->name('added.fix');
+});
+// "Find a room or asset" and what a QR scanner reads.
+Route::middleware(['auth', 'throttle:hams'])->get('find-asset', \App\Http\Controllers\HamsFindController::class)->name('hams.assets.find');
+// Print labels: by floor, or for the rooms or assets just registered.
+Route::middleware(['auth', 'throttle:hams'])->prefix('asset-registry/labels')->name('hams.assets.')->controller(\App\Http\Controllers\HamsAssetLabelController::class)->group(function () {
+    Route::get('/', 'index')->name('labels');
+    Route::get('print', 'print')->name('labels.print');
+    Route::post('printed', 'printed')->name('labels.printed');
+    Route::patch('size', 'size')->name('labels.size');
+});
+Route::middleware(['auth', 'throttle:hams'])->get('asset-registry/request-model', [\App\Http\Controllers\HamsAssetController::class, 'requestModelForm'])
     ->name('hams.assets.request-model');
-Route::middleware(['auth', 'throttle:10,60'])->post('asset-registry/request-model', [\App\Http\Controllers\HamsAssetController::class, 'requestModel'])
+Route::middleware(['auth', 'throttle:hams', 'throttle:10,60,request-model'])->post('asset-registry/request-model', [\App\Http\Controllers\HamsAssetController::class, 'requestModel'])
     ->name('hams.assets.request-model.send');
 // One asset: details, history, Edit and Move (FR-04), Retire and Reinstate (FR-05). There is no delete route.
 // The id is capped at 18 digits so a huge id is a 404, not a 500 from the int type hint.
-Route::middleware(['auth'])->prefix('asset-registry/{asset}')->where(['asset' => '[0-9]{1,18}'])->name('hams.assets.')
+Route::middleware(['auth', 'throttle:hams'])->prefix('asset-registry/{asset}')->where(['asset' => '[0-9]{1,18}'])->name('hams.assets.')
     ->controller(\App\Http\Controllers\HamsAssetRecordController::class)->group(function () {
         Route::get('/', 'show')->name('show');
         Route::get('history', 'history')->name('history');
@@ -1198,30 +1233,50 @@ Route::middleware(['auth'])->prefix('asset-registry/{asset}')->where(['asset' =>
         Route::get('condition', 'condition')->name('condition');
         Route::get('edit', 'edit')->name('edit');
         Route::patch('/', 'update')->name('update');
+        Route::get('move', 'moveForm')->name('move.form');
         Route::post('move', 'move')->name('move');
         Route::get('retire', 'retireForm')->name('retire.form');
         Route::post('retire', 'retire')->name('retire');
         Route::post('reinstate', 'reinstate')->name('reinstate');
     });
+// Repairs: report a problem, send for repair (one or many), start, fixed, back in use.
+Route::middleware(['auth', 'throttle:hams'])->prefix('asset-registry')->where(['asset' => '[0-9]{1,18}'])->name('hams.assets.')
+    ->controller(\App\Http\Controllers\HamsRepairController::class)->group(function () {
+        Route::post('send-for-repair', 'send')->name('send');
+        Route::get('problem-photos/{name}', 'photo')->where('name', '[A-Za-z0-9]{40}\.(jpg|jpeg|png|webp)')->name('problem-photo');
+        Route::post('{asset}/problem', 'report')->middleware('throttle:30,60,report')->name('report');
+        Route::post('{asset}/start', 'start')->name('start');
+        Route::post('{asset}/fixed', 'fixed')->name('fixed');
+        Route::post('{asset}/back-in-use', 'backInUse')->name('back');
+    });
 // The Files tab (TI2-185): list and download for everyone of the property, upload for the Property Admin and Staff, no delete.
-Route::middleware(['auth'])->prefix('asset-registry/{asset}/files')->where(['asset' => '[0-9]{1,18}', 'file' => '[0-9]{1,18}'])
+Route::middleware(['auth', 'throttle:hams'])->prefix('asset-registry/{asset}/files')->where(['asset' => '[0-9]{1,18}', 'file' => '[0-9]{1,18}'])
     ->name('hams.assets.')->controller(\App\Http\Controllers\HamsAssetFilesController::class)->group(function () {
         Route::get('/', 'index')->name('files');
-        Route::post('/', 'store')->middleware('throttle:30,60')->name('files.store');
+        Route::post('/', 'store')->middleware('throttle:30,60,files')->name('files.store');
         Route::get('{file}', 'download')->name('files.download');
     });
-Route::middleware(['auth'])->get('room-assets', [\App\Http\Controllers\HamsAssetController::class, 'rooms'])
+Route::middleware(['auth', 'throttle:hams'])->get('asset-registry/value', [\App\Http\Controllers\HamsReportController::class, 'value'])->name('hams.assets.value');
+Route::middleware(['auth', 'throttle:hams'])->get('room-assets', [\App\Http\Controllers\HamsAssetController::class, 'rooms'])
     ->name('hams.assets.rooms');
 
 // Room inspections of the signed-in user's property; the controller enforces role and property.
 // Ids are capped at 18 digits so a huge id is a 404, not a 500 from the int type hint.
-Route::middleware(['auth'])->prefix('inspections')->name('hams.inspections.')
+Route::middleware(['auth', 'throttle:hams'])->prefix('inspections')->name('hams.inspections.')
     ->controller(\App\Http\Controllers\HamsInspectionController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::patch('interval', 'updateInterval')->name('interval');
+        Route::get('rounds', [\App\Http\Controllers\HamsRoundsController::class, 'edit'])->name('rounds');
+        Route::put('rounds', [\App\Http\Controllers\HamsRoundsController::class, 'update'])->name('rounds.save');
         Route::post('rooms/{room}', 'open')->where('room', '[0-9]{1,18}')->name('open');
         Route::get('checklists/{checklist}', 'checklist')->where('checklist', '[0-9]{1,18}')->name('checklist');
         Route::post('checklists/{checklist}', 'submit')->where('checklist', '[0-9]{1,18}')->name('submit');
+        Route::post('checklists/{checklist}/photo/{asset}', 'photo')->where(['checklist' => '[0-9]{1,18}', 'asset' => '[0-9]{1,18}'])->middleware('throttle:120,60,photo')->name('photo');
+        Route::get('print', [\App\Http\Controllers\HamsReportController::class, 'sheets'])->name('sheets');
+        Route::get('checklists/{checklist}/add', [\App\Http\Controllers\HamsFoundAssetController::class, 'create'])->where('checklist', '[0-9]{1,18}')->name('add');
+        Route::post('checklists/{checklist}/add', [\App\Http\Controllers\HamsFoundAssetController::class, 'store'])->where('checklist', '[0-9]{1,18}')->name('add.store');
+        Route::get('checklists/{checklist}/added/{found}', [\App\Http\Controllers\HamsFoundAssetController::class, 'added'])->where(['checklist' => '[0-9]{1,18}', 'found' => '[0-9]{1,18}'])->name('added');
+        Route::post('{inspection}/correct', 'correct')->where('inspection', '[0-9]{1,18}')->name('correct');
         Route::get('rooms/{room}/history', 'history')->where('room', '[0-9]{1,18}')->name('history');
         Route::get('{inspection}', 'show')->where('inspection', '[0-9]{1,18}')->name('show');
     });
@@ -1232,7 +1287,7 @@ if (app()->environment('local')) {
 }
 
 // HAMS workspace, locked to the signed-in user's role (see User::hamsRole()).
-Route::middleware(['auth'])->get('workspace', function () {
+Route::middleware(['auth', 'throttle:hams'])->get('workspace', function () {
     $role = auth()->user()->hamsRole();
     abort_unless($role, 403);
 
@@ -1249,7 +1304,7 @@ Route::middleware(['auth'])->get('workspace', function () {
     }
     $managedIds = request()->attributes->get('hamsCompanyIds', []);
     if (request()->attributes->get('hamsManaged') && count($managedIds) === 1) {
-        return view('hams.workspace', ['role' => $role, 'dashboard' => \App\Actions\Hams\BuildPropertyDashboardAction::run((int) $managedIds[0], $role !== 'property')]);
+        return app(\App\Http\Controllers\HamsDashboardController::class)->show(request(), (int) $managedIds[0]);
     }
     if (request()->attributes->get('hamsManaged')) {
         $propertyIds = $user->companies()->whereNotNull('property_code')->where('property_active', true)->pluck('companies.id');
@@ -1277,11 +1332,11 @@ Route::middleware(['auth'])->get('workspace', function () {
 })->name('hams.workspace');
 
 // HAMS Super Admin user access: invite Property Admins, revoke and restore accounts.
-Route::middleware(['auth', 'can:manage-property-access'])->prefix('workspace/access')->name('hams.access.')->group(function () {
+Route::middleware(['auth', 'throttle:hams', 'can:manage-property-access'])->prefix('workspace/access')->name('hams.access.')->group(function () {
     Route::get('/', [PropertyAccessController::class, 'index'])->name('index')
         ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')
             ->push(trans('hams.user_access'), route('hams.access.index')));
-    Route::post('/', [PropertyAccessController::class, 'store'])->name('store');
+    Route::post('/', [PropertyAccessController::class, 'store'])->middleware('throttle:hams-invites')->name('store');
     // What each role can do (TI2-179): the list, the review of a change, then the save with a reason.
     Route::get('roles', [RoleRightsController::class, 'index'])->name('rights.index')
         ->breadcrumbs(fn (Trail $trail) => $trail->parent('hams.access.index')
@@ -1290,7 +1345,7 @@ Route::middleware(['auth', 'can:manage-property-access'])->prefix('workspace/acc
         ->breadcrumbs(fn (Trail $trail) => $trail->parent('hams.access.rights.index')
             ->push(trans('hams/role-rights.review_title'), route('hams.access.rights.review')));
     Route::post('roles', [RoleRightsController::class, 'update'])->name('rights.update');
-    Route::post('{user}/resend', [PropertyAccessController::class, 'resend'])->name('resend');
+    Route::post('{user}/resend', [PropertyAccessController::class, 'resend'])->middleware('throttle:hams-invites')->name('resend');
     Route::get('{user}/revoke', [PropertyAccessController::class, 'confirmRevoke'])->name('revoke.confirm')
         ->breadcrumbs(fn (Trail $trail, $user) => $trail->parent('hams.access.index')
             ->push(trans('hams.revoke_access'), route('hams.access.revoke.confirm', $user)));
@@ -1301,13 +1356,13 @@ Route::middleware(['auth', 'can:manage-property-access'])->prefix('workspace/acc
 });
 
 // HAMS Property Admin users and permissions: invite, set permissions of, revoke and restore their own property's Staff and Maintenance.
-Route::middleware(['auth', 'can:manage-property-users'])->prefix('workspace/users')->name('hams.users.')->group(function () {
+Route::middleware(['auth', 'throttle:hams', 'can:manage-property-users'])->prefix('workspace/users')->name('hams.users.')->group(function () {
     Route::get('/', [PropertyUsersController::class, 'index'])->name('index')
         ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')
             ->push(trans('hams.users_and_permissions'), route('hams.users.index')));
-    Route::post('/', [PropertyUsersController::class, 'store'])->name('store');
+    Route::post('/', [PropertyUsersController::class, 'store'])->middleware('throttle:hams-invites')->name('store');
     Route::post('{user}/permissions', [PropertyUsersController::class, 'updatePermissions'])->name('permissions');
-    Route::post('{user}/resend', [PropertyUsersController::class, 'resend'])->name('resend');
+    Route::post('{user}/resend', [PropertyUsersController::class, 'resend'])->middleware('throttle:hams-invites')->name('resend');
     Route::post('{user}/revoke', [PropertyUsersController::class, 'revoke'])->name('revoke');
     Route::post('{user}/restore', [PropertyUsersController::class, 'restore'])->name('restore');
     Route::post('{user}/role', [PropertyUsersController::class, 'changeRole'])->name('role');
@@ -1315,7 +1370,7 @@ Route::middleware(['auth', 'can:manage-property-users'])->prefix('workspace/user
 });
 
 // Who did what (FR-10): read only, so there is deliberately no POST, PUT or DELETE route.
-Route::middleware(['auth'])->get('workspace/history', [\App\Http\Controllers\HamsHistoryController::class, 'index'])
+Route::middleware(['auth', 'throttle:hams'])->get('workspace/history', [\App\Http\Controllers\HamsHistoryController::class, 'index'])
     ->name('hams.history.index')
     ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('hams.history.title'), route('hams.history.index')));
 

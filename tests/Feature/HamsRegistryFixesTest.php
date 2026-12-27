@@ -65,17 +65,17 @@ class HamsRegistryFixesTest extends TestCase
         $this->assertMatchesRegularExpression('/data-tone="danger"\s*>Defective</', $page);
         $this->assertMatchesRegularExpression('/data-tone="warning"\s*>For repair</', $page);
         $this->assertMatchesRegularExpression('/data-working="true"\s*>In use</', $page);
-        $this->assertMatchesRegularExpression('/data-tone="warning"\s*>For maintenance</', $page);
-        $this->assertMatchesRegularExpression('/data-tone="warning"\s*>For maintenance</', $this->get("/asset-registry/$repair")->assertOk()->getContent());
+        $this->assertMatchesRegularExpression('/data-tone="warning"\s*>In repair</', $page);
+        $this->get("/asset-registry/$repair")->assertOk()->assertSee(['Status: In repair', 'asset-problem-title']);
     }
 
     public function test_every_tag_in_the_list_links_to_its_asset_page()
     {
         $asset = $this->asset('HBR-ENG-AC-0001', 'In use');
-        $link = '<a href="'.route('hams.assets.show', $asset).'" data-row-link>HBR-ENG-AC-0001</a>';
+        $link = '<a href="'.route('hams.assets.show', $asset).'" data-row-link>';
 
         $this->member('Staff');
-        $this->get('/room-assets')->assertOk()->assertSee($link, false);
+        $this->get('/room-assets')->assertOk()->assertSee([$link, 'HBR-ENG-AC-0001'], false);
         $this->get("/asset-registry/$asset")->assertOk();
     }
 
@@ -98,13 +98,13 @@ class HamsRegistryFixesTest extends TestCase
 
         $this->get("/asset-registry/$asset")->assertOk()
             ->assertSee('<h1>Samsung 43in Hotel TV</h1>', false)
-            ->assertSeeInOrder(['<h1>Samsung 43in Hotel TV</h1>', 'HBR-ENG-AC-0001', 'Floor 1 · Room 102', 'In use', trans('hams/assets.move_short'), trans('hams/assets.edit'), trans('hams/assets.details')], false)
-            ->assertSee('href="#move"', false)->assertSee('id="move"', false);
+            ->assertSeeInOrder(['<h1>Samsung 43in Hotel TV</h1>', 'Room 102', 'Floor 1', 'HBR-ENG-AC-0001', 'In use', trans('hams/assets.move_short'), trans('hams/assets.edit'), trans('hams/assets.details')], false)
+            ->assertSee(route('hams.assets.move.form', $asset), false);
 
         // Staff without "Manage assets" see the page, but neither button.
         $this->member('Staff');
         $this->get("/asset-registry/$asset")->assertOk()->assertSee('<h1>Samsung 43in Hotel TV</h1>', false)
-            ->assertDontSee('href="#move"', false)->assertDontSee(route('hams.assets.edit', $asset));
+            ->assertDontSee(route('hams.assets.move.form', $asset))->assertDontSee(route('hams.assets.edit', $asset));
     }
 
     public function test_the_history_condition_and_files_tabs_also_lead_with_the_asset_name()
@@ -115,7 +115,7 @@ class HamsRegistryFixesTest extends TestCase
         foreach (['history', 'condition', 'files'] as $tab) {
             $this->get(route('hams.assets.'.$tab, $asset))->assertOk()
                 ->assertSee('<title>Samsung 43in Hotel TV', false)
-                ->assertSeeInOrder(['<h1>Samsung 43in Hotel TV</h1>', 'HBR-ENG-AC-0001', 'Floor 1 · Room 102', 'In use'], false);
+                ->assertSeeInOrder(['<h1>Samsung 43in Hotel TV</h1>', 'Room 102', 'Floor 1', 'HBR-ENG-AC-0001', 'In use'], false);
         }
     }
 
@@ -140,7 +140,7 @@ class HamsRegistryFixesTest extends TestCase
         $this->assertSame(2, substr_count($page, '>1 ticked</small>'));
     }
 
-    public function test_open_defects_on_the_dashboard_opens_the_assets_whose_latest_result_is_defective_or_missing()
+    public function test_the_dashboard_opens_the_assets_to_send_for_repair_and_the_missing_ones()
     {
         $tv = $this->asset('HBR-ENG-AC-0001', 'In use');
         $safe = $this->asset('HBR-ENG-AC-0002', 'In use');
@@ -151,14 +151,11 @@ class HamsRegistryFixesTest extends TestCase
         $this->inspected($lamp, 'defective');
         $this->inspected($lamp, 'working');
 
-        $link = route('hams.assets.index', ['condition' => 'open_defects']);
-        $this->get(route('hams.workspace'))->assertOk()->assertSee('href="'.$link.'"', false)
-            ->assertSeeInOrder([trans('hams/dashboard.open_defects'), '<strong>2</strong>'], false);
-        $this->get($link)->assertOk()
-            ->assertSee(trans_choice('hams/assets.count', 2, ['count' => 2]))
-            ->assertSee('HBR-ENG-AC-0001')->assertSee('HBR-ENG-AC-0002')
-            ->assertDontSee('HBR-ENG-AC-0003')->assertDontSee('HBR-ENG-AC-0004')
-            ->assertSee('<option value="open_defects" selected', false);
+        foreach (['send' => 'HBR-ENG-AC-0001', 'missing' => 'HBR-ENG-AC-0002'] as $state => $tag) {
+            $link = route('hams.assets.index', ['state' => $state]);
+            $this->get(route('hams.workspace'))->assertOk()->assertSee('href="'.$link.'"', false);
+            $this->assertSame([$tag], $this->get($link)->assertOk()->assertSee($tag)->viewData('assets')->pluck('asset_tag')->all());
+        }
     }
 
     private int $checklist = 0;

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Helpers\HamsTime;
+use App\Http\Controllers\HamsAssetRecordController;
 use App\Models\Actionlog;
 use App\Models\Asset;
 use App\Models\Company;
@@ -146,6 +147,30 @@ class HamsHistoryTest extends TestCase
             ->assertDontSee('<summary>'.trans('hams.history.details').'</summary>', false);
     }
 
+    public function test_the_room_filter_lists_rooms_in_natural_order()
+    {
+        foreach (['1001', '102', 'G-02', '11'] as $number) {
+            $this->place(['name' => 'A '.$number, 'hams_type' => 'room', 'hams_room_number' => $number, 'parent_id' => $this->floor]);
+        }
+        $other = Company::factory()->create();
+        $this->place(['name' => 'Room 9', 'hams_type' => 'room', 'hams_room_number' => '9', 'parent_id' => $this->place(['name' => 'Floor 9', 'hams_type' => 'floor'], $other)], $other);
+
+        $rooms = $this->actingAs($this->propertyAdmin)->get(route('hams.history.index'))->assertOk()->viewData('options')['rooms'];
+        $this->assertSame(['11', '101', '102', '1001', 'G-02'], $rooms->values()->all());
+    }
+
+    public function test_maintenance_history_says_only_repairs_show_here_and_links_to_the_problems()
+    {
+        $page = fn (array $filters = []) => $this->get(route('hams.history.index', $filters))->assertOk()
+            ->assertSee(trans('hams.history.maintenance_empty'))->assertSee(route('hams.assets.rooms', ['state' => 'send']))
+            ->assertDontSee(trans('hams.history.none_yet'))->assertDontSee(trans('hams.history.nothing'));
+        $this->actingAs($this->member('Maintenance Personnel', $this->property));
+        $page();
+        $page(['from' => '2001-01-01']);
+
+        $this->actingAs($this->propertyAdmin)->get(route('hams.history.index'))->assertOk()->assertDontSee(trans('hams.history.maintenance_empty'));
+    }
+
     public function test_an_empty_filtered_list_offers_to_clear_the_filters()
     {
         $this->actingAs($this->propertyAdmin)->get(route('hams.history.index', ['from' => '2001-01-01', 'to' => '2001-01-02']))->assertOk()
@@ -271,7 +296,14 @@ class HamsHistoryTest extends TestCase
         $this->actingAs($this->member('Staff', $this->property))->get(route('hams.history.index'))
             ->assertOk()->assertSee('Room renamed')->assertDontSee('Mia Cruz');
         $this->actingAs($this->member('Maintenance Personnel', $this->property))->get(route('hams.history.index'))
-            ->assertOk()->assertSee(trans('hams.history.none_yet'))->assertDontSee('Room renamed')->assertDontSee('Mia Cruz');
+            ->assertOk()->assertSee(trans('hams.history.maintenance_empty'))->assertDontSee('Room renamed')->assertDontSee('Mia Cruz');
+
+        // Repairs are theirs to see, other asset changes are not.
+        $asset = Asset::factory()->create(['company_id' => $this->property->id, 'asset_tag' => 'HH-0009']);
+        foreach (['sent_for_repair', 'moved'] as $action) {
+            HamsAssetRecordController::record($this->property->id, $asset->id, $action, null, null, null);
+        }
+        $this->assertSame(['Sent for repair'], $this->get(route('hams.history.index'))->assertOk()->viewData('rows')->pluck('action')->all());
     }
 
     public function test_filters_narrow_the_list_and_an_empty_result_keeps_the_filters()
@@ -315,18 +347,22 @@ class HamsHistoryTest extends TestCase
             'room_number' => '101', 'floor_name' => 'Floor 1', 'created_at' => now()]);
         $page = fn (array $filters = []) => $this->actingAs($this->propertyAdmin)->get(route('hams.history.index', $filters));
 
-        $page()->assertSeeInOrder(['Inspection submitted', 'Room 101', 'Checklist opened'])
+        // Opening a checklist changes nothing, so it only shows when it is asked for.
+        $rows = fn (array $filters = []) => $page($filters)->assertOk()->viewData('rows')->pluck('action')->unique()->values()->all();
+        $this->assertNotContains('Checklist opened', $rows());
+        $this->assertSame(['Checklist opened'], $rows(['action' => 'checklist opened']));
+        $page()->assertSeeInOrder(['Inspection submitted', 'Room 101'])
             ->assertSeeInOrder(['Ben Santos', 'Staff', 'Inspection submitted'])
             ->assertSeeInOrder(['HH-0002 · Minibar 40L', trans('hams/inspections.results.defective').' — Door does not close']);
         $page(['asset' => $asset->id])->assertSee('Inspection submitted');
         $page(['asset' => $elsewhere->id])->assertSee(trans('hams.history.nothing'));
-        $page(['room' => $this->room])->assertSee('Inspection submitted')->assertSee('Checklist opened');
+        $page(['room' => $this->room])->assertSee('Inspection submitted');
 
         $this->actingAs($this->member('Maintenance Personnel', $this->property))->get(route('hams.history.index'))->assertDontSee('Inspection submitted');
         $this->actingAs($this->member('Super Admin'))->get(route('hams.history.index'))->assertDontSee('Inspection submitted');
     }
 
-    public function test_history_pages_by_fifty_newest_first_and_keeps_the_filters_on_the_page_links()
+    public function test_history_pages_by_twenty_five_newest_first_and_keeps_the_filters_on_the_page_links()
     {
         foreach (range(1, 55) as $minute) {
             $this->roomEntry(['action' => 'Change '.$minute, 'created_at' => now()->subMinutes($minute)]);
@@ -335,11 +371,11 @@ class HamsHistoryTest extends TestCase
         $cells = fn ($response) => substr_count($response->getContent(), $cell);
 
         $first = $this->actingAs($this->propertyAdmin)->get(route('hams.history.index', ['room' => $this->room]));
-        $this->assertSame(50, $cells($first));
-        $first->assertSeeInOrder([$cell.'Change 1<', $cell.'Change 2<'], false)->assertDontSee($cell.'Change 51<', false)
+        $this->assertSame(25, $cells($first));
+        $first->assertSeeInOrder([$cell.'Change 1<', $cell.'Change 2<'], false)->assertDontSee($cell.'Change 26<', false)
             ->assertSee('room='.$this->room.'&amp;page=2', false);
 
-        $second = $this->get(route('hams.history.index', ['room' => $this->room, 'page' => 2]));
+        $second = $this->get(route('hams.history.index', ['room' => $this->room, 'page' => 3]));
         $this->assertSame(5, $cells($second));
         $second->assertSee($cell.'Change 55<', false);
     }

@@ -112,10 +112,10 @@ class HamsPeopleListTest extends TestCase
         $taken = $this->member('Staff')->email;
         foreach ([['Property Admin', 'hams.users', ['role' => 'staff']], ['Super Admin', 'hams.access', ['company_id' => $this->property->id]]] as [$group, $route, $extra]) {
             $this->actingAs($this->member($group))->get(route($route.'.index'))->assertOk()
-                ->assertSee('Invite people')->assertDontSee('<details class="invite-panel"  open >', false);
+                ->assertSee('Invite people')->assertDontSee('<details class="invite-panel" id="invite"  open >', false);
 
             $this->followingRedirects()->post(route($route.'.store'), ['people' => [['first_name' => 'Zoe', 'last_name' => 'Tan', 'email' => $taken] + $extra]])
-                ->assertOk()->assertSee('<details class="invite-panel"  open >', false)->assertSee('value="Zoe"', false);
+                ->assertOk()->assertSee('<details class="invite-panel" id="invite"  open >', false)->assertSee('value="Zoe"', false);
         }
     }
 }

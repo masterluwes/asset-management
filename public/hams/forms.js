@@ -151,6 +151,12 @@
     }
 
     function openDialog(dialog) {
+        if (dialog.matches("details")) {
+            // A form that opens in the page itself, from a button elsewhere on it.
+            dialog.open = !dialog.open;
+            if (dialog.open) dialog.querySelector(control)?.focus();
+            return;
+        }
         dialog.showModal();
         dialog.querySelector(control)?.focus(); // not the close button, which comes first
     }
@@ -228,6 +234,13 @@
             return showNotSent(form, button);
         }
         showSending(form, button);
+        if (shrinking.has(form)) {
+            // Sent right after choosing a photo: the large original must not go out instead.
+            event.preventDefault();
+            await shrinking.get(form);
+            sending.get(form)?.();
+            return form.requestSubmit(button);
+        }
         if ("checkConnection" in form.dataset && !checked.has(form)) {
             event.preventDefault();
             const connected = await reachable();
@@ -308,10 +321,47 @@
         }
     }
 
+    /* Phone photos are often larger than the server takes; 1600 px is plenty to see what is wrong. */
+    window.hamsSmallerPhoto = async (file) => {
+        try {
+            const image = await createImageBitmap(file);
+            const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(image.width * scale);
+            canvas.height = Math.round(image.height * scale);
+            canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+            const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.8));
+            return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+        } catch {
+            return file;
+        }
+    };
+
+    const shrinking = new Map(); // form => its photo that is still being made smaller
+
+    function onPhoto(event) {
+        const input = event.target;
+        if (!input.matches?.("input[type=file][name=photo]") || !input.files[0]) return;
+        const work = shrinkPhoto(input).finally(() => shrinking.get(input.form) === work && shrinking.delete(input.form));
+        shrinking.set(input.form, work);
+    }
+
+    async function shrinkPhoto(input) {
+        const chosen = input.files[0];
+        const photo = await window.hamsSmallerPhoto(chosen);
+        // Something else may have been picked in the meantime.
+        if (photo === chosen || input.files[0] !== chosen) return;
+        const files = new DataTransfer();
+        files.items.add(photo);
+        input.files = files.files;
+    }
+
     function run() {
         listenForDialogs();
         listenForLeaving();
         document.addEventListener("submit", onSubmit);
+        document.addEventListener("change", onPhoto);
+        document.querySelectorAll("[data-print]").forEach((button) => button.addEventListener("click", () => print()));
         addEventListener("online", showConnection);
         addEventListener("offline", showConnection);
         // A page brought back with the Back button gets its buttons back.

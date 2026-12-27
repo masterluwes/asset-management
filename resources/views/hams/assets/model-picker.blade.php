@@ -30,7 +30,7 @@
 @if (collect($specSets)->contains(fn ($fields) => $fields->isNotEmpty()))<noscript><small>{{ trans('hams/assets.specs_need_js') }}</small></noscript>@endif
 @foreach ($specSets as $fieldset => $fields)
     @continue($fields->isEmpty())
-    <div class="formgrid" data-spec-fields="{{ $fieldset }}" @if ($fieldset !== $chosenFieldset) hidden @endif>
+    <div class="formgrid" data-spec-fields="{{ $fieldset }}" @if ($fieldset !== $chosenFieldset) hidden @else id="specs" @endif>
         @foreach ($fields as $field)
             @php
                 $column = $field->db_column;

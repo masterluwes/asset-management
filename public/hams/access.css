@@ -7,7 +7,7 @@
 .access .filter-actions { display: flex; gap: 12px; align-items: center; }
 .access .status-badge.revoked, .access .status-badge.warn { background: #fdecec; color: #a01b1b; }
 .access .status-badge.invited { background: #fff1d9; color: #95621c; }
-.access .status-badge.active { background: #e4f4ed; color: #24735a; }
+.access .status-badge.active { background: var(--green-soft); color: var(--green); }
 .access fieldset { border: 0; padding: 0; margin: 16px 0 0; display: grid; gap: 8px; }
 .access legend { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
 .access .hint { font-size: 14px; color: #6b7685; }
@@ -52,8 +52,8 @@
 .access .people-search > .filter-actions { margin-top: 24px; }
 /* The invite form stays behind its button until it is needed. */
 .access .invite-panel { margin-bottom: 16px; }
-.access .invite-panel > summary { width: fit-content; min-height: 44px; list-style: none; cursor: pointer; }
-.access .invite-panel > .panel { margin: 12px 0 0; }
+/* The button at the top of the page opens it. */
+.access .invite-panel > .panel { margin: 0; }
 @media (min-width: 768px) {
   /* Every column still fits beside the menu on a small laptop at 16px (TI2-194). */
   .access .sample-table :is(th, td) { padding-left: 12px; padding-right: 12px; }
@@ -90,3 +90,11 @@
 .access .role-changes ul { margin: 0 0 14px; padding-left: 20px; }
 /* A long work email may break, so the list still fits beside the Actions menu at 16px (TI2-194). */
 .access .sample-table .email-cell { overflow-wrap: anywhere; }
+
+/* On a PC the buttons stay beside the title, also when the text under it is long. */
+@media (min-width: 768px) {
+  .access .sample-table .email-cell { min-width: 215px; }
+  .access .page-head { flex-wrap: nowrap; }
+  .access .page-head > div:first-child { flex: 1; min-width: 0; }
+  .access .page-head > .page-actions { flex: none; }
+}

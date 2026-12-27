@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Helpers\Helper;
-use App\Http\Controllers\HamsAssetRecordController;
 use App\Models\AssetModel;
 use App\Models\Category;
 use App\Models\Group;
@@ -61,28 +60,14 @@ class HamsAssetPageTest extends TestCase
         $this->member();
         $this->get("/asset-registry/$this->asset")->assertOk()
             ->assertSee('Hotel MNL-01')->assertSee('Samsung')->assertSee('https://support.example.test')
-            ->assertSee('Purchase date')->assertSee('Not recorded')->assertSee('Add it')->assertSee('No photo yet')
+            ->assertSee('Purchase date')->assertSee('details missing:')->assertSee('Add them')->assertSee('All details')->assertDontSee('Not recorded')->assertSee('No photo yet')
             ->assertSee(route('hams.assets.qr', $this->asset))->assertSee('Print label')
             ->assertSee('Details')->assertSee('History')->assertSee('Condition')->assertSee('Files');
         $this->get("/asset-registry/$this->asset/history")->assertOk()->assertSee('No history recorded yet.');
         $this->get("/asset-registry/$this->asset/files")->assertOk()->assertSee('No files yet')->assertSee('Add files');
         $this->get("/asset-registry/$this->asset/qr")->assertOk()->assertHeader('Content-Type', 'image/png');
-        $this->get("/asset-registry/$this->asset/label")->assertOk()->assertSee('MNL-01-00001');
-    }
-
-    public function test_the_printed_label_shows_the_tag_as_text_without_changing_the_label_settings()
-    {
-        $this->settings->set(['label2_fields' => 'Serial=serial;']);
-        $this->member();
-        // The action itself, because rendering it would print the PDF into the test output.
-        request()->attributes->set('hamsCompanyIds', [$this->property]);
-        $fields = fn () => app(HamsAssetRecordController::class)->label($this->asset)->getData()['settings']->label2_fields;
-
-        $this->assertSame('Tag=asset_tag;Serial=serial;', $fields());
-        $this->assertDatabaseHas('settings', ['label2_fields' => 'Serial=serial;']);
-        // An administrator who already prints the tag gets it once.
-        $this->settings->set(['label2_fields' => 'Asset=asset_tag;Serial=serial;']);
-        $this->assertSame('Asset=asset_tag;Serial=serial;', $fields());
+        $this->get("/asset-registry/$this->asset/label")->assertRedirect('/asset-registry/labels/print?ids%5B0%5D='.$this->asset);
+        $this->get('/asset-registry/labels/print?ids[]='.$this->asset)->assertOk()->assertSee('MNL-01-00001');
     }
 
     public function test_costs_are_labelled_in_philippine_pesos()
@@ -104,11 +89,94 @@ class HamsAssetPageTest extends TestCase
         $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('No photo yet')->assertDontSee('gone.jpg');
     }
 
+    private function found(string $result, ?string $note, int $property): void
+    {
+        $inspection = DB::table('hams_inspections')->insertGetId(['company_id' => $property, 'room_id' => DB::table('assets')->where('id', $this->asset)->value('location_id'),
+            'checklist_id' => DB::table('hams_inspections')->count() + 1, 'inspector_id' => 1, 'inspector_name' => 'Ben Cruz', 'inspector_role' => 'staff', 'submitted_at' => '2026-05-01 02:30:00']);
+        DB::table('hams_inspection_results')->insert(['inspection_id' => $inspection, 'company_id' => $property, 'asset_id' => $this->asset, 'result' => $result, 'note' => $note,
+            'asset_tag' => 'MNL-01-00001', 'model_name' => 'TV', 'room_number' => '301', 'floor_name' => '3', 'created_at' => now()]);
+    }
+
+    public function test_a_defective_or_missing_asset_shows_its_problem_before_its_status()
+    {
+        $this->member();
+        $this->get("/asset-registry/$this->asset")->assertOk()->assertDontSee('asset-problem')->assertSee('>In use<', false);
+
+        $this->found('defective', 'Not cooling <b>', $this->property);
+        $page = $this->get("/asset-registry/$this->asset")->assertOk()
+            ->assertSeeInOrder(['asset-problem', 'Defective: Not cooling &lt;b&gt;', 'Reported by Ben Cruz on May 1, 2026', 'View inspection', 'Status: In use'], false)
+            ->assertSee('Send for repair');
+        // The other tabs have no problem block, so their heading carries the badge. The green one is gone from every tab.
+        $this->get("/asset-registry/$this->asset/history")->assertSee('data-tone="danger">To send for repair<', false);
+        $this->assertDoesNotMatchRegularExpression('/inventory-condition[^>]*>In use</', $page->getContent());
+        $this->assertDoesNotMatchRegularExpression('/inventory-condition[^>]*>In use</', $this->get("/asset-registry/$this->asset/history")->getContent());
+
+        // Maintenance Personnel have no inspection to open, but do have the room's assets.
+        $this->member('Maintenance Personnel');
+        $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('Defective: Not cooling')->assertDontSee('View inspection')->assertSee('Open Room 301');
+
+        $this->found('missing', null, $this->property);
+        $this->get("/asset-registry/$this->asset/history")->assertSee('data-tone="missing">Missing<', false);
+        $this->get("/asset-registry/$this->asset")->assertSee('<h2 id="asset-problem-title">Missing</h2>', false)->assertDontSee('Not cooling');
+
+        $this->found('working', null, $this->property);
+        $this->get("/asset-registry/$this->asset")->assertDontSee('asset-problem')->assertSee('>In use<', false);
+    }
+
+    public function test_what_happened_shows_the_newest_events_with_inspections_and_links_to_the_full_history()
+    {
+        $event = fn (string $action, string $at, ?string $summary = null) => DB::table('hams_asset_history')->insert(['company_id' => $this->property, 'asset_id' => $this->asset,
+            'actor_id' => 1, 'actor_name' => 'Ana Reyes', 'role' => 'Property Admin', 'action' => $action, 'summary' => $summary, 'created_at' => $at]);
+        $event('registered', '2026-03-01 02:00:00');
+        $event('updated', '2026-03-02 02:00:00');
+        $event('updated', '2026-03-03 02:00:00');
+        $event('updated', '2026-03-04 02:00:00');
+        $event('moved', '2026-04-01 02:00:00', 'Moved from 2 · 201 to 3 · 301');
+        $this->found('defective', 'Not cooling', $this->property);
+
+        // The approved design shows inspection results to everyone who can open the asset, Maintenance Personnel included.
+        foreach (['Property Admin', 'Staff', 'Maintenance Personnel'] as $role) {
+            $this->member($role);
+            $this->get("/asset-registry/$this->asset")->assertOk()
+                ->assertSeeInOrder(['What happened', route('hams.assets.history', $this->asset), 'Marked Defective', 'Ben Cruz, room inspection', 'Moved from 2 · 201 to 3 · 301', 'Ana Reyes', 'Edited'], false)
+                ->assertDontSee('<strong>Registered</strong>', false);
+            // "Full history" really has all of it.
+            $this->get("/asset-registry/$this->asset/history")->assertOk()->assertSeeInOrder(['Marked Defective', 'Not cooling', 'Moved from 2 · 201', 'Edited', 'Registered']);
+        }
+    }
+
+    public function test_also_in_the_room_lists_its_other_assets_with_problems_first()
+    {
+        $this->member();
+        $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('Also in Room 301')->assertSee('No other assets in this room.');
+
+        $mine = (array) DB::table('assets')->where('id', $this->asset)->first();
+        $add = fn (string $tag, array $extra = []) => DB::table('assets')->insertGetId($extra + ['asset_tag' => $tag, 'name' => 'Asset '.$tag]
+            + array_intersect_key($mine, array_flip(['company_id', 'location_id', 'rtd_location_id', 'model_id', 'status_id'])));
+        $working = $add('A-WORKING');
+        $broken = $add('B-BROKEN');
+        $add('C-NEW');
+        $add('D-RETIRED', ['status_id' => Statuslabel::factory()->archived()->create()->id]);
+        $add('E-DELETED', ['deleted_at' => now()]);
+        $add('F-ELSEWHERE', ['location_id' => null]);
+        [$own, $this->asset] = [$this->asset, $working];
+        $this->found('working', null, $this->property);
+        $this->asset = $broken;
+        $this->found('defective', 'Loose door', $this->property);
+
+        $this->get("/asset-registry/$own")->assertOk()->assertSeeInOrder(['Also in Room 301', 'B-BROKEN', 'To send for repair', 'A-WORKING', 'Working', 'C-NEW', 'In use'])
+            ->assertSee(route('hams.assets.show', $broken), false)->assertDontSee('D-RETIRED')->assertDontSee('E-DELETED')->assertDontSee('F-ELSEWHERE');
+
+        // An asset in no room has no such card.
+        DB::table('assets')->where('id', $own)->update(['location_id' => null]);
+        $this->get("/asset-registry/$own")->assertOk()->assertDontSee('Also in');
+    }
+
     public function test_requires_permission()
     {
         // Maintenance Personnel read everything but change nothing: no Add it links, no label, no upload.
         $this->member('Maintenance Personnel');
-        $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('Not recorded')->assertDontSee('Add it')
+        $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('details missing:')->assertDontSee('Add them')->assertDontSee('Add it')
             ->assertDontSee('Print label')->assertDontSee('Edit details')->assertDontSee('>Condition<', false);
         $this->get("/asset-registry/$this->asset/history")->assertOk();
         $this->get("/asset-registry/$this->asset/qr")->assertOk();
@@ -135,7 +203,7 @@ class HamsAssetPageTest extends TestCase
         $this->member();
 
         $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('Mar 14, 2025')->assertSee('15,999.50')
-            ->assertSee('Abenson')->assertSee('PO-2025-0142')->assertSee('12 months · ended Mar 14, 2026')
+            ->assertSee('Abenson')->assertSee('PO-2025-0142')->assertSee('Ended Mar 14, 2026')->assertSee('12 months')->assertSee('No longer covered')
             ->assertSee('Mar 20, 2025')->assertSee('tv.jpg')->assertDontSee('No photo yet');
     }
 

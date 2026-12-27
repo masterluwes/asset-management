@@ -1,0 +1,81 @@
+/* The asset registry, and other tables of rooms and assets with ticks (dashboard). */
+.registry-filters { display: grid; grid-template-columns: minmax(0, 1fr) 150px 170px auto; gap: 10px; padding: 16px 18px 12px; }
+.registry-filters label { display: block; margin: 0; }
+.registry-filters :is(input, select) { width: 100%; min-height: 44px; margin: 0; font-size: 16px; }
+.registry-search { position: relative; }
+.registry-search i { position: absolute; top: 15px; left: 14px; color: var(--muted); }
+.registry-search input[type="search"] { padding-left: 38px; }
+.registry-more { position: relative; }
+.registry-more > summary { min-height: 44px; list-style: none; cursor: pointer; }
+.registry-more > summary::-webkit-details-marker { display: none; }
+.registry-more > div { position: absolute; z-index: 5; top: calc(100% + 6px); right: 0; display: grid; gap: 14px; width: 280px; padding: 16px; border: 1px solid var(--line-strong); border-radius: var(--surface-radius); background: var(--paper); box-shadow: 0 12px 32px rgba(16, 24, 45, .18); }
+.registry-more > div label { font-size: 14px; font-weight: 600; }
+.registry-more > div select { margin-top: 6px; }
+.registry-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 18px 14px; }
+.registry-chips a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.registry-chips a:hover { background: #f1f3fa; text-decoration: none; }
+.registry-chips a[aria-current] { border-color: #17203b; background: #17203b; color: #fff; }
+.registry-chips b { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+.registry-table { width: 100%; border-collapse: collapse; }
+.registry-table th { padding: 10px 12px; border-block: 1px solid var(--line); background: #f8f9fb; color: var(--muted); font-size: 14px; font-weight: 600; text-align: left; white-space: nowrap; }
+.registry-table th a { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; color: inherit; }
+.registry-table th a i { color: #a3abc2; font-size: 14px; }
+.registry-table th[aria-sort] a, .registry-table th[aria-sort] a i { color: var(--ink); }
+.registry-table td { padding: 12px; border-bottom: 1px solid var(--line); font-size: 16px; vertical-align: middle; overflow-wrap: break-word; }
+.registry-table :is(th, td):first-child { padding-left: 18px; }
+.registry-table :is(th, td):last-child { padding-right: 18px; }
+.registry-table small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; }
+.registry-table .tick { width: 52px; }
+.registry-table .tick input { display: block; width: 20px; height: 20px; margin: 0; accent-color: var(--purple); cursor: pointer; }
+.registry-table .registry-room { width: 110px; }
+.registry-room strong { font-size: 18px; }
+.registry-asset { min-width: 170px; }
+.registry-type { min-width: 110px; }
+.registry-asset a { color: var(--purple); font-weight: 600; }
+.registry-table .registry-days { width: 130px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.registry-days.long { color: var(--red); font-weight: 600; }
+.registry-wrong .inventory-condition { margin-left: 6px; }
+.registry-table tr.row-link { cursor: pointer; }
+.registry-table tr.row-link:hover td { background: #f6f7fc; }
+.registry-table tr:has(.tick input:checked) td { background: #eef2fd; }
+.registry-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; }
+.registry-pages span { margin-right: auto; color: var(--muted); font-size: 16px; }
+
+.ticked-bar { position: fixed; z-index: 20; bottom: 24px; left: 50%; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 24px); padding: 12px 14px 12px 20px; border-radius: 12px; background: #17203b; color: #fff; box-shadow: 0 12px 32px rgba(16, 24, 45, .35); transform: translateX(-50%); }
+.ticked-bar[hidden] { display: none; }
+.ticked-bar strong { font-size: 16px; white-space: nowrap; }
+.ticked-bar .button { min-height: 44px; white-space: nowrap; }
+.ticked-clear { min-height: 44px; padding: 0 6px; border: 0; background: none; color: #d6def8; font-size: 16px; text-decoration: underline; cursor: pointer; }
+.ticked-bar :focus-visible { outline-color: #fff; }
+/* Room under the last row for the bar. */
+body:has(.ticked-bar:not([hidden])) .property-main { padding-bottom: 110px; }
+
+@media (max-width: 1100px) { .registry-filters { grid-template-columns: minmax(0, 1fr) 140px 150px auto; } .registry-table .registry-department { display: none; } .registry-table th:nth-last-child(2):not([aria-sort]):not(:has(a)) { display: none; } }
+@media (max-width: 767px) {
+  .registry-filters { grid-template-columns: 1fr 1fr; padding: 14px; }
+  .registry-search, .registry-more { grid-column: 1 / -1; }
+  .registry-more > summary { justify-content: center; width: 100%; }
+  .registry-more > div { position: static; width: auto; margin-top: 10px; box-shadow: none; }
+  .registry-chips { flex-wrap: nowrap; overflow-x: auto; padding: 0 14px 12px; scrollbar-width: none; }
+  .registry-chips a { min-height: 44px; }
+  .registry-table, .registry-table tbody { display: block; }
+  .registry-table thead { display: none; }
+  .registry-table tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; padding: 14px; border-top: 1px solid var(--line); }
+  .registry-table td { grid-column: 2 / -1; padding: 0; border: 0; }
+  .registry-table tr:has(.tick input:checked) { background: #eef2fd; }
+  .registry-table tr:has(.tick input:checked) td, .registry-table tr.row-link:hover td { background: none; }
+  .registry-table :is(th, td):first-child, .registry-table :is(th, td):last-child { padding: 0; }
+  .registry-table .tick { grid-column: 1; grid-row: 1 / span 5; width: auto; }
+  .registry-table .tick input { width: 24px; height: 24px; margin: 10px; }
+  .registry-table .registry-room { grid-column: 2; width: auto; }
+  .registry-room small { display: inline; margin-left: 6px; }
+  .registry-asset a { display: inline-flex; align-items: center; min-height: 32px; }
+  .registry-table .registry-days { grid-column: 3; grid-row: 1; width: auto; }
+  .registry-table .registry-type { display: none; }
+  .registry-status { margin-top: 6px; }
+  .registry-pages .button { flex: 1; justify-content: center; }
+  .registry-pages span { flex-basis: 100%; }
+  .ticked-bar { bottom: 12px; flex-wrap: wrap; justify-content: space-between; width: calc(100vw - 24px); padding: 12px 14px; }
+  .ticked-bar .button { flex: 1; justify-content: center; }
+}

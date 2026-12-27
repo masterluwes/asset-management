@@ -32,25 +32,25 @@
     <section class="panel history-filters" aria-label="{{ trans('hams.history.filters') }}">
         <form method="GET" action="{{ route('hams.history.index') }}">
             <div class="formgrid">
-                <label>{{ trans('hams.history.from') }}
-                    <input type="date" name="from" value="{{ $filters['from'] ?? '' }}">
-                </label>
-                <label>{{ trans('hams.history.to') }}
-                    <input type="date" name="to" value="{{ $filters['to'] ?? '' }}">
-                </label>
-                @foreach (['floor' => 'floors', 'room' => 'rooms', 'asset' => 'assets', 'person' => 'people', 'action' => 'actions'] as $filter => $list)
-                    @if ($options[$list]->isNotEmpty())
-                        <label>{{ $filter === 'room' ? trans('hams.history.room_label') : trans('hams.history.'.$filter) }}
-                            <select name="{{ $filter }}">
-                                <option value="">{{ trans('hams.history.any') }}</option>
-                                @foreach ($options[$list] as $value => $label)
-                                    <option value="{{ $value }}" @selected((string) ($filters[$filter] ?? '') === (string) $value)>{{ $label }}</option>
-                                @endforeach
-                            </select>
-                        </label>
-                    @endif
-                @endforeach
+                @include('hams.history.filter', ['filter' => 'person', 'list' => 'people'])
+                @include('hams.history.filter', ['filter' => 'action', 'list' => 'actions'])
             </div>
+            {{-- The rest stays folded, so the entries start on the first screen; open while one of them is in use. --}}
+            @php($more = count(array_filter([$filters['from'] ?? null, $filters['to'] ?? null, $filters['floor'] ?? null, $filters['room'] ?? null, $filters['asset'] ?? null])))
+            <details class="more-filters" @if ($more) open @endif>
+                <summary>{{ trans('hams/repairs.more_filters') }}@if ($more) ({{ $more }})@endif</summary>
+                <div class="formgrid">
+                    <label>{{ trans('hams.history.from') }}
+                        <input type="date" name="from" value="{{ $filters['from'] ?? '' }}">
+                    </label>
+                    <label>{{ trans('hams.history.to') }}
+                        <input type="date" name="to" value="{{ $filters['to'] ?? '' }}">
+                    </label>
+                    @include('hams.history.filter', ['filter' => 'floor', 'list' => 'floors'])
+                    @include('hams.history.filter', ['filter' => 'room', 'list' => 'rooms'])
+                    @include('hams.history.filter', ['filter' => 'asset', 'list' => 'assets'])
+                </div>
+            </details>
             <div class="footer">
                 @if ($filtering)
                     <a class="button" href="{{ route('hams.history.index') }}">{{ trans('hams.history.clear') }}</a>
@@ -65,8 +65,13 @@
     <section class="panel history-results">
         @if ($rows->isEmpty())
             <div class="history-empty" role="status">
+                @if ($role === 'maintenance')
+                    <p>{{ trans('hams.history.maintenance_empty') }}</p>
+                    <a class="button" href="{{ route('hams.assets.rooms', ['state' => 'send']) }}">{{ trans('hams.history.see_problems') }}</a>
+                @else
                 <p>{{ $filtering ? trans('hams.history.nothing') : trans('hams.history.none_yet') }}</p>
-                @if ($filtering)
+                @endif
+                @if ($filtering && $role !== 'maintenance')
                     <a class="button" href="{{ route('hams.history.index') }}">{{ trans('hams.history.clear_filters') }}</a>
                 @endif
             </div>

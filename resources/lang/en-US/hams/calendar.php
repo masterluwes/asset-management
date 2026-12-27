@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'show_rest' => 'Show :count more',
     'title' => 'Calendar',
     'intro' => 'What is due and what was done at :property, day by day. Choose a day to see its details.',
     'today' => 'Today',
@@ -42,6 +43,11 @@ return [
         'retired' => '{1} 1 asset retired|[2,*] :count assets retired',
         'reinstated' => '{1} 1 asset reinstated|[2,*] :count assets reinstated',
         'file_added' => '{1} 1 file added|[2,*] :count files added',
+        'problem_reported' => '{1} 1 problem reported|[2,*] :count problems reported',
+        'sent_for_repair' => '{1} 1 asset sent for repair|[2,*] :count assets sent for repair',
+        'repair_started' => '{1} 1 repair started|[2,*] :count repairs started',
+        'repair_fixed' => '{1} 1 asset fixed|[2,*] :count assets fixed',
+        'back_in_use' => '{1} 1 asset back in use|[2,*] :count assets back in use',
     ],
     'see_history' => 'See them in History',
 ];

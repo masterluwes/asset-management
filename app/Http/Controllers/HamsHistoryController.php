@@ -48,7 +48,7 @@ class HamsHistoryController extends Controller
         }
         $visible = $this->visible($role, $property);
         $entries = $visible ? $this->filtered(clone $visible, $filters)->orderByDesc('created_at')->orderByDesc('entry_id')
-            ->paginate(50)->withQueryString() : null;
+            ->paginate(25)->withQueryString() : null;
 
         return view('hams.history.index', [
             'role' => $role,
@@ -102,7 +102,7 @@ class HamsHistoryController extends Controller
     /**
      * Every entry the role may see, as one query. Super Admin: technical entries only (property setup and accounts).
      * Property Admin: their property's assets, floors and rooms, and accounts. Staff: assets, floors and rooms.
-     * Maintenance Personnel: defects and repairs only, which are not recorded yet.
+     * Maintenance Personnel: problems reported and repairs only.
      */
     private function visible(string $role, ?int $property): ?Builder
     {
@@ -110,6 +110,7 @@ class HamsHistoryController extends Controller
             'system' => [$this->propertySetup(), $this->accounts(), $this->roleRights()],
             'property' => [$this->assets(), $this->locations(), $this->checklists(), $this->inspections(), $this->accounts()],
             'staff' => [$this->assets(), $this->locations(), $this->checklists(), $this->inspections()],
+            'maintenance' => [$this->assets()->whereIn('h.action', ['problem_reported', 'sent_for_repair', 'repair_started', 'repair_fixed', 'back_in_use'])],
             default => [],
         };
         if ($sources === []) {
@@ -141,7 +142,8 @@ class HamsHistoryController extends Controller
                 ->orWhere(fn ($q) => $q->where('source', 'inspection')->whereIn('entry_id',
                     DB::table('hams_inspection_results')->where('asset_id', $id)->select('inspection_id')))))
             ->when($filters['person'] ?? null, fn ($q, $id) => $q->where('actor_id', (int) $id))
-            ->when($filters['action'] ?? null, fn ($q, $action) => $q->where('action', $action));
+            // Opening a checklist changes nothing: listed only when that action is asked for.
+            ->when($filters['action'] ?? null, fn ($q, $action) => $q->where('action', $action), fn ($q) => $q->where('source', '!=', 'checklist'));
     }
 
     /**
@@ -281,6 +283,11 @@ class HamsHistoryController extends Controller
 
     private function actionLabel(string $source, string $action): string
     {
+        // Entries from before "room class" was called "room type" on the screens keep their stored action.
+        if ($source === 'location' && $action === 'Room class changed') {
+            return trans('hams/locations.type_changed');
+        }
+
         return $source === 'account' ? trans('general.'.str_replace(' ', '_', $action)) : ucfirst(str_replace('_', ' ', $action));
     }
 
@@ -346,6 +353,7 @@ class HamsHistoryController extends Controller
 
         return match ($key) {
             'type' => [trans('hams/locations.room_type'), fn ($value) => $value ? trans('hams/locations.types.'.$value) : '—'],
+            'class' => [trans('hams/room-classes.room_class'), fn ($value) => $this->plain($value)],
             'out_of_service' => [trans('hams/locations.status'), $flag('hams/locations.out_of_service', 'hams/locations.in_service')],
             'property_active' => [trans('hams.status'), $flag('hams.history.property_on', 'hams.history.property_off')],
             'active' => [trans('hams.history.access'), $flag('hams.statuses.active', 'hams.statuses.revoked')],
@@ -385,7 +393,8 @@ class HamsHistoryController extends Controller
 
         return [
             'floors' => $places->where('hams_type', 'floor')->pluck('name', 'id'),
-            'rooms' => $places->where('hams_type', 'room')->mapWithKeys(fn ($room) => [$room->id => $room->hams_room_number ?: $room->name]),
+            'rooms' => $places->where('hams_type', 'room')->mapWithKeys(fn ($room) => [$room->id => $room->hams_room_number ?: $room->name])
+                ->sort(SORT_NATURAL | SORT_FLAG_CASE),
             'assets' => $hotel ? DB::table('assets')->where('company_id', $property)->orderBy('asset_tag')->pluck('asset_tag', 'id') : collect(),
             'people' => $people->mapWithKeys(fn ($user) => [$user->id => $this->person($user, null)])->sort(),
             'actions' => $visible ? (clone $visible)->distinct()->orderBy('action')->get(['source', 'action'])

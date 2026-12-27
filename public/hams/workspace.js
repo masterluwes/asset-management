@@ -26,7 +26,7 @@ function stateScreen() {
     );
   if (hamsSession && current === baseMenus[role][0]) {
     const records = document.getElementById("live-inventory").innerHTML;
-    if (role === "system" || records.includes("property-dashboard")) return records;
+    if (role === "system") return records;
     if (current === "tasks") return screen(current) + records;
     const actions = [["inspections","Inspect a room","Open the room checklist","clipboard-check","teal"],
          ["defects","Defect reports","Review equipment issues","flag","amber"],
@@ -186,7 +186,7 @@ function render(focus = false) {
       '</a> <b aria-hidden="true">/</b> <span aria-current="page">' +
       esc(canSee ? title(current) : "Access denied") +
       '</span></nav></div><div class="top-right">' +
-      '<button type="button" class="search-trigger" aria-keyshortcuts="Control+K">'+icon("search")+'<span>Find a page</span><kbd>Ctrl K</kbd></button>' +
+      '<button type="button" class="search-trigger" aria-keyshortcuts="Control+K">'+icon("search")+'<span>'+(hamsSession?.find ? 'Find a room or asset' : 'Find a page')+'</span><kbd>Ctrl K</kbd></button>' +
       (allowed("notifications")
         ? link("notifications", "", "bell", "icon-button bell")
         : "") +

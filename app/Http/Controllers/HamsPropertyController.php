@@ -66,7 +66,12 @@ class HamsPropertyController extends Controller
         $events = DB::table('hams_property_history')->where('company_id', $property)
             ->orderByDesc('id')->paginate(20, ['*'], 'history');
 
-        return view('hams.properties.show', compact('hotel', 'users', 'events') + ['choices' => $this->choices()]);
+        // Name and email of the people the history is about, also when their account is gone from this property.
+        $ids = $events->getCollection()->map(fn ($event) => json_decode((string) $event->new_value)->user_id ?? null)->filter()->unique();
+        $people = DB::table('users')->whereIn('id', $ids)->get(['id', 'first_name', 'last_name', 'username', 'email'])->keyBy('id')
+            ->map(fn ($user) => (trim($user->first_name.' '.$user->last_name) ?: $user->username).($user->email ? ' ('.$user->email.')' : ''));
+
+        return view('hams.properties.show', compact('hotel', 'users', 'events', 'people') + ['choices' => $this->choices()]);
     }
 
     private function fields(Request $request, ?object $hotel): array
@@ -178,7 +183,7 @@ class HamsPropertyController extends Controller
         }
         $input = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
-            'last_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['nullable', 'string', 'max:100'],
             // The email must reach a real person (TI2-174); bail keeps the DNS lookup off an address that already failed.
             'email' => ['bail', 'required', 'email', 'max:150', 'unique:users,email', 'unique:users,username', app(RealEmail::class)],
         ]);
@@ -190,7 +195,7 @@ class HamsPropertyController extends Controller
                 $group = Group::firstOrCreate(['name' => 'Property Admin'], ['permissions' => '{}']);
                 $user = new User;
                 $user->first_name = $input['first_name'];
-                $user->last_name = $input['last_name'];
+                $user->last_name = $input['last_name'] ?? '';
                 $user->email = $user->username = $input['email'];
                 $user->created_by = auth()->id();
                 $user->password = Hash::make(Str::random(48));

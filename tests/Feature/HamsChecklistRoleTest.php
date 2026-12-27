@@ -21,7 +21,7 @@ class HamsChecklistRoleTest extends TestCase
     {
         $this->member($this->property, 'Property Admin', 'Pia');
 
-        return $this->get(route('hams.history.index'))->assertOk()->viewData('rows')
+        return $this->get(route('hams.history.index', ['action' => 'checklist opened']))->assertOk()->viewData('rows')
             ->firstWhere('id', 'checklist-'.$checklist)['role'];
     }
 

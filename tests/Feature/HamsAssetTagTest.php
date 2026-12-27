@@ -96,7 +96,7 @@ class HamsAssetTagTest extends TestCase
     {
         $this->register($this->aircon, $this->engineering)->assertSessionHasNoErrors();
         $asset = (int) DB::table('assets')->value('id');
-        preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$asset")->getContent(), $version);
+        preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$asset/edit")->getContent(), $version);
 
         $this->patch("/asset-registry/$asset", ['model_id' => $this->television, ...$this->kind($this->television), 'department_id' => $this->housekeeping,
             'status_id' => DB::table('assets')->value('status_id'), 'version' => html_entity_decode($version[1])])->assertSessionHasNoErrors();

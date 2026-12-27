@@ -105,14 +105,11 @@ fieldset legend {font-size:14px;color:#8c2138}
 .asset-tabs [aria-current] {color:var(--purple);border-color:var(--purple)}
 /* Asset page (TI2-185): empty values, photo and QR code. */
 .not-recorded {color:var(--muted);font-style:italic;margin-right:6px}
-.facts-heading {margin:0;font-size:14px;color:var(--muted)}
-.asset-photo img,.asset-photo-current {display:block;max-width:100%;max-height:280px;border-radius:8px;object-fit:contain}
+.asset-photo-current {display:block;max-width:100%;max-height:280px;border-radius:8px;object-fit:contain}
 .asset-photo-current {max-height:120px;margin:6px 0}
-.asset-qr {display:grid;justify-items:start;gap:8px}
-.asset-qr img {image-rendering:pixelated;background:#fff;padding:6px;border:1px solid var(--line)}
 /* Phone: small links are big enough to tap (44px). */
 @media(max-width:650px){.asset-tabs {gap:0}.asset-tabs a {flex:1;justify-content:center;padding:0 8px}}
-.asset-facts dd a,.asset-photo a,.event strong a {display:inline-flex;align-items:center;min-height:44px}
+.asset-facts dd a,.event strong a {display:inline-flex;align-items:center;min-height:44px}
 /* My profile (TI2-23) */
 .account-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px;align-items:start}
 .account-grid .register-panel {max-width:none}
@@ -136,7 +133,7 @@ fieldset legend {font-size:14px;color:#8c2138}
 @media(max-width:650px){.class-item {grid-template-columns:minmax(0,1fr)}.class-item > div::before {content:none}}
 .go-to-room > label {flex:0 1 300px;min-width:0}
 .go-to-room input,.go-to-room .button {min-height:44px}
-.go-to-room > .button {flex:none;margin-top:24px}
+.go-to-room > .button {flex:none;margin-top:29px}
 .floor-picker nav p {margin:14px 0 8px;font-size:16px;font-weight:600}
 .floor-picker ul {display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
 .floor-picker li .button {min-height:44px}
@@ -153,3 +150,50 @@ fieldset legend {font-size:14px;color:#8c2138}
 .asset-count {display:inline-flex;align-items:center;min-width:44px;min-height:44px;font-weight:600}
 /* Short headers and status badges never break inside a word. */
 .property-main .sample-table th, .property-main .inventory-condition {overflow-wrap:normal;white-space:nowrap}
+/* Room types (TI2-183): the new type's fields in the room forms, the bar that sets many rooms, and what a room lacks. */
+.new-type {display:grid;gap:16px;padding:14px;border:1px solid var(--line);border-radius:6px;background:var(--canvas)}
+.new-type .room-choice small,.form-dialog .room-choice small {display:block;margin:0}
+.bulk-type {display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px var(--section-pad);border-bottom:1px solid var(--line)}
+.bulk-type .room-choice {margin-right:auto;min-height:44px}
+.bulk-type select {width:auto;min-width:200px;min-height:44px}
+.bulk-type .button {min-height:44px}
+.bulk-type .error {flex-basis:100%}
+.room-tick {display:inline-flex;align-items:center;gap:10px;min-height:44px;margin:0 10px 0 0;vertical-align:middle;cursor:pointer}
+.room-tick input {width:18px;height:18px;margin:0;flex:none}
+.floor-picker .go-to-room + .go-to-room {margin-top:14px}
+.type-difference summary {padding:0;margin:0;display:inline-flex;align-items:center;min-height:32px;color:var(--muted);font-size:14px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.type-difference p {margin:4px 0;font-size:14px;max-width:44ch}
+.area-lists {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px 24px}
+.area-lists h4 {margin:0 0 4px;font-size:14px}
+.type-codes .type-area {width:210px}
+.type-area select {width:100%;min-height:44px}
+.class-item:has([name=area]) {grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) minmax(0,1fr) auto}
+@media(max-width:650px){
+  .bulk-type select,.bulk-type .button {flex:1 1 100%;justify-content:center}
+  .class-item:has([name=area]) {grid-template-columns:minmax(0,1fr)}
+  .type-codes li {flex-wrap:wrap}
+  .type-codes li > span {flex:1 1 100%}
+  .type-codes .type-area {flex:1;width:auto}
+  .type-difference summary {min-height:44px}
+}
+/* Add room and Add several rooms: the form, with what the chosen room type holds beside it on wide screens. */
+.add-rooms {display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
+.add-rooms > .panel {margin:0}
+.add-rooms .formgrid {padding:0;gap:16px 18px}
+.type-holds [data-holds] > p {margin:0 0 14px}
+.type-holds h3 {margin:0 0 6px;font-size:14px}
+.type-holds h3 small {display:inline;margin-left:4px;color:var(--muted)}
+.type-holds ul {margin:0;padding:0;list-style:none;line-height:1.7}
+.type-holds .area-lists {display:block;columns:2 190px;column-gap:24px}
+.type-holds .area-lists section {break-inside:avoid;margin-bottom:16px}
+@media(max-width:1000px){
+  .add-rooms {grid-template-columns:minmax(0,1fr)}
+}
+/* Asset types: the models of a type, folded under its name. */
+.type-models summary {padding:0;margin:0;display:inline-flex;align-items:center;min-height:32px;color:var(--muted);font-size:14px;font-weight:400;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.type-models p {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;font-size:14px}
+.type-models a {display:inline-flex;align-items:center;min-height:44px;font-size:14px}
+.type-models .link-button {min-height:44px;border:0;background:none;color:var(--purple);font:inherit;font-weight:600;cursor:pointer}
+.edit-property > summary {width:fit-content;list-style:none}
+.edit-property > summary::-webkit-details-marker {display:none}
+.edit-property[open] > summary {margin-bottom:12px}

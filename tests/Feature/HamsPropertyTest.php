@@ -77,6 +77,29 @@ class HamsPropertyTest extends TestCase
         $this->get('/properties/create')->assertSee('value="Typed Hotel"', false)->assertSee('Use 2 to 10 letters, numbers or hyphens.');
     }
 
+    public function test_property_page_names_people_and_shows_invited_until_they_sign_in()
+    {
+        $id = $this->hotel();
+        $user = $this->member($id, 'Property Admin');
+        $user->forceFill(['first_name' => 'Mara', 'last_name' => 'Cruz', 'email' => 'mara@hotel.test', 'username' => 'mara01', 'last_login' => null])->save();
+        $entry = fn (string $action, ?array $old, array $new) => DB::table('hams_property_history')->insert(['company_id' => $id, 'actor_id' => auth()->id(),
+            'actor_name' => 'admin', 'role' => 'Super Admin', 'action' => $action, 'old_value' => $old ? json_encode($old) : null, 'new_value' => json_encode($new), 'created_at' => now()]);
+        $entry('Property Admin invited', null, ['user_id' => $user->id]);
+
+        $page = $this->get('/properties/'.$id)->assertOk()->assertDontSee('User #')
+            ->assertSeeInOrder(['Property users (1)', 'Mara Cruz', 'mara@hotel.test', 'Invited', 'Property history', 'Mara Cruz (mara@hotel.test)', 'Invited']);
+        $this->assertSame(0, preg_match('/Property Admin &middot; Active/', $page->getContent()));
+
+        $user->forceFill(['last_login' => now()])->save();
+        $entry('Access revoked', ['user_id' => $user->id, 'active' => true], ['user_id' => $user->id, 'active' => false]);
+        $this->get('/properties/'.$id)->assertSeeInOrder(['Mara Cruz', 'Property Admin &middot; Active', 'Property history',
+            'Mara Cruz (mara@hotel.test) &middot; Active', 'Mara Cruz (mara@hotel.test) &middot; Revoked', 'Mara Cruz (mara@hotel.test) &middot; Invited'], false);
+
+        // A person whose record is gone is still not a number.
+        $entry('Property Admin invited', null, ['user_id' => 999999]);
+        $this->get('/properties/'.$id)->assertSee(trans('hams.history.unknown_person'))->assertDontSee('User #');
+    }
+
     public function test_requires_permission()
     {
         $id = $this->hotel();
@@ -151,7 +174,7 @@ class HamsPropertyTest extends TestCase
             $this->get('/workspace')->assertOk()->assertDontSee('Property directory')->assertDontSee('Add property');
         }
         $this->asAccount($admin)->get('/hardware')->assertForbidden();
-        $this->get('/properties/'.$id)->assertOk()->assertSee($manager->username)->assertSee($staff->username);
+        $this->get('/properties/'.$id)->assertOk()->assertSee($manager->email)->assertSee($staff->email);
         $this->post("/properties/$id/members/$manager->id/revoke", ['reason' => 'Leaving'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertFalse($manager->fresh()->isActivated());
         $this->assertFalse($staff->fresh()->isActivated());

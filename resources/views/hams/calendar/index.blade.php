@@ -79,15 +79,23 @@
                     <h3 class="kind-{{ $kind }}"><i class="fas fa-{{ $icons[$kind] }}" aria-hidden="true"></i>{{ trans('hams/calendar.kinds.'.$kind) }} ({{ $items->sum('total') }})</h3>
                     @if ($kind === 'due')
                         @if ($day->isSameDay($today))<p>{{ trans('hams/calendar.late_hint') }}</p>@endif
-                        <ul class="tap-list room-list">
-                            @foreach ($items as $room)
-                                @include('hams.inspections.room', ['found' => null])
+                        @foreach ([$items->take(10), $items->slice(10)] as $part)
+                        @continue($part->isEmpty())
+                        @if (! $loop->first)<details class="day-rest"><summary class="button">{{ trans('hams/calendar.show_rest', ['count' => $part->count()]) }}</summary>@endif
+                        <ul class="due-rooms">
+                            @foreach ($part as $room)
+                                @include('hams.inspections.due-room', ['since' => $room->last_inspected_at ? trans('hams/inspections.last_inspected', ['date' => \App\Helpers\HamsTime::date($room->last_inspected_at)]) : trans('hams/inspections.never_inspected')])
                             @endforeach
                         </ul>
+                        @if (! $loop->first)</details>@endif
+                        @endforeach
                     @else
                         @if ($kind === 'warranty')<p>{{ trans('hams/calendar.warranty_hint') }}</p>@endif
+                        @foreach ([$items->take(10), $items->slice(10)] as $part)
+                        @continue($part->isEmpty())
+                        @if (! $loop->first)<details class="day-rest"><summary class="button">{{ trans('hams/calendar.show_rest', ['count' => $part->count()]) }}</summary>@endif
                         <ul class="day-list">
-                            @foreach ($items as $item)
+                            @foreach ($part as $item)
                                 <li>
                                     @if ($kind === 'done')
                                         <a href="{{ route('hams.inspections.show', $item->id) }}">{{ trans('hams/dashboard.room') }} {{ $item->room }}</a>
@@ -101,6 +109,8 @@
                                 </li>
                             @endforeach
                         </ul>
+                        @if (! $loop->first)</details>@endif
+                        @endforeach
                         @if ($kind === 'records')<a class="button" href="{{ route('hams.history.index', ['from' => $day->toDateString(), 'to' => $day->toDateString()]) }}">{{ trans('hams/calendar.see_history') }}</a>@endif
                     @endif
                 </div>

@@ -58,9 +58,10 @@ class HamsCalendarTest extends TestCase
 
     public function test_a_room_is_on_the_day_its_next_inspection_is_due_and_late_rooms_are_today(): void
     {
-        [$soon, $late] = [$this->room('301'), $this->room('302')];
-        $this->room('303');
-        $this->room('304', ['hams_out_of_service' => true]);
+        [$soon, $late] = [$this->furnishedRoom('301'), $this->furnishedRoom('302')];
+        $this->furnishedRoom('303');
+        $this->room('305');
+        $this->furnishedRoom('304', ['hams_out_of_service' => true]);
         DB::table('companies')->where('id', $this->property)->update(['hams_inspection_interval_days' => 30]);
         // Early on 21 February in Manila it is still the 20th in the zone records are saved in.
         $this->inspected($soon, $this->manila('2027-02-21 07:30'));
@@ -68,7 +69,7 @@ class HamsCalendarTest extends TestCase
         $this->member($this->property);
 
         $page = $this->calendar();
-        $this->assertSame(['due' => 2], $this->totals($page, '2027-03-10'), 'the late room and the one never inspected');
+        $this->assertSame(['due' => 2], $this->totals($page, '2027-03-10'), 'the late room and the one never inspected, not the one without assets');
         $this->assertSame(['due' => 1], $this->totals($page, '2027-03-23'));
         $page->assertSee('action="'.route('hams.inspections.open', $late).'"', false);
         $this->assertSame(['done' => 1], $this->totals($this->calendar(['month' => '2027-02']), '2027-02-21'));

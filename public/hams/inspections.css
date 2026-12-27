@@ -1,52 +1,22 @@
 /* Room inspections: phone-first, large tap targets, no sideways scrolling. */
-.inspection-main {max-width:760px}
+.inspection-main {max-width:1180px}
+.inspection-main:has(.inspection-form, .add-form, .add-list, .added-done) {max-width:720px}
 .inspection-main > .button {margin-bottom:14px}
 .tap-list {display:grid;gap:10px;list-style:none;margin:0;padding:16px}
-.floor-list {grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
-.floor-list .tap {flex-flow:column;align-items:flex-start;justify-content:center;gap:4px}
 .tap-list form {margin:0}
 .tap {display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%;min-height:52px;padding:12px 16px;border:1px solid #c9cedc;border-radius:10px;background:#fff;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
-.tap[aria-current="true"] {border-color:#294182;background:#eaeef8;font-weight:600}
-.due-badge {padding:2px 10px;border-radius:999px;background:#fff3cd;color:#7a5200;font-size:14px;font-weight:600}
-.problem-badge {padding:2px 10px;border-radius:999px;background:#fde8e8;color:#9b1c1c;font-size:14px;font-weight:600}
-.interval-form {display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:16px}
-.interval-form label {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:16px}
-.interval-form .required-mark {display:none} /* always has a number, and the * would sit inside the sentence */
-.interval-form small {flex-basis:100%;color:var(--muted)}
-.interval-form .button {min-height:44px}
-.interval-form input {width:80px;min-height:44px}
 .feedback.warning {background:#fff3cd;color:#7a5200}
-.checklist-type {margin:18px 0 8px;font-size:16px;text-transform:uppercase;letter-spacing:.04em;color:#5b6170}
-.checklist {list-style:none;margin:0;padding:0 16px}
-.checklist-type {padding:0 16px}
-.checklist-item {display:flex;flex-wrap:wrap;gap:4px 12px;padding:14px 4px;border-bottom:1px solid #e4e7ee;overflow-wrap:anywhere}
-.checklist-item small {flex-basis:100%}
 .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .result-choice {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex-basis:100%;margin:8px 0 0;padding:0;border:0;min-width:0}
 .result {position:relative;display:block;margin:0;cursor:pointer}
 .result input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
 .result span {display:flex;align-items:center;justify-content:center;min-height:48px;padding:6px;border:1px solid #c9cedc;border-radius:10px;background:#fff;font-size:16px;font-weight:600;text-align:center}
 .result span {flex-direction:column;height:100%}
-/* What the previous inspection found. A dashed edge, because it is a reminder and not yet a choice. */
-.last-result {display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;flex-basis:100%;margin-top:4px;color:#5b6170}
-.last-result .defect-flag {margin-left:0}
-.last-result p {flex-basis:100%;margin:0;color:#1f2433}
-.last-time span {border-style:dashed;border-width:2px}
-.last-time small {font-weight:400}
-.last-time.result-working span {border-color:#1e7a46}
-.last-time.result-defective span {border-color:#a06a00}
-.last-time.result-missing span {border-color:#9d2336}
-.last-time input:checked + span {border-style:solid}
 .result input:focus-visible + span {outline:3px solid #294182;outline-offset:2px}
-.result-working input:checked + span {background:#e3f4ea;border-color:#1e7a46;color:#1e5c37}
-.result-defective input:checked + span {background:#fff3cd;border-color:#a06a00;color:#7a5200}
-.result-missing input:checked + span {background:#ffedf0;border-color:#9d2336;color:#9d2336}
-.result-note {flex-basis:100%;font-weight:400}
-.result-note textarea {width:100%;min-height:44px;resize:vertical}
+.result-working input:checked + span {background:#1f7a4d;border-color:#1f7a4d;color:#fff}
+.result-defective input:checked + span {background:#b3261e;border-color:#b3261e;color:#fff}
+.result-missing input:checked + span {background:#8a4b08;border-color:#8a4b08;color:#fff}
 .checklist-item.missing {background:#ffedf0;border-left:4px solid #9d2336;padding-left:10px}
-.last-condition {flex-basis:100%;color:#5b6170}
-.defect-flag {margin-left:6px;padding:1px 8px;border-radius:999px;background:#ffedf0;color:#9d2336;font-weight:600}
-.submit-bar {position:sticky;bottom:0;padding:12px 16px;background:#fff;border-top:1px solid #e4e7ee}
 .submit-bar .button {width:100%;min-height:52px;justify-content:center;font-size:16px}
 .date-filter {display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;padding:16px}
 .date-filter input {min-height:44px}
@@ -54,35 +24,175 @@
 .history-item small {color:#5b6170}
 .result-badge {padding:2px 10px;border-radius:999px;font-weight:600}
 .result-badge.result-working {background:#e3f4ea;color:#1e5c37}
-.result-badge.result-defective {background:#fff3cd;color:#7a5200}
-.result-badge.result-missing {background:#ffedf0;color:#9d2336}
+.result-badge.result-defective {background:#fdeceb;color:#9b1c14}
+.result-badge.result-missing {background:#fff1dc;color:#804610}
 .changed-badge {padding:2px 10px;border-radius:999px;background:#294182;color:#fff;font-size:14px;font-weight:600}
 .recorded-result.changed {background:#f3f5fb;border-left:4px solid #294182;padding-left:10px}
 .recorded-note {color:#1f2433}
 .now-note {color:#7a5200;font-style:italic}
-/* Several rooms per row on a tablet or PC; one per row on a phone. */
-.room-list {grid-template-columns:repeat(auto-fill,minmax(220px,1fr));grid-auto-rows:1fr}
-.room-list li {display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line-strong);border-radius:10px;background:#fff}
-.room-list li:hover {border-color:var(--purple)}
-.room-list form {display:flex;flex:1}
-.room-list .room-choice {flex:1;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px;padding:14px 16px;border:0;border-radius:0}
-.room-list .room-choice:hover {background:var(--lavender)}
-.room-title strong {margin-right:6px;font-size:18px}
-.room-title .room-name {display:inline}
-.room-choice small {color:#5b6170}
-.room-badges {display:flex;flex-wrap:wrap;gap:6px;min-height:24px;margin-top:auto;padding-top:4px}
-.room-past {display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-top:1px solid var(--line);font-size:16px;color:var(--muted)}
-a.room-past {color:var(--purple);font-weight:600;text-decoration:none}
-a.room-past:hover {background:var(--lavender)}
-.room-list li.found {outline:3px solid #294182;outline-offset:3px}
-.room-list li.found .room-choice {background:#eaeef8}
-.room-search {display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:16px}
-.room-search label {margin:0;font-size:16px;font-weight:600}
-.room-search input {flex:1 1 120px;max-width:200px;min-height:44px}
-.room-search .button {min-height:44px}
-.room-search .feedback {flex-basis:100%;margin:0}
-.checklist-progress {margin:0;color:#5b6170;font-size:16px;font-weight:600}
 /* The note is for problems only: it opens when Defective or Missing is chosen, also after a reload or a refused submit. */
+
+/* One colour per result everywhere: green works, red is broken, brown cannot be found. */
+.result-text {font-weight:600}
+.result-text.result-working {color:#1c5a3b;font-weight:400}
+.result-text.result-defective {color:#9b1c14}
+.result-text.result-missing {color:#804610}
+.defect-flag {margin-left:6px;padding:1px 8px;border-radius:999px;background:#fdeceb;color:#9b1c14;font-weight:600}
+.last-condition {flex-basis:100%;color:#5b6170}
+.pad {margin:0;padding:16px 20px;color:var(--muted);font-size:16px}
+.back-link {display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--purple);font-size:16px;font-weight:600;text-decoration:none}
+
+/* Rooms to inspect: the next room on top, floors beside the rooms of one floor. */
+.inspect-head {align-items:end}
+.inspect-head p {margin:4px 0 0;color:var(--muted);font-size:16px}
+.text-button {min-height:32px;padding:0 4px;border:0;background:none;color:var(--purple);font:inherit;font-weight:600;cursor:pointer}
+.text-button:hover {text-decoration:underline}
+.room-search {display:flex;align-items:center;gap:10px}
+.room-search label {margin:0;font-size:16px;white-space:nowrap}
+.room-search input {width:120px;min-height:44px;font-size:16px}
+.room-search .button {min-height:44px}
+.next-room {display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:16px 20px;border-left:4px solid var(--purple)}
+.next-room p {flex:1 1 220px;margin:0;font-size:16px}
+.next-room .button {min-height:44px}
+.half-done {display:block;margin-top:2px;color:#804610;font-size:14px}
+.half-done[hidden] {display:none}
+.inspect-columns {display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;align-items:start;margin-top:20px}
+.inspect-floors {margin:0;padding:8px;max-height:calc(100vh - 120px);overflow:auto}
+.inspect-floors h2 {margin:8px 12px;font-size:16px}
+.inspect-floors ul,.due-rooms,.room-chips {margin:0;padding:0;list-style:none}
+.inspect-floors a {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0 12px;border-left:3px solid transparent;border-radius:6px;color:var(--ink);font-size:16px;font-weight:600;text-decoration:none}
+.inspect-floors a:hover {background:var(--canvas)}
+.inspect-floors a[aria-current] {border-left-color:var(--purple);background:var(--lavender)}
+.inspect-floors small {color:var(--muted);font-size:14px;font-weight:400;white-space:nowrap}
+.inspect-rooms {display:grid;gap:20px;min-width:0;scroll-margin-top:76px}
+.inspect-rooms .panel {margin:0}
+.inspect-rooms .panel-head small {color:var(--muted);font-size:14px}
+.due-rooms li {display:grid;grid-template-columns:72px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:60px;padding:8px 20px}
+.due-rooms li + li {border-top:1px solid var(--line)}
+.due-rooms strong {font-size:18px}
+.due-rooms span {font-size:16px}
+.due-rooms small {display:block;color:var(--muted);font-size:14px}
+.due-rooms small.problem-text {color:#9b1c14}
+.due-rooms small.half-done {color:#804610}
+.due-rooms small[hidden] {display:none}
+.due-rooms .button {min-height:44px}
+.room-chips {display:flex;flex-wrap:wrap;gap:8px;padding:16px 20px}
+.room-chips a {position:relative;display:grid;place-items:center;min-width:56px;min-height:44px;padding:0 10px;overflow:hidden;border:1px solid var(--line-strong);border-radius:8px;color:var(--ink);font-size:16px;font-weight:600;text-decoration:none}
+.room-chips a:hover {border-color:var(--purple);background:var(--lavender)}
+.room-chips .has-problem::after,.chip-key i {content:"";position:absolute;top:0;right:0;border:7px solid;border-color:#b3261e #b3261e transparent transparent}
+.chip-key {display:flex;align-items:center;gap:10px;margin:0;padding:12px 20px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+.chip-key i {position:static}
+.quiet-rooms {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 20px;padding:16px 20px}
+.quiet-rooms h2 {margin:0;font-size:16px}
+.quiet-rooms p {margin:0;color:var(--muted);font-size:16px}
+
+/* The checklist: one area after another, large answers, usual reasons one tap away. */
+.checklist-head {margin:0 0 16px}
+.checklist-head h1 {margin:0;font-size:28px}
+.checklist-head p {margin:2px 0 0;color:var(--muted);font-size:16px}
+.checklist-area {margin:0 0 12px}
+.checklist-area > summary {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:4px;list-style:none;cursor:pointer}
+.checklist-area > summary::-webkit-details-marker {display:none}
+.checklist-area > summary strong {display:block;font-size:18px}
+.checklist-area > summary small {color:var(--muted);font-size:16px}
+.checklist-area.done > summary small {color:#1c5a3b}
+.checklist-area > summary em {color:var(--purple);font-size:16px;font-style:normal;font-weight:600}
+.checklist-area[open] > summary em {display:none}
+.checklist {margin:0;padding:0;list-style:none}
+.checklist-item {display:grid;gap:4px;padding:16px;overflow-wrap:anywhere}
+.checklist-item + .checklist-item {border-top:1px solid var(--line)}
+.checklist-item > strong {font-size:18px}
+.asset-tag {color:var(--muted);font-size:14px}
+.repair-note {justify-self:start;padding:3px 10px;border-radius:6px;background:#ece6fa;color:#4a2f8a;font-size:14px;font-weight:600}
+.open-report {margin:4px 0;color:var(--red);font-size:16px;overflow-wrap:anywhere}
+.open-report span {color:var(--muted);font-size:14px}
+.last-result {display:flex;flex-wrap:wrap;gap:2px 10px;color:var(--muted);font-size:14px}
+.last-result p {flex-basis:100%;margin:0;color:var(--ink)}
+.result-note {margin-top:12px}
+.result-note > p {display:flex;justify-content:space-between;gap:12px;margin:0 0 8px;font-size:16px}
+.result-note small {color:var(--muted);font-size:16px}
+.result-note textarea {width:100%;min-height:52px;margin-top:8px;font-size:16px;resize:vertical}
+.reasons {display:flex;flex-wrap:wrap;gap:8px}
+.reasons[hidden],.result-note textarea[hidden] {display:none}
+.reasons button {min-height:44px;padding:0 16px;border:1px solid var(--line-strong);border-radius:999px;background:#fff;color:var(--ink);font:inherit;font-size:16px;cursor:pointer}
+.reasons button[aria-pressed=true] {border:2px solid var(--purple);background:var(--lavender);font-weight:600}
 .checklist-item:not(:has(.result-defective input:checked, .result-missing input:checked)) .result-note {display:none}
-.inspection-main > .button {margin-bottom:14px}
-@media(max-width:600px){.room-search label {flex:1 0 100%}.room-search input {flex:1;min-width:0}}
+.checklist-item:has(.result-missing input:checked) [data-defective],.checklist-item:not(:has(.result-missing input:checked)) [data-missing] {display:none}
+.add-found {display:flex;justify-content:center;min-height:52px;margin:4px 0 20px;font-size:16px}
+.submit-bar {position:sticky;bottom:0;z-index:2;margin:0 -4px;padding:12px 4px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--canvas)}
+.checklist-progress {margin:0 0 8px;color:var(--muted);font-size:16px;text-align:center}
+
+/* Adding an asset found in the room. */
+.find-type,.add-form label:not(.add-source label) {display:grid;gap:6px;margin:0 0 18px;font-size:16px;font-weight:600}
+.find-type input,.add-form input:not([type=radio]),.add-form select {min-height:52px;font-size:16px}
+.inspection-main section > h2 {margin:18px 0 10px;font-size:18px}
+.add-list {margin:0;padding:0;list-style:none}
+.add-list li {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:8px 16px}
+.add-list li[hidden] {display:none}
+.add-list li + li {border-top:1px solid var(--line)}
+.add-list span {font-size:16px}
+.add-list span small {display:block;color:var(--muted);font-size:14px}
+.add-list em i {margin-right:6px}
+.add-list em {color:#1c5a3b;font-size:16px;font-style:normal;font-weight:600}
+.add-list .button {min-height:48px;font-size:16px}
+.add-form fieldset,.add-form [role=radiogroup] {display:grid;gap:10px;margin:0 0 20px;padding:0;border:0}
+.add-form legend {margin:0 0 10px;padding:0;border:0;color:var(--ink);font-size:16px;font-weight:600}
+.add-source label {position:relative;display:block;margin:0;cursor:pointer}
+.add-source label[hidden] {display:none}
+.add-source input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
+.add-source label > span {display:block;min-height:56px;padding:15px 16px;border:1px solid var(--line-strong);border-radius:10px;background:#fff;font-size:16px;font-weight:400}
+.add-source label > span small {display:block;color:var(--muted);font-size:14px}
+.add-source input:checked + span {border:2px solid var(--purple);background:var(--lavender);font-weight:600}
+.add-source input:focus-visible + span {outline:3px solid var(--purple);outline-offset:2px}
+.add-form small {color:var(--muted);font-size:14px;font-weight:400}
+.add-from[hidden],.add-new[hidden] {display:none}
+.add-note {margin:0 0 12px;padding:14px 16px;border-radius:10px;background:var(--lavender);font-size:16px}
+.added-done {padding:48px 0 24px;text-align:center}
+.added-done > i {display:grid;place-items:center;width:84px;height:84px;margin:0 auto 20px;border-radius:50%;background:#1f7a4d;color:#fff;font-size:34px}
+.added-done h1 {margin:0;font-size:28px}
+.added-done p {margin:4px 0 0;color:var(--muted);font-size:16px}
+.added-actions {display:grid;gap:10px}
+.correct-form {display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 18px}
+.correct-form .button {min-height:44px}
+.correct-form small {color:var(--muted);font-size:14px}
+@media(max-width:900px) {
+  .inspect-columns {grid-template-columns:minmax(0,1fr)}
+  /* Floors in one row that scrolls sideways, so the rooms of the chosen floor are right below. */
+  .inspect-floors {max-height:none;padding:8px}
+  .inspect-floors h2 {display:none}
+  .inspect-floors ul {display:flex;gap:6px;overflow-x:auto}
+  .inspect-floors a {flex-direction:column;align-items:flex-start;justify-content:center;gap:0;min-height:56px;border-left:0;white-space:nowrap}
+  .inspect-floors a[aria-current] {box-shadow:inset 0 -3px var(--purple)}
+}
+@media(max-width:600px) {
+  .inspect-head,.room-search {width:100%}
+  .room-search input {flex:1;width:auto;min-width:0}
+  .next-room form,.next-room .button {width:100%}
+  .next-room .button {justify-content:center;min-height:52px}
+  .due-rooms li {grid-template-columns:52px minmax(0,1fr) auto;padding:8px 14px}
+}
+/* The asset whose label was just scanned. */
+.checklist-item.scanned {box-shadow:inset 4px 0 0 var(--purple)}
+
+/* Who inspects which floor. */
+.rounds fieldset {display:grid;grid-template-columns:140px minmax(0,1fr);align-items:center;gap:12px;margin:0;padding:12px 20px;border:0;border-bottom:1px solid var(--line)}
+.rounds legend {float:left;color:var(--ink);margin:0;padding:0;border:0;font-size:16px;font-weight:600}
+.round-people {display:flex;flex-wrap:wrap;gap:8px}
+.round-people label {display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:0;padding:0 14px;border:1px solid var(--line-strong);border-radius:8px;font-size:16px;font-weight:500;cursor:pointer}
+.round-people input {width:18px;height:18px;margin:0;accent-color:var(--purple)}
+.round-people label:has(:checked) {border-color:var(--purple);background:var(--lavender)}
+.round-people label:has(:focus-visible) {outline:2px solid var(--purple);outline-offset:2px}
+.rounds-save {display:flex;justify-content:flex-end;gap:10px;padding:16px 20px}
+@media(max-width:767px) {.rounds fieldset {grid-template-columns:minmax(0,1fr)} .rounds-save .button {flex:1;justify-content:center;min-height:48px}}
+
+/* A photo of what is wrong. */
+.result-photo {display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:10px}
+.result-photo[hidden],.result-photo a[hidden] {display:none}
+.result-photo label.button {min-height:44px;margin:0;cursor:pointer}
+.result-photo label.button:focus-within {outline:3px solid var(--purple);outline-offset:2px}
+.result-photo img,.recorded-result .problem-photo img {display:block;border-radius:8px;object-fit:cover}
+.result-photo small {font-size:14px}
+.signatures {display:none}
+@media print {.signatures {display:flex;gap:40px;margin-top:60px} .signatures p {flex:1;padding-top:8px;border-top:1px solid #000}}
+.result-badge {justify-self:start}
+@media print {.correct-form {display:none}}

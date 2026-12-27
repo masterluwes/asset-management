@@ -87,7 +87,9 @@ class HamsAssetRecordTest extends TestCase
 
     private function version(): string
     {
-        preg_match('/name="version" value="([^"]*)"/', $this->get("/asset-registry/$this->asset")->getContent(), $match);
+        // The Move page has it; a retired asset cannot move, and its page has it in the Reinstate form.
+        $page = $this->get("/asset-registry/$this->asset/move");
+        preg_match('/name="version" value="([^"]*)"/', ($page->isRedirect() ? $this->get("/asset-registry/$this->asset") : $page)->getContent(), $match);
 
         return html_entity_decode($match[1]);
     }
@@ -104,7 +106,8 @@ class HamsAssetRecordTest extends TestCase
     {
         $this->member();
         $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('MNL-01-00001')->assertSee('History')
-            ->assertSee('Edit details')->assertSee('Retire asset')->assertSee('Move to another room');
+            ->assertSee('Edit details')->assertSee('Retire asset')->assertSee(route('hams.assets.move.form', $this->asset), false);
+        $this->get("/asset-registry/$this->asset/move")->assertOk()->assertSee('Move to another room')->assertSee('Floor 3 · Room 301')->assertSee('Move asset');
         $this->get("/asset-registry/$this->asset/edit")->assertOk()->assertSee('The tag never changes.')->assertSee('MNL-01-00001');
         $this->get("/asset-registry/$this->asset/retire")->assertOk()->assertSee('Broken beyond repair');
         $this->get('/asset-registry')->assertSee(route('hams.assets.show', $this->asset), false);
@@ -114,7 +117,8 @@ class HamsAssetRecordTest extends TestCase
     {
         // Staff without "Manage assets" may open the asset page (TI2-185) but not change it.
         $this->member('Staff');
-        $this->get("/asset-registry/$this->asset")->assertOk()->assertDontSee('Edit details')->assertDontSee('Move to another room');
+        $this->get("/asset-registry/$this->asset")->assertOk()->assertDontSee('Edit details')->assertDontSee("/asset-registry/$this->asset/move");
+        $this->get("/asset-registry/$this->asset/move")->assertForbidden();
         $this->get("/asset-registry/$this->asset/edit")->assertForbidden();
         $this->post("/asset-registry/$this->asset/move", ['room_id' => $this->room302, 'version' => 'x'])->assertForbidden();
         // TI2-26: the list links the tag for everyone who can open the asset page.
@@ -153,6 +157,7 @@ class HamsAssetRecordTest extends TestCase
         $this->get('/asset-registry/999999')->assertNotFound();
         $this->assertCount(0, $securityLog->getRecords());
         $this->get("/asset-registry/$theirAsset")->assertNotFound();
+        $this->get("/asset-registry/$theirAsset/move")->assertNotFound();
         $this->patch("/asset-registry/$theirAsset", ['notes' => 'x'])->assertSessionHasErrors();
         $this->post("/asset-registry/$this->asset/move", ['room_id' => $theirRoom, 'version' => $this->version()])
             ->assertSessionHasErrors(['room_id' => 'Choose a room of this property.']);
@@ -245,8 +250,11 @@ class HamsAssetRecordTest extends TestCase
         $this->get('/asset-registry')->assertDontSee('MNL-01-00001');
         $this->get('/room-assets')->assertDontSee('MNL-01-00001');
         $this->get('/asset-registry?status='.$this->retired)->assertSee('MNL-01-00001');
-        $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('Reinstate asset')->assertDontSee('Edit details');
+        // It goes back to the status it had, and the page names that status before and after saving.
+        $this->get("/asset-registry/$this->asset")->assertOk()->assertSee('Reinstate asset')->assertSee('Its status will be In storage.')
+            ->assertDontSee('back in use')->assertDontSee('Edit details');
         $this->get("/asset-registry/$this->asset/edit")->assertRedirect("/asset-registry/$this->asset");
+        $this->get("/asset-registry/$this->asset/move")->assertRedirect("/asset-registry/$this->asset");
         $this->patch("/asset-registry/$this->asset", $this->edit(['notes' => 'x', 'status_id' => $this->inUse]))->assertSessionHasErrors('asset');
         $this->post("/asset-registry/$this->asset/move", ['room_id' => $this->room302, 'version' => $this->version()])->assertSessionHasErrors('asset');
 
@@ -256,7 +264,7 @@ class HamsAssetRecordTest extends TestCase
         $this->member();
         $this->post("/asset-registry/$this->asset/reinstate", ['room_id' => $this->room302, 'version' => $this->version()])->assertSessionHasErrors('reason');
         $this->post("/asset-registry/$this->asset/reinstate", ['room_id' => $this->room302, 'reason' => 'Retired by mistake', 'version' => $this->version()])
-            ->assertSessionHas('success', 'Asset reinstated.');
+            ->assertSessionHas('success', 'Asset reinstated. Its status is now In storage.');
         $this->assertDatabaseHas('assets', ['id' => $this->asset, 'status_id' => $this->storage, 'location_id' => $this->room302, 'asset_tag' => 'MNL-01-00001']);
         $this->assertDatabaseHas('hams_asset_history', ['asset_id' => $this->asset, 'action' => 'reinstated', 'reason' => 'Retired by mistake']);
         $this->get('/room-assets?room='.$this->room302)->assertSee('MNL-01-00001');

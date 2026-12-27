@@ -1,193 +1,94 @@
-{{-- The dashboard of a Property Admin, Staff or Maintenance Personnel account: every figure comes from BuildPropertyDashboardAction. --}}
+{{-- The dashboard of a Property Admin, Staff or Maintenance Personnel account; the figures come from BuildPropertyDashboardAction. --}}
+@extends('hams.assets.layout')
 @php
-    $statusTone = fn ($status, $index) => $status->archived ? 'red' : ($status->pending ? 'blue' : (! $status->deployable ? 'amber' : ($index === 0 ? 'teal' : 'mint')));
-    // Links only to what the Property Admin role may do (TI2-179).
     $user = auth()->user();
     $canInspect = $user->hamsCan('inspect_rooms');
-    $canRegister = $user->hamsCan('manage_assets');
+    $canManage = $user->hamsCan('manage_assets');
     $isPropertyAdmin = $user->hamsRole() === 'property';
+    $repairs = $user->hasHamsAccess(['maintenance']);
     // Property Admins have the registry; everyone else has the same list of the assets placed in rooms.
-    $assetList = $isPropertyAdmin ? 'hams.assets.index' : 'hams.assets.rooms';
+    $list = fn (string $state) => route($isPropertyAdmin ? 'hams.assets.index' : 'hams.assets.rooms', ['state' => $state]);
     $showDue = $isPropertyAdmin || $canInspect;
-    $showRepairs = $user->hasHamsAccess(['maintenance']);
-    $showActivity = $user->hasHamsAccess(['property', 'staff']);
-    $place = fn ($asset) => $asset->room ? collect([trans('hams/dashboard.room').' '.$asset->room, $asset->floor])->filter()->implode(' · ') : trans('hams/dashboard.no_place');
-    $activityIcon = ['inspected' => 'clipboard-check', 'registered' => 'plus', 'retired' => 'archive', 'moved' => 'exchange-alt', 'file_added' => 'paperclip'];
+    $floorName = fn ($name) => ctype_digit((string) $name) ? trans('hams/assets.floor_label', ['floor' => $name]) : $name;
+    $inRepair = $dashboard['repair']->count() + $dashboard['fixed']->count();
+    $oldest = fn ($assets) => $assets->pluck('since')->filter()->min();
+    $rows = \App\Actions\Hams\BuildPropertyDashboardAction::LIST_SIZE;
+    $unchecked = $canManage ? \App\Http\Controllers\HamsFoundAssetController::unchecked((int) request()->attributes->get('hamsCompanyIds')[0])->count() : 0;
+    $new = $activity->where('isNew', true)->count();
 @endphp
-<div class="property-dashboard">
-    <div class="dash-intro">
-        <p>{{ trans('hams/dashboard.intro', ['date' => \App\Helpers\HamsTime::local(now())->format('l, F j'), 'property' => $dashboard['property']->name]) }}</p>
-        <div class="dash-actions">
-            @unless ($isPropertyAdmin)<a class="button{{ $canInspect || $canRegister ? '' : ' primary' }}" href="{{ route($assetList) }}"><i class="fas fa-search" aria-hidden="true"></i>{{ trans('hams/dashboard.find_asset') }}</a>@endunless
-            @if ($canInspect)<a class="button{{ $canRegister ? '' : ' primary' }}" href="{{ route('hams.inspections.index') }}"><i class="fas fa-clipboard-check" aria-hidden="true"></i>{{ trans('hams/dashboard.inspect_room') }}</a>@endif
-            @if ($canRegister)<a class="button primary" href="{{ route('hams.assets.create') }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ trans('hams/dashboard.register_asset') }}</a>@endif
+@section('title', trans('hams/dashboard.title'))
+@section('subtitle', trans('hams/dashboard.intro', ['date' => \App\Helpers\HamsTime::local(now())->format('l, F j'), 'property' => $dashboard['property']->name]))
+@push('head')
+    <link rel="stylesheet" href="{{ asset('hams/registry.css') }}?v={{ filemtime(public_path('hams/registry.css')) }}">
+    <link rel="stylesheet" href="{{ asset('hams/dashboard.css') }}?v={{ filemtime(public_path('hams/dashboard.css')) }}">
+    <script defer src="{{ asset('hams/asset-list.js') }}?v={{ filemtime(public_path('hams/asset-list.js')) }}"></script>
+@endpush
+@section('actions')
+    @if ($canManage)
+        <a class="button primary" href="{{ route('hams.assets.create') }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ trans('hams/dashboard.register_asset') }}</a>
+    @elseif ($canInspect)
+        <a class="button" href="{{ route('hams.inspections.index') }}"><i class="fas fa-clipboard-check" aria-hidden="true"></i>{{ trans('hams/dashboard.inspect_room') }}</a>
+    @endif
+@endsection
+@section('page')
+    @if ($errors->any())<p class="feedback error" role="alert">{{ $errors->first() }}</p>@endif
+    <div class="property-dashboard">
+    @include('hams.partials.setup-steps', ['step' => null])
+    @if ($unchecked)
+        <p class="feedback warning added-notice">{{ trans_choice('hams/assets.added_waiting', $unchecked, ['count' => $unchecked]) }} <a href="{{ route('hams.assets.added') }}">{{ trans('hams/assets.added_check') }}</a></p>
+    @endif
+
+    <ul class="day-tiles">
+        <li><a href="{{ $list('send') }}"><b @class(['bad' => $dashboard['send']->isNotEmpty()])>{{ number_format($dashboard['send']->count()) }}</b>
+            <span><strong>{{ trans('hams/repairs.states.send') }}</strong><small>{{ ($at = $oldest($dashboard['send'])) ? trans('hams/dashboard.oldest_waiting', ['days' => lcfirst(\App\Helpers\HamsRepairs::days($at))]) : trans('hams/dashboard.none_waiting') }}</small></span></a></li>
+        <li><a href="{{ $list('missing') }}"><b @class(['bad' => $dashboard['missing']->isNotEmpty()])>{{ number_format($dashboard['missing']->count()) }}</b>
+            <span><strong>{{ trans('hams/dashboard.missing') }}</strong><small>{{ trans($dashboard['missing']->isEmpty() ? 'hams/dashboard.all_found' : ($canManage ? 'hams/dashboard.missing_hint' : 'hams/dashboard.missing_look')) }}</small></span></a></li>
+        @if ($showDue)
+            <li><a @if ($canInspect) href="{{ route('hams.inspections.index') }}" @endif><b @class(['warn' => $dashboard['overdueCount'] > 0])>{{ number_format($dashboard['overdueCount']) }}</b>
+                <span><strong>{{ trans('hams/dashboard.rooms_overdue') }}</strong><small>{{ $dashboard['neverCount'] ? trans('hams/dashboard.more_never', ['count' => number_format($dashboard['neverCount'])]) : trans('hams/dashboard.none_never') }}</small></span></a></li>
+        @endif
+        <li><a href="{{ $list('repair') }}"><b>{{ number_format($inRepair) }}</b>
+            <span><strong>{{ trans('hams/dashboard.in_repair') }}</strong><small>{{ $dashboard['fixed']->isNotEmpty() ? trans('hams/dashboard.fixed_count', ['count' => $dashboard['fixed']->count()]) : (($at = $oldest($dashboard['repair'])) ? trans('hams/dashboard.oldest_since', ['date' => \App\Helpers\HamsTime::date($at)]) : trans('hams/dashboard.nothing_in_repair')) }}</small></span></a></li>
+        @unless ($showDue)
+            <li><a href="{{ route('hams.locations.index') }}"><b>{{ number_format($dashboard['roomCount']) }}</b><span><strong>{{ trans('hams/dashboard.rooms') }}</strong><small>{{ trans('hams/dashboard.rooms_hint') }}</small></span></a></li>
+        @endunless
+    </ul>
+
+    <nav class="asset-tabs" aria-label="{{ trans('hams/dashboard.title') }}">
+        @foreach ($tabs as $name)
+            <a href="{{ route('hams.workspace', $name === 'action' ? [] : ['show' => $name]) }}" @if ($tab === $name) aria-current="page" @endif>{{ trans('hams/dashboard.tabs.'.$name) }}@if ($name === 'activity' && $new && $tab !== 'activity')<span class="filter-count">{{ $new }}<span class="sr-only"> {{ trans('hams/dashboard.new') }}</span></span>@endif</a>
+        @endforeach
+    </nav>
+
+    @if ($tab === 'rooms')
+        @include('hams.dashboard.rooms')
+    @elseif ($tab === 'activity')
+        @include('hams.dashboard.activity')
+    @else
+        <div class="day-columns">
+            <div class="day-main">
+                @if ($canInspect && ! $isPropertyAdmin)
+                    @if ($room = $dashboard['dueRooms']->first())
+                        <section class="panel day-next">
+                            <p><strong>{{ trans('hams/inspections.next_room', ['room' => $room->hams_room_number]) }}</strong> {{ $room->last_inspected_at ? ($room->days_overdue ? trans_choice('hams/inspections.days_overdue', $room->days_overdue, ['count' => $room->days_overdue]) : trans('hams/inspections.due_today')) : trans('hams/inspections.never_inspected') }}.</p>
+                            <form method="POST" action="{{ route('hams.inspections.open', $room->id) }}" data-busy="{{ trans('hams.form_wait') }}">@csrf<button class="button primary">{{ trans('hams/inspections.inspect_room', ['room' => $room->hams_room_number]) }}</button></form>
+                        </section>
+                    @endif
+                    @include('hams.dashboard.due', ['mine' => $dashboard['myFloors']->isNotEmpty()])
+                @endif
+                @if ($repairs)@include('hams.dashboard.repairs')@endif
+                @if ($canManage)
+                    @if ($dashboard['fixed']->isNotEmpty())@include('hams.dashboard.fixed')@endif
+                    @include('hams.dashboard.send')
+                @endif
+            </div>
+            <div class="day-side">
+                @unless ($canManage)@include('hams.dashboard.assets', ['state' => 'send', 'title' => trans('hams/repairs.states.send'), 'none' => trans('hams/dashboard.none_waiting')])@endunless
+                @include('hams.dashboard.assets', ['state' => 'missing', 'title' => trans('hams/dashboard.missing'), 'none' => trans('hams/dashboard.all_found')])
+                @if ($showDue && ($isPropertyAdmin || ! $canInspect))@include('hams.dashboard.due', ['mine' => false])@endif
+            </div>
         </div>
+    @endif
     </div>
-
-    <section class="dash-kpis">
-        <a class="dash-kpi" href="{{ route($assetList) }}">
-            <span class="dash-kpi-top"><span class="dash-icon teal"><i class="fas fa-cube" aria-hidden="true"></i></span>{{ trans('hams/dashboard.assets') }}</span>
-            <strong>{{ number_format($dashboard['assetCount']) }}</strong>
-            <small>@if (! $isPropertyAdmin){{ trans('hams/dashboard.assets_in_rooms') }}@elseif ($dashboard['assetsThisMonth'])<span class="good">{{ trans('hams/dashboard.assets_this_month', ['count' => number_format($dashboard['assetsThisMonth'])]) }}</span>@else{{ trans('hams/dashboard.assets_this_month', ['count' => 0]) }}@endif</small>
-        </a>
-        @if ($showDue)
-        <a class="dash-kpi" @if ($canInspect) href="{{ route('hams.inspections.index', ['due' => 1]).'#rooms-due' }}" @endif>
-            <span class="dash-kpi-top"><span class="dash-icon amber"><i class="fas fa-door-closed" aria-hidden="true"></i></span>{{ trans('hams/dashboard.rooms_due') }}</span>
-            <strong>{{ number_format($dashboard['dueCount']) }}</strong>
-            <small>@if ($dashboard['overdueCount'])<span class="warn">{{ trans('hams/dashboard.overdue', ['count' => $dashboard['overdueCount']]) }}</span> · @endif{{ trans('hams/dashboard.rooms_total', ['count' => number_format($dashboard['roomCount'])]) }}</small>
-        </a>
-        @else
-        <a class="dash-kpi" href="{{ route('hams.locations.index') }}">
-            <span class="dash-kpi-top"><span class="dash-icon amber"><i class="fas fa-door-closed" aria-hidden="true"></i></span>{{ trans('hams/dashboard.rooms') }}</span>
-            <strong>{{ number_format($dashboard['roomCount']) }}</strong>
-            <small>{{ trans('hams/dashboard.rooms_hint') }}</small>
-        </a>
-        @endif
-        <a class="dash-kpi" href="{{ route($assetList, ['condition' => 'open_defects']) }}">
-            <span class="dash-kpi-top"><span class="dash-icon red"><i class="fas fa-flag" aria-hidden="true"></i></span>{{ trans('hams/dashboard.open_defects') }}</span>
-            <strong>{{ number_format($dashboard['defectCount']) }}</strong>
-            <small>@if ($dashboard['oldestDefectAt'])<span class="bad">{{ trans('hams/dashboard.oldest_defect', ['age' => \Illuminate\Support\Carbon::parse($dashboard['oldestDefectAt'])->diffForHumans(null, true)]) }}</span>@else{{ trans('hams/dashboard.no_defects') }}@endif</small>
-        </a>
-        <a class="dash-kpi" href="{{ route($assetList, array_filter(['status' => $dashboard['inRepairStatusId']])) }}">
-            <span class="dash-kpi-top"><span class="dash-icon blue"><i class="fas fa-wrench" aria-hidden="true"></i></span>{{ trans('hams/dashboard.in_repair') }}</span>
-            <strong>{{ number_format($dashboard['inRepairCount']) }}</strong>
-            <small>{{ trans('hams/dashboard.in_repair_hint') }}</small>
-        </a>
-    </section>
-
-    <section class="dash-grid">
-        <div class="dash-stack">
-        @if ($showRepairs)
-        <div class="panel" id="repairs">
-            <header class="panel-head">
-                <h2>{{ trans('hams/dashboard.repair_title') }}</h2>
-                @if ($dashboard['inRepairCount'])<a class="button small" href="{{ route($assetList, array_filter(['status' => $dashboard['inRepairStatusId']])) }}">{{ trans('hams/dashboard.view_all') }}</a>@endif
-            </header>
-            @if ($dashboard['repairAssets']->isEmpty())
-                <div class="empty"><strong>{{ trans('hams/dashboard.no_repairs') }}</strong><p>{{ trans('hams/dashboard.no_repairs_hint') }}</p></div>
-            @else
-                <table class="sample-table">
-                    <thead><tr>
-                        <th scope="col">{{ trans('hams/dashboard.asset') }}</th>
-                        <th scope="col">{{ trans('hams/dashboard.room') }}</th>
-                        <th scope="col"><span class="sr-only">{{ trans('hams/dashboard.open_asset') }}</span></th>
-                    </tr></thead>
-                    <tbody>
-                        @foreach ($dashboard['repairAssets'] as $asset)
-                            <tr>
-                                <td data-label="{{ trans('hams/dashboard.asset') }}"><b>{{ $asset->name ?: $asset->model }}</b><small>{{ $asset->asset_tag }}</small></td>
-                                <td data-label="{{ trans('hams/dashboard.room') }}">{{ $place($asset) }}</td>
-                                <td class="actions-cell"><a class="button small" href="{{ route('hams.assets.show', $asset->id) }}" aria-label="{{ trans('hams/dashboard.open_asset') }} {{ $asset->asset_tag }}">{{ trans('hams/dashboard.open_asset') }}</a></td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            @endif
-        </div>
-        @endif
-        @if ($showDue)
-        <div class="panel">
-            <header class="panel-head">
-                <h2>{{ trans('hams/dashboard.due_title') }}</h2>
-                @if ($canInspect)<a class="button small" href="{{ route('hams.inspections.index', ['due' => 1]).'#rooms-due' }}">{{ trans('hams/dashboard.view_all') }}</a>@endif
-            </header>
-            @if ($dashboard['roomCount'] === 0)
-                <div class="empty"><strong>{{ trans('hams/dashboard.no_rooms') }}</strong>@if (auth()->user()->hamsCan('manage_rooms'))<a class="button primary" href="{{ route('hams.locations.index') }}">{{ trans('hams/dashboard.add_rooms') }}</a>@endif</div>
-            @elseif ($dashboard['dueRooms']->isEmpty())
-                <div class="empty"><strong>{{ trans('hams/dashboard.no_rooms_due') }}</strong></div>
-            @else
-                <table class="sample-table">
-                    <thead><tr>
-                        <th scope="col">{{ trans('hams/dashboard.room') }}</th>
-                        <th scope="col">{{ trans('hams/dashboard.last_inspected') }}</th>
-                        <th scope="col">{{ trans('hams/dashboard.status') }}</th>
-                        <th scope="col"><span class="sr-only">{{ trans('hams/dashboard.inspect') }}</span></th>
-                    </tr></thead>
-                    <tbody>
-                        @foreach ($dashboard['dueRooms'] as $room)
-                            <tr>
-                                <td data-label="{{ trans('hams/dashboard.room') }}"><b>{{ trans('hams/dashboard.room') }} {{ $room->hams_room_number }}</b><small>{{ collect([$room->floor, $room->name === $room->hams_room_number ? null : $room->name])->filter()->implode(' · ') }}</small></td>
-                                <td data-label="{{ trans('hams/dashboard.last_inspected') }}">{{ $room->last_inspected_at?->diffForHumans() ?? trans('hams/dashboard.never') }}</td>
-                                <td data-label="{{ trans('hams/dashboard.status') }}">
-                                    <span class="dash-pill {{ $room->last_inspected_at ? 'red' : 'amber' }}">{{ $room->last_inspected_at ? trans('hams/dashboard.status_overdue') : trans('hams/dashboard.not_inspected') }}</span>
-                                </td>
-                                {{-- Opening a checklist is a POST, as on the room list. --}}
-                                <td class="actions-cell">@if ($canInspect)<form method="POST" action="{{ route('hams.inspections.open', $room->id) }}" data-busy="{{ trans('hams.form_wait') }}">@csrf<button class="button small"><i class="fas fa-clipboard-check" aria-hidden="true"></i>{{ trans('hams/dashboard.inspect') }}<span class="sr-only"> {{ $room->hams_room_number }}</span></button></form>@endif</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            @endif
-        </div>
-        @endif
-        </div>
-
-        <div class="dash-stack">
-            <div class="panel">
-                <header class="panel-head"><h2>{{ trans('hams/dashboard.condition_title') }}</h2></header>
-                @if ($dashboard['statuses']->isEmpty())
-                    <div class="empty"><strong>{{ trans('hams/dashboard.no_assets') }}</strong></div>
-                @else
-                    <div class="dash-condition">
-                        <div class="dash-bar" aria-hidden="true">
-                            @foreach ($dashboard['statuses'] as $status)
-                                <i class="{{ $statusTone($status, $loop->index) }}" style="flex: {{ $status->total }}"></i>
-                            @endforeach
-                        </div>
-                        <ul class="dash-legend">
-                            @foreach ($dashboard['statuses'] as $status)
-                                <li><i class="{{ $statusTone($status, $loop->index) }}"></i>{{ $status->name }}<b>{{ number_format($status->total) }}</b></li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-            </div>
-            @if ($showRepairs)
-            <div class="panel" id="defects">
-                <header class="panel-head">
-                    <h2>{{ trans('hams/dashboard.defects_title') }}</h2>
-                    @if ($dashboard['defectCount'])<a class="button small" href="{{ route($assetList, ['condition' => 'open_defects']) }}">{{ trans('hams/dashboard.view_all') }}</a>@endif
-                </header>
-                @if ($dashboard['defectAssets']->isEmpty())
-                    <div class="empty"><strong>{{ trans('hams/dashboard.no_defects_title') }}</strong><p>{{ trans('hams/dashboard.no_defects_hint') }}</p></div>
-                @else
-                    <ul class="dash-feed">
-                        @foreach ($dashboard['defectAssets'] as $asset)
-                            <li>
-                                <span class="dash-icon red"><i class="fas fa-flag" aria-hidden="true"></i></span>
-                                <div>
-                                    <p><a href="{{ route('hams.assets.show', $asset->id) }}">{{ $asset->name ?: $asset->model }}</a> · {{ trans('hams/inspections.results.'.$asset->condition) }}</p>
-                                    <small>{{ $place($asset) }} · {{ \Illuminate\Support\Carbon::parse($asset->found_at)->diffForHumans() }}</small>
-                                </div>
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
-            </div>
-            @endif
-            @if ($showActivity)
-            <div class="panel">
-                <header class="panel-head">
-                    <h2>{{ trans('hams/dashboard.activity_title') }}</h2>
-                    <a class="button small" href="{{ route('hams.history.index') }}">{{ trans('hams/dashboard.history') }}</a>
-                </header>
-                @if ($dashboard['activity']->isEmpty())
-                    <div class="empty"><strong>{{ trans('hams/dashboard.no_activity') }}</strong></div>
-                @else
-                    <ul class="dash-feed">
-                        @foreach ($dashboard['activity'] as $item)
-                            <li>
-                                <span class="dash-icon {{ $item->action === 'inspected' ? 'teal' : ($item->action === 'retired' ? 'red' : 'blue') }}"><i class="fas fa-{{ $activityIcon[$item->action] ?? 'pen' }}" aria-hidden="true"></i></span>
-                                <div>
-                                    <p>{{ trans('hams/dashboard.activity.'.$item->action, ['name' => $item->actor_name, 'subject' => $item->subject]) }}</p>
-                                    <small>{{ \Illuminate\Support\Carbon::parse($item->created_at)->diffForHumans() }}</small>
-                                </div>
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
-            </div>
-            @endif
-        </div>
-    </section>
-</div>
+    @if ($tab === 'action' && $canManage && $dashboard['send']->isNotEmpty())@include('hams.assets.ticked-bar')@endif
+@stop

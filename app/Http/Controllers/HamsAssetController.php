@@ -3,6 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Enums\FileStorage;
+use App\Helpers\HamsCatalog;
+use App\Helpers\HamsPhotos;
+use App\Helpers\HamsRepairs;
+use App\Helpers\HamsRoomContents;
+use App\Helpers\HamsRoomTypes;
 use App\Helpers\HamsTime;
 use App\Http\Traits\ResolvesHamsProperty;
 use App\Models\Asset;
@@ -10,9 +15,12 @@ use App\Models\CustomFieldset;
 use App\Models\Statuslabel;
 use App\Models\User;
 use App\Notifications\HamsModelRequestNotification;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -48,11 +56,26 @@ class HamsAssetController extends Controller
         }
         $rooms = DB::table('locations')->where('company_id', $property)->whereNotNull('hams_type')->whereNull('deleted_at');
 
+        $room = is_numeric($request->query('room')) ? (clone $rooms)->where('hams_type', 'room')->where('id', $request->integer('room'))
+            ->first(['id', 'hams_room_number', 'hams_room_class_id']) : null;
+
+        // "Add" on a room's page arrives with the room and the asset chosen; anything typed before wins.
+        if (! $request->session()->hasOldInput() && $request->hasAny(['room', 'model'])) {
+            $this->logOtherPropertyLocation($property, $request->query('room'));
+            $model = HamsCatalog::models($property)->where('models.id', $request->integer('model'))->first(['models.id', 'models.category_id']);
+            $request->session()->now('_old_input', array_filter(['room_ids' => $room ? [(string) $room->id] : null, 'model_id' => $model ? (string) $model->id : null,
+                'category_id' => $model ? (string) $model->category_id : null, 'area' => $request->query('area'),
+                'department_id' => $model ? (string) (HamsCatalog::departments($property)[$model->category_id]->id ?? '') : null]));
+        }
+
         return view('hams.assets.create', [
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
+            // Room first: with a room chosen, the page starts with what that room usually has.
+            'room' => $room,
+            'usual' => $room ? HamsRoomContents::of($property, collect([$room]))[$room->id]->where('wanted', '>', 0)->values() : collect(),
             'nextNumbers' => $this->lastNumbers($property),
             'suppliers' => self::supplierNames($property),
-            ...self::modelChoices(),
+            ...self::modelChoices($property),
             'floors' => (clone $rooms)->where('hams_type', 'floor')->orderBy('hams_sort_order')->orderBy('name')->get(['id', 'name']),
             'rooms' => $rooms->where('hams_type', 'room')->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key')
                 ->get(['id', 'parent_id', 'hams_room_number', 'name', 'hams_out_of_service']),
@@ -67,9 +90,9 @@ class HamsAssetController extends Controller
      *
      * @return array{categories: \Illuminate\Support\Collection, models: \Illuminate\Support\Collection, specSets: array<int, \Illuminate\Support\Collection>}
      */
-    public static function modelChoices(): array
+    public static function modelChoices(int $property): array
     {
-        $models = self::models()->leftJoin('manufacturers', 'manufacturers.id', '=', 'models.manufacturer_id')
+        $models = HamsCatalog::models($property)->leftJoin('manufacturers', 'manufacturers.id', '=', 'models.manufacturer_id')
             ->orderBy('categories.name')->orderBy('models.name')
             ->get(['models.id', 'models.name', 'models.category_id', 'models.fieldset_id', 'categories.name as type',
                 'categories.hams_code as type_code', 'manufacturers.name as maker']);
@@ -94,7 +117,7 @@ class HamsAssetController extends Controller
         $property = $this->managedProperty();
         $request->merge(array_map(fn ($value) => is_string($value) ? trim($value) : $value,
             $request->only('name', 'serial', 'old_label', 'notes', 'supplier', 'purchase_cost', 'order_number')));
-        [$details, $specNames] = self::detailRules($request, true);
+        [$details, $specNames] = self::detailRules($request, $property, false);
         $data = $request->validate([
             // Required: the tag contains the department code (TI2-182).
             'department_id' => ['required', ...array_slice(HamsDepartmentController::rule($property, $request->input('department_id')), 1)],
@@ -104,6 +127,8 @@ class HamsAssetController extends Controller
             'old_label' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:2000'],
             ...$details,
+            // A cost alone gives no current value. Older assets can still be edited without it.
+            'useful_life_years' => ['required_with:purchase_cost', ...$details['useful_life_years']],
         ], array_map('trans', self::MESSAGES + ['room_ids.*' => 'hams/assets.room_invalid', 'department_id.*' => 'hams/departments.invalid']), $specNames);
         $rooms = $this->chosenRooms($property, $data['room_ids']);
         if (count($rooms) > 1 && (($data['serial'] ?? '') !== '' || ($data['old_label'] ?? '') !== '')) {
@@ -120,7 +145,9 @@ class HamsAssetController extends Controller
             $photo = null;
         }
         if ($request->hasFile('photo')) {
-            $photo = ['path' => $request->file('photo')->store('app/hams-photos', 'local'), 'extension' => $request->file('photo')->extension()];
+            $clean = HamsPhotos::clean($request->file('photo'));
+            $photo = ['path' => 'app/hams-photos/'.$request->file('photo')->hashName(), 'extension' => $request->file('photo')->extension()];
+            Storage::disk('local')->put($photo['path'], $clean);
         }
         if (count($rooms) > 1 && $request->input('confirmed') !== $roomIds) {
             if ($photo) {
@@ -136,7 +163,13 @@ class HamsAssetController extends Controller
         }
 
         $photoContents = $photo && Storage::disk('local')->exists($photo['path']) ? Storage::disk('local')->get($photo['path']) : null;
-        $tags = DB::transaction(function () use ($property, $data, $rooms, $prefix, $photo, $photoContents) {
+        // The same form sent twice (two quick presses, a weak connection) registers once and shows the first tags again.
+        $sent = 'hams-register-'.auth()->id().'-'.md5(serialize($request->except(['_token', 'photo'])));
+        $tags = DB::transaction(function () use ($request, $property, $data, $rooms, $prefix, $photo, $photoContents, $sent) {
+            DB::table('companies')->where('id', $property)->lockForUpdate()->value('id');
+            if ($request->filled('form_token') && $saved = Cache::get($sent)) {
+                return $saved;
+            }
             $tags = $this->nextTags($property, $prefix, count($rooms), true);
             $status = self::inUseStatus();
             $details = self::detailColumns($property, $data);
@@ -144,12 +177,14 @@ class HamsAssetController extends Controller
                 $this->createAsset($property, [
                     'asset_tag' => $tags[$i], 'model_id' => $data['model_id'], 'status_id' => $status,
                     'hams_department_id' => $data['department_id'], 'location_id' => $room, 'rtd_location_id' => $room,
+                    'hams_area' => ($data['area'] ?? null) ?: null,
                     'name' => ($data['name'] ?? null) ?: null, 'serial' => ($data['serial'] ?? null) ?: null,
                     'hams_old_label' => ($data['old_label'] ?? null) ?: null, 'notes' => ($data['notes'] ?? null) ?: null,
                     // Each asset gets its own copy, so replacing one asset's photo never removes another's.
                     'image' => $photoContents !== null ? self::savePhoto($photoContents, $photo['extension']) : null,
                 ] + $details);
             }
+            Cache::put($sent, $tags, now()->addHour());
 
             return $tags;
         });
@@ -157,9 +192,15 @@ class HamsAssetController extends Controller
             Storage::disk('local')->delete($photo['path']);
         }
 
-        return to_route($this->listRoute(), count($tags) === 1 ? ['q' => $tags[0]] : [])->with('success', count($tags) === 1
-            ? trans('hams/assets.registered', ['tag' => $tags[0]])
-            : trans('hams/assets.registered_many', ['count' => count($tags), 'first' => $tags[0], 'last' => end($tags)]));
+        $message = count($tags) === 1 ? trans('hams/assets.registered', ['tag' => $tags[0]])
+            : trans('hams/assets.registered_many', ['count' => count($tags), 'first' => $tags[0], 'last' => end($tags)]);
+
+        // Started from a room: back to what that room still lacks. Several rooms: their labels are the next step.
+        return match (true) {
+            count($tags) === 1 && $request->boolean('from_room') => to_route('hams.assets.create', ['room' => $rooms->keys()->first()])->with('success', $message),
+            count($tags) === 1 => to_route($this->listRoute(), ['q' => $tags[0]])->with('success', $message),
+            default => to_route('hams.assets.labels', ['rooms' => $rooms->keys()->all()])->with('success', $message),
+        };
     }
 
     /**
@@ -169,107 +210,80 @@ class HamsAssetController extends Controller
     private const HELD_PHOTO = 'hams_register_photo';
 
     /**
-     * Register by room class (TI2-183): pick a class, and every floor with rooms of that class is ticked; floors with
-     * none are marked "no rooms". Everything the class holds is then registered in each of those rooms after a preview.
+     * Fill rooms by room type (TI2-183): every guest room that still lacks something its room type usually has, with what
+     * would be registered in it. A room where an asset was retired or moved out is listed but not ticked, because someone
+     * already decided about that room. A room is worked out again when it is saved, so nothing is ever registered twice.
      */
-    public function createByClass(Request $request): View
+    public function createByClass(): View
     {
         $property = $this->managedProperty();
-        $classes = HamsRoomClassController::classes($property)->orderBy('name')->get(['id', 'name']);
-        $chosen = is_scalar(old('room_class_id', $request->query('class'))) ? (int) old('room_class_id', $request->query('class')) : 0;
-        $class = $classes->firstWhere('id', $chosen);
+        $rooms = $this->roomsToFill($property);
+        $departments = HamsCatalog::departments($property);
+        $types = $rooms->pluck('adds')->collapse()->unique('type_id')->sortBy('type');
 
         return view('hams.assets.create-by-class', [
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
-            'classes' => $classes,
-            'class' => $class,
-            'items' => $class ? HamsRoomClassController::items([$class->id]) : collect(),
-            'floors' => DB::table('locations')->where('company_id', $property)->where('hams_type', 'floor')->whereNull('deleted_at')
-                ->orderBy('hams_sort_order')->orderBy('name')->get(['id', 'name']),
-            'roomCounts' => $class ? $this->classRooms($property, $class->id)->groupBy('parent_id')->map->count() : collect(),
+            'rooms' => $rooms,
+            'departmentOf' => $departments,
+            'undecided' => $types->reject(fn (object $add) => isset($departments[$add->type_id]))->values(),
             'departments' => HamsDepartmentController::choices($property)->orderBy('name')->get(['id', 'name', 'hams_code', 'hams_active']),
             'suppliers' => self::supplierNames($property),
+            'counts' => (object) [
+                'classes' => HamsRoomClassController::classes($property)->count(),
+                'rooms' => $this->guestRooms($property)->count(),
+                'untyped' => $this->guestRooms($property)->whereNull('room.hams_room_class_id')->count(),
+            ],
         ]);
     }
 
-    public function storeByClass(Request $request): RedirectResponse
+    /**
+     * Registers what the ticked rooms still lack, whole rooms at a time and at most MAX_FILL_ASSETS assets per request.
+     * public/hams/asset-form.js sends a few rooms at a time and shows the progress; without it, the page comes back with
+     * the rooms that are left still ticked.
+     */
+    public function storeByClass(Request $request): RedirectResponse|JsonResponse
     {
         $property = $this->managedProperty();
         // Up to 500 assets are saved in one request, which can take close to PHP's usual 30 seconds. No limit (0) stays none.
-        if ((int) ini_get('max_execution_time') > 0) {
+        if (in_array((int) ini_get('max_execution_time'), range(1, 119), true)) {
             set_time_limit(120);
         }
         $request->merge(array_map(fn ($value) => is_string($value) ? trim($value) : $value, $request->only('supplier', 'order_number')));
-        $floorIds = array_filter((array) $request->input('floor_ids', []), 'is_numeric');
-        array_map(fn ($floor) => $this->logOtherPropertyLocation($property, $floor), $floorIds);
+        $chosen = array_map('intval', array_filter((array) $request->input('rooms', []), 'is_numeric'));
+        array_map(fn (int $room) => $this->logOtherPropertyLocation($property, $room), $chosen);
         $data = $request->validate([
-            'room_class_id' => ['required', 'integer', Rule::in(HamsRoomClassController::classes($property)->pluck('id')->all())],
-            'floor_ids' => ['required', 'array', 'max:'.self::MAX_ROOMS],
-            'department_id' => ['required', ...array_slice(HamsDepartmentController::rule($property, $request->input('department_id')), 1)],
-            ...Arr::only(self::detailRules($request, true)[0], ['purchase_date', 'supplier', 'order_number']),
-        ], array_map('trans', self::MESSAGES + ['room_class_id.*' => 'hams/room-classes.class_invalid',
-            'floor_ids.*' => 'hams/room-classes.floors_required', 'department_id.*' => 'hams/departments.invalid']));
+            'rooms' => ['required', 'array', 'max:5000'],
+            'departments' => ['nullable', 'array'],
+            'departments.*' => ['nullable', 'integer', Rule::in(HamsDepartmentController::choices($property)->pluck('id')->all())],
+            ...Arr::only(self::detailRules($request, $property, false)[0], ['purchase_date', 'supplier', 'order_number']),
+        ], array_map('trans', self::MESSAGES + ['rooms.*' => 'hams/room-classes.rooms_required', 'departments.*' => 'hams/departments.invalid']));
 
-        $items = HamsRoomClassController::items([(int) $data['room_class_id']]);
-        if ($items->isEmpty()) {
-            throw ValidationException::withMessages(['room_class_id' => trans('hams/room-classes.class_empty')]);
-        }
-        foreach ($items as $item) {
-            // Spec fields that must be filled in cannot be given for many assets at once.
-            if (self::specFields($item->model_id)->contains(fn ($field) => (bool) data_get($field, 'pivot.required'))) {
-                throw ValidationException::withMessages(['room_class_id' => trans('hams/room-classes.needs_specs', ['model' => $item->model])]);
+        $saved = DB::transaction(function () use ($property, $data, $chosen) {
+            // One registration of a property at a time: a second press waits here, then finds nothing left to add.
+            DB::table('companies')->where('id', $property)->lockForUpdate()->value('id');
+            $rooms = $this->roomsToFill($property, $chosen);
+            $this->saveDepartments($property, $rooms, array_filter($data['departments'] ?? []));
+            [$assets, $done] = [0, 0];
+            foreach ($rooms as $room) {
+                if ($done > 0 && $assets + $room->count > self::MAX_FILL_ASSETS) {
+                    break;
+                }
+                $assets += $room->count;
+                $done++;
             }
-        }
-        $rooms = $this->classRooms($property, (int) $data['room_class_id'])->whereIn('parent_id', array_map('intval', $floorIds))->values();
-        if ($rooms->isEmpty()) {
-            throw ValidationException::withMessages(['floor_ids' => trans('hams/room-classes.floors_required')]);
-        }
-        $count = $rooms->count() * $items->sum('quantity');
-        if ($count > self::MAX_CLASS_ASSETS) {
-            throw ValidationException::withMessages(['floor_ids' => trans('hams/room-classes.too_many', ['count' => $count, 'max' => self::MAX_CLASS_ASSETS])]);
-        }
-        $prefixes = $items->mapWithKeys(fn ($item) => [$item->model_id => $this->tagPrefix($property, (int) $data['department_id'], (int) $item->model_id)]);
-        // Each room gets every model the class holds, as many as its quantity, in room order.
-        $plan = $rooms->flatMap(fn ($room) => $items->flatMap(fn ($item) => array_fill(0, (int) $item->quantity, ['room' => $room, 'model' => (int) $item->model_id])));
-        $tagged = fn (bool $lock) => $this->tagPlan($property, $plan, $prefixes, $lock);
-        // Everything the preview showed: each room, model and tag, plus the department and purchase details.
-        $fingerprint = fn ($rows) => hash('sha256', json_encode([Arr::only($data, ['room_class_id', 'department_id', 'purchase_date', 'supplier', 'order_number']),
-            $rows->map(fn ($row) => [$row['room']->id, $row['model'], $row['tag']])->all()]));
-        $confirmed = $request->input('confirmed');
+            $this->fillRooms($property, $rooms->take($done), $data);
 
-        // Checked again inside the save, with the tags locked: anything different from the preview (another press of
-        // Register, a changed class or field) saves nothing and shows a new preview.
-        $saved = is_string($confirmed) && DB::transaction(function () use ($property, $data, $tagged, $fingerprint, $confirmed) {
-            $rows = $tagged(true);
-            if (! hash_equals($fingerprint($rows), $confirmed)) {
-                return false;
-            }
-            $status = self::inUseStatus();
-            $details = [];
-            foreach ($rows as $row) {
-                $details[$row['model']] ??= self::detailColumns($property, ['model_id' => $row['model']] + $data);
-                $this->createAsset($property, [
-                    'asset_tag' => $row['tag'], 'model_id' => $row['model'], 'status_id' => $status, 'hams_department_id' => $data['department_id'],
-                    'location_id' => $row['room']->id, 'rtd_location_id' => $row['room']->id,
-                ] + $details[$row['model']]);
-            }
-
-            return true;
+            return ['assets' => $assets, 'rooms' => $done, 'left' => $rooms->slice($done)->pluck('id')->values()->all()];
         });
-        if (! $saved) {
-            $rows = $tagged(false);
-
-            return back()->withInput()->with('classPreview', [
-                'token' => $fingerprint($rows),
-                'changed' => is_string($confirmed),
-                'rooms' => $rooms->count(),
-                'assets' => $plan->count(),
-                'floors' => $rows->groupBy(fn ($row) => $row['room']->floor)
-                    ->map(fn ($floorRows) => $floorRows->groupBy(fn ($row) => $row['room']->hams_room_number)->map(fn ($roomRows) => $roomRows->pluck('tag')->all())->all())->all(),
-            ]);
+        if ($request->expectsJson()) {
+            return response()->json($saved);
         }
+        $message = trans('hams/room-classes.registered', self::classCounts($saved['assets'], $saved['rooms']));
 
-        return to_route('hams.assets.index')->with('success', trans('hams/room-classes.registered', self::classCounts($plan->count(), $rooms->count())));
+        return $saved['left']
+            ? to_route('hams.assets.create-by-class')->withInput(['rooms' => $saved['left']] + $request->except('rooms'))
+                ->with('success', $message.' '.trans_choice('hams/room-classes.fill_left', count($saved['left']), ['count' => count($saved['left'])]))
+            : to_route('hams.assets.labels')->with('success', $saved['assets'] ? $message : trans('hams/room-classes.fill_nothing'));
     }
 
     /**
@@ -279,50 +293,116 @@ class HamsAssetController extends Controller
      */
     public static function classCounts(int $assets, int $rooms): array
     {
-        return ['assets' => trans_choice('hams/room-classes.asset_count', $assets, ['count' => $assets]),
-            'rooms' => trans_choice('hams/room-classes.room_count', $rooms, ['count' => $rooms])];
+        return ['assets' => trans_choice('hams/room-classes.asset_count', $assets, ['count' => number_format($assets)]),
+            'rooms' => trans_choice('hams/room-classes.room_count', $rooms, ['count' => number_format($rooms)])];
     }
 
-    /** Most assets one registration by room class may create; about 500 save in 10 seconds, well inside a request's time limit. */
-    private const MAX_CLASS_ASSETS = 500;
+    /** Most assets one request may register by room type; about 500 save in 10 seconds, well inside a request's time limit. */
+    private const MAX_FILL_ASSETS = 500;
 
-    /** The property's rooms of a class, with their floor's name, in floor and room order. */
-    private function classRooms(int $property, int $class): \Illuminate\Support\Collection
+    private function guestRooms(int $property): \Illuminate\Database\Query\Builder
     {
         return DB::table('locations as room')->join('locations as floor', 'floor.id', '=', 'room.parent_id')
-            ->where('room.company_id', $property)->where('room.hams_type', 'room')->whereNull('room.deleted_at')->whereNull('floor.deleted_at')
-            ->where('room.hams_room_class_id', $class)
-            ->orderBy('floor.hams_sort_order')->orderBy('floor.name')->orderByRaw('LENGTH(room.hams_room_key)')->orderBy('room.hams_room_key')
-            ->get(['room.id', 'room.parent_id', 'room.hams_room_number', 'floor.name as floor']);
+            ->where('room.company_id', $property)->where('room.hams_type', 'room')->where('room.hams_room_type', 'guest_room')
+            ->whereNull('room.deleted_at')->whereNull('floor.deleted_at');
     }
 
     /**
-     * Gives each planned asset its tag: tags of the same department and type are numbered on from the last one used.
+     * The guest rooms that lack something their room type usually has, in floor and room order.
      *
-     * @param  \Illuminate\Support\Collection<int, array{room: object, model: int}>  $plan
-     * @param  \Illuminate\Support\Collection<int, string>  $prefixes  tag start per model
+     * @param  array<int, int>|null  $only  room ids, or null for every room
+     * @return \Illuminate\Support\Collection<int, \stdClass> id, hams_room_number, floor_id, floor, class, adds (type_id, type,
+     *                                                        area, models), count and touched
      */
-    private function tagPlan(int $property, \Illuminate\Support\Collection $plan, \Illuminate\Support\Collection $prefixes, bool $lock): \Illuminate\Support\Collection
+    private function roomsToFill(int $property, ?array $only = null): \Illuminate\Support\Collection
     {
-        $counts = $plan->countBy(fn ($row) => $prefixes[$row['model']]);
-        $tags = $counts->map(fn ($count, $prefix) => $this->nextTags($property, $prefix, $count, $lock))->all();
+        $rooms = $this->guestRooms($property)->join('hams_room_classes as class', 'class.id', '=', 'room.hams_room_class_id')
+            ->when($only !== null, fn ($query) => $query->whereIn('room.id', $only))
+            ->orderBy('floor.hams_sort_order')->orderBy('floor.name')->orderByRaw('LENGTH(room.hams_room_key)')->orderBy('room.hams_room_key')
+            ->get(['room.id', 'room.hams_room_class_id', 'room.hams_room_number', 'floor.id as floor_id', 'floor.name as floor', 'class.name as class']);
+        $contents = HamsRoomContents::of($property, $rooms);
+        $retired = DB::table('assets')->join('status_labels', 'status_labels.id', '=', 'assets.status_id')->where('status_labels.archived', 1)->where('assets.hams_mistake', false)
+            ->where('assets.company_id', $property)->whereNull('assets.deleted_at')->distinct()->pluck('assets.location_id')->flip();
+        // A move is recorded with the names of its rooms, "Floor · Room".
+        $movedOut = DB::table('hams_asset_history')->where('company_id', $property)->where('action', 'moved')->pluck('changes')
+            ->map(fn (?string $changes) => json_decode($changes ?? 'null', true)['Room']['old'] ?? null)->filter()->flip();
 
-        return $plan->map(function ($row) use ($prefixes, &$tags) {
-            $prefix = $prefixes[$row['model']];
+        return $rooms->map(function (object $room) use ($contents, $retired, $movedOut) {
+            $room->adds = $contents[$room->id]->where('to_add', '>', 0)
+                ->map(fn (object $row) => (object) ['type_id' => $row->type_id, 'type' => $row->type, 'area' => $row->area, 'models' => array_slice($row->models, -$row->to_add)])->values();
+            $room->count = (int) $room->adds->sum(fn (object $add) => count($add->models));
+            $room->touched = isset($retired[$room->id]) || isset($movedOut[$room->floor.' · '.$room->hams_room_number]);
 
-            return $row + ['tag' => array_shift($tags[$prefix])];
-        });
+            return $room;
+        })->where('count', '>', 0)->values();
+    }
+
+    /**
+     * Keeps the department chosen for a type that had none, and refuses the registration while one is still missing.
+     *
+     * @param  array<int|string, mixed>  $chosen  type id => department id
+     */
+    private function saveDepartments(int $property, \Illuminate\Support\Collection $rooms, array $chosen): void
+    {
+        $departments = HamsCatalog::departments($property);
+        foreach ($rooms->pluck('adds')->collapse()->unique('type_id') as $add) {
+            if (isset($departments[$add->type_id])) {
+                continue;
+            }
+            if (! isset($chosen[$add->type_id])) {
+                throw ValidationException::withMessages(['departments' => trans('hams/room-classes.fill_department', ['type' => $add->type])]);
+            }
+            HamsCatalog::setDepartment($property, $add->type_id, (int) $chosen[$add->type_id]);
+        }
+    }
+
+    /** @param  array<string, mixed>  $data  the purchase details shared by every asset */
+    private function fillRooms(int $property, \Illuminate\Support\Collection $rooms, array $data): void
+    {
+        $departments = HamsCatalog::departments($property);
+        $plan = $rooms->flatMap(fn (object $room) => $room->adds->flatMap(fn (object $add) => array_map(
+            fn (int $model) => (object) ['room' => $room->id, 'model' => $model, 'area' => $add->area, 'department' => $departments[$add->type_id]->id], $add->models)));
+        $prefixes = [];
+        foreach ($plan as $row) {
+            if (! isset($prefixes[$row->model])) {
+                // Spec fields that must be filled in cannot be given for many assets at once.
+                if (self::specFields($row->model)->contains(fn ($field) => (bool) data_get($field, 'pivot.required'))) {
+                    throw ValidationException::withMessages(['rooms' => trans('hams/room-classes.needs_specs', ['model' => DB::table('models')->where('id', $row->model)->value('name')])]);
+                }
+                $prefixes[$row->model] = $this->tagPrefix($property, $row->department, $row->model);
+            }
+        }
+        $tags = $plan->countBy(fn (object $row) => $prefixes[$row->model])->map(fn (int $count, string $prefix) => $this->nextTags($property, $prefix, $count, true))->all();
+        $status = self::inUseStatus();
+        $details = [];
+        foreach ($plan as $row) {
+            $details[$row->model] ??= self::detailColumns($property, ['model_id' => $row->model] + $data);
+            $this->createAsset($property, ['asset_tag' => array_shift($tags[$prefixes[$row->model]]), 'model_id' => $row->model, 'status_id' => $status,
+                'hams_department_id' => $row->department, 'location_id' => $row->room, 'rtd_location_id' => $row->room, 'hams_area' => $row->area] + $details[$row->model]);
+        }
+    }
+
+    /**
+     * Registers one asset outside the register form, with the next tag of its department and type. Call it in a transaction.
+     *
+     * @param  array<string, mixed>  $columns
+     */
+    public function registerOne(int $property, int $model, int $department, int $room, array $columns, ?UploadedFile $photo, ?string $reason): Asset
+    {
+        return $this->createAsset($property, $columns + ['asset_tag' => $this->nextTags($property, $this->tagPrefix($property, $department, $model), 1, true)[0],
+            'model_id' => $model, 'status_id' => self::inUseStatus(), 'hams_department_id' => $department, 'location_id' => $room, 'rtd_location_id' => $room,
+        ] + ($photo ? ['image' => self::savePhoto(HamsPhotos::clean($photo), $photo->extension())] : []), $reason);
     }
 
     /** Saves one new asset of the property in "In use" and records it in the asset's history. */
-    private function createAsset(int $property, array $columns): Asset
+    private function createAsset(int $property, array $columns, ?string $reason = null): Asset
     {
         $asset = new Asset;
         $asset->forceFill($columns + ['company_id' => $property, 'created_by' => auth()->id()]);
         if (! $asset->save()) {
             throw ValidationException::withMessages($asset->getErrors()->toArray());
         }
-        HamsAssetRecordController::record($property, $asset->id, 'registered', null, $asset->asset_tag, null);
+        HamsAssetRecordController::record($property, $asset->id, 'registered', null, $asset->asset_tag, $reason);
 
         return $asset;
     }
@@ -476,18 +556,14 @@ class HamsAssetController extends Controller
     public const MESSAGES = [
         'model_id.*' => 'hams/assets.model_invalid',
         'category_id.*' => 'hams/assets.category_invalid',
-        'purchase_date.required' => 'hams/assets.purchase_date_required',
+        'useful_life_years.required_with' => 'hams/assets.useful_life_required',
+        'useful_life_years.*' => 'hams/assets.useful_life_invalid',
         'photo.*' => 'hams/assets.photo_invalid',
         'installed_on.after_or_equal' => 'hams/assets.installed_before_purchase',
         'status_id.*' => 'hams/assets.status_invalid',
         'room_id.*' => 'hams/assets.room_invalid',
+        'area.*' => 'hams/room-classes.area_invalid',
     ];
-
-    public static function models()
-    {
-        return DB::table('models')->join('categories', 'categories.id', '=', 'models.category_id')
-            ->whereNull('models.deleted_at')->whereNull('categories.deleted_at')->where('categories.category_type', 'asset');
-    }
 
     /** Statuses an asset can be given directly; archived ones (Retired) only come from the Retire action. */
     public static function statuses()
@@ -501,19 +577,21 @@ class HamsAssetController extends Controller
      *
      * @return array{0: array<string, mixed>, 1: array<string, string>} the rules, and the spec fields' names for messages
      */
-    public static function detailRules(Request $request, bool $purchaseDateRequired): array
+    public static function detailRules(Request $request, int $property, bool $purchaseDateRequired): array
     {
         $category = is_numeric($request->input('category_id')) ? (int) $request->input('category_id') : 0;
         $rules = [
-            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where(fn ($q) => $q->where('category_type', 'asset')->whereNull('deleted_at'))],
+            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where(fn ($q) => $q->whereIn('id', HamsCatalog::types($property)->select('categories.id')))],
             // The model must be one of the chosen category's.
-            'model_id' => [...self::modelRule(), Rule::exists('models', 'id')->where('category_id', $category)],
+            'model_id' => [...self::modelRule($property), Rule::exists('models', 'id')->where('category_id', $category)],
             'purchase_date' => [$purchaseDateRequired ? 'required' : 'nullable', 'date_format:Y-m-d', 'before_or_equal:'.HamsTime::today()],
             'purchase_cost' => ['nullable', 'numeric', 'gte:0', 'max:99999999999999999.99'],
+            'useful_life_years' => ['nullable', 'integer', 'between:1,50'],
             'supplier' => ['nullable', 'string', 'max:255'],
             'warranty_months' => ['nullable', 'integer', 'between:0,240'],
             'order_number' => ['nullable', 'string', 'max:191'],
             'installed_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.HamsTime::today(), ...($request->filled('purchase_date') ? ['after_or_equal:purchase_date'] : [])],
+            'area' => ['nullable', Rule::in(HamsRoomTypes::AREAS)],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::PHOTO_KB],
         ];
         $names = [];
@@ -533,7 +611,7 @@ class HamsAssetController extends Controller
     }
 
     /** Largest photo, in kilobytes. */
-    private const PHOTO_KB = 5120;
+    public const PHOTO_KB = 5120;
 
     /** The chosen model's Snipe-IT custom fieldset, if it has one. */
     private static function specFieldset(mixed $model): ?CustomFieldset
@@ -575,6 +653,7 @@ class HamsAssetController extends Controller
         $columns = [
             'purchase_date' => $blank('purchase_date') ? null : $data['purchase_date'],
             'purchase_cost' => $blank('purchase_cost') ? null : $data['purchase_cost'],
+            'hams_useful_life_years' => $blank('useful_life_years') ? null : (int) $data['useful_life_years'],
             'warranty_months' => $blank('warranty_months') ? null : (int) $data['warranty_months'],
             'supplier_id' => $supplier ? (int) $supplier : null,
             'order_number' => $blank('order_number') ? null : $data['order_number'],
@@ -605,10 +684,9 @@ class HamsAssetController extends Controller
     }
 
     /** @return array<int, mixed> */
-    public static function modelRule(): array
+    public static function modelRule(int $property): array
     {
-        return ['required', 'integer', Rule::exists('models', 'id')->where(fn ($q) => $q->whereNull('deleted_at')
-            ->whereIn('category_id', DB::table('categories')->where('category_type', 'asset')->whereNull('deleted_at')->select('id')))];
+        return ['required', 'integer', Rule::exists('models', 'id')->where(fn ($q) => $q->whereIn('id', HamsCatalog::models($property)->select('models.id')))];
     }
 
     /** @return array<int, mixed> */
@@ -660,16 +738,26 @@ class HamsAssetController extends Controller
             'room' => $request->integer('room') ?: null,
             'type' => $request->integer('type') ?: null,
             'status' => $request->integer('status') ?: null,
-            // The dashboard's "Open defects": the latest inspection found the asset defective or missing.
-            'condition' => $request->input('condition') === 'open_defects' ? 'open_defects' : null,
+            'department' => $request->integer('department') ?: null,
+            'state' => in_array($request->input('state'), HamsRepairs::STATES, true) ? $request->input('state') : null,
             // ?q[]=x arrives as an array; anything but a string means no search.
             'q' => is_string($request->input('q')) ? trim(preg_replace('/\s+/', ' ', mb_substr($request->input('q'), 0, 100))) : '',
         ];
+        // A scanned label in the search box: look for that asset's tag.
+        if ($scanned = HamsFindController::scannedAsset($filters['q'])) {
+            $filters['q'] = (string) DB::table('assets')->where('company_id', $property)->where('id', $scanned)->value('asset_tag') ?: $filters['q'];
+        }
         $this->logOtherPropertyLocation($property, $filters['floor']);
         $this->logOtherPropertyLocation($property, $filters['room']);
 
-        $assets = DB::table('assets')
-            ->where('assets.company_id', $property)->whereNull('assets.deleted_at')
+        // "room 301" is a search for 301: the word only says what the number is.
+        $search = preg_replace('/\broom (?=\S*\d)/iu', '', $filters['q']);
+        $words = array_values(array_unique(array_filter(explode(' ', $search), fn (string $word) => $word !== '')));
+        // The whole search too, for a room number with a space in it.
+        $roomKeys = array_map([HamsLocationController::class, 'roomKey'], [$search, ...$words]);
+
+        $found = DB::table('assets')
+            ->where('assets.company_id', $property)->whereNull('assets.deleted_at')->where('assets.hams_mistake', false)
             // Rooms and floors of other properties never join, so their ids simply match nothing.
             ->leftJoin('locations as room', fn ($join) => $join->on('room.id', '=', 'assets.location_id')
                 ->where('room.hams_type', 'room')->where('room.company_id', $property))
@@ -678,38 +766,66 @@ class HamsAssetController extends Controller
             ->leftJoin('categories', 'categories.id', '=', 'models.category_id')
             ->leftJoin('status_labels', 'status_labels.id', '=', 'assets.status_id')
             ->leftJoin('departments', 'departments.id', '=', 'assets.hams_department_id')
-            ->leftJoinSub(HamsInspectionController::latestConditions($property), 'latest', 'latest.asset_id', '=', 'assets.id')
+            ->tap(fn ($query) => HamsRepairs::join($query, $property))
             ->when($roomsOnly, fn ($query) => $query->whereNotNull('room.id'))
             ->when($filters['floor'], fn ($query, $id) => $query->where('floor.id', $id))
             ->when($filters['room'], fn ($query, $id) => $query->where('room.id', $id))
             ->when($filters['type'], fn ($query, $id) => $query->where('categories.id', $id))
-            ->when($filters['condition'], fn ($query) => $query->whereIn('latest.condition', ['defective', 'missing']))
-            // Retired assets are hidden unless a status is chosen; the defects list keeps them, as the dashboard counts them.
-            ->when($filters['status'], fn ($query, $id) => $query->where('assets.status_id', $id),
-                fn ($query) => $query->when(! $filters['condition'], fn ($query) => $query->where(fn ($q) => $q->whereNull('status_labels.archived')->orWhere('status_labels.archived', 0))))
-            ->when($filters['q'] !== '', function ($query) use ($filters) {
-                $needle = '%'.addcslashes(str_replace(' ', '', $filters['q']), '%_\\').'%';
-                $query->where(function ($match) use ($needle) {
-                    foreach (['assets.asset_tag', 'assets.serial', 'assets.hams_old_label', 'assets.name', 'models.name', 'categories.name'] as $column) {
-                        $match->orWhereRaw("REPLACE($column, ' ', '') LIKE ?", [$needle]);
+            ->when($filters['department'], fn ($query, $id) => $query->where('assets.hams_department_id', $id))
+            ->when($filters['status'], fn ($query, $id) => $query->where('assets.status_id', $id))
+            // Every word must be in one of these fields, or be the exact room number; that room's assets come first.
+            ->when($words, fn ($query) => $query->where(function ($match) use ($words, $roomKeys) {
+                $match->where('room.hams_room_key', $roomKeys[0])->orWhere(function ($all) use ($words) {
+                    foreach ($words as $word) {
+                        $all->where(function ($any) use ($word) {
+                            $any->where('room.hams_room_key', HamsLocationController::roomKey($word));
+                            foreach (['assets.asset_tag', 'assets.serial', 'assets.hams_old_label', 'assets.name', 'models.name', 'categories.name'] as $column) {
+                                $any->orWhereRaw("REPLACE($column, ' ', '') LIKE ?", ['%'.addcslashes($word, '%_\\').'%']);
+                            }
+                        });
                     }
                 });
-            })
+            }));
+        // How many each chip would show, under the other filters.
+        $never = fn ($query) => $query->whereNull('latest.asset_id')->whereNotNull('room.id')->where(fn ($q) => $q->whereNull('status_labels.archived')->orWhere('status_labels.archived', 0));
+        $counts = DB::query()->fromSub((clone $found)->selectRaw(HamsRepairs::state().' as state'), 'found')->groupBy('state')->selectRaw('state, count(*) as total')->pluck('total', 'state');
+        $counts['all'] = $counts->except('retired')->sum();
+        $counts['never'] = $never(clone $found)->count();
+
+        $sorts = ['room' => null, 'asset' => 'COALESCE('.DB::getTablePrefix().'assets.name, '.DB::getTablePrefix().'models.name)', 'type' => DB::getTablePrefix().'categories.name', 'waiting' => HamsRepairs::since()];
+        $sort = array_key_exists((string) $request->query('sort'), $sorts) ? $request->query('sort') : null;
+        $down = $request->query('dir') === 'desc';
+        $assets = $found
+            // Retired assets are hidden unless asked for.
+            ->when($filters['state'] === 'never', $never)
+            ->when($filters['state'] && $filters['state'] !== 'never', fn ($query) => $query->whereRaw(HamsRepairs::state().' = ?', [$filters['state']]))
+            ->when(! $filters['state'] && ! $filters['status'], fn ($query) => $query->where(fn ($q) => $q->whereNull('status_labels.archived')->orWhere('status_labels.archived', 0)))
+            // A searched room's own assets come first.
+            ->when($words && ! $sort, fn ($query) => $query->orderByRaw('CASE WHEN room.hams_room_key IN ('.implode(',', array_fill(0, count($roomKeys), '?')).') THEN 0 ELSE 1 END', $roomKeys))
+            // What waits for a repair: urgent first, then the longest.
+            ->when(! $sort && in_array($filters['state'], ['send', 'repair', 'missing'], true), fn ($query) => $query->orderByRaw('COALESCE('.DB::getTablePrefix().'fix.urgent, 0) DESC')->orderByRaw(HamsRepairs::since()))
+            ->when($sort && $sorts[$sort], fn ($query) => $query->orderByRaw($sorts[$sort].($down ? ' DESC' : ' ASC')))
             // Unplaced assets last; then floor order, room in natural order (shorter numbers first), tag.
-            ->orderByRaw('floor.id IS NULL')->orderBy('floor.hams_sort_order')->orderBy('floor.name')
-            ->orderByRaw('LENGTH(room.hams_room_key)')->orderBy('room.hams_room_key')
+            ->orderByRaw('floor.id IS NULL')->orderBy('floor.hams_sort_order', $sort === 'room' && $down ? 'desc' : 'asc')->orderBy('floor.name')
+            ->orderByRaw('LENGTH(room.hams_room_key)'.($sort === 'room' && $down ? ' DESC' : ''))->orderBy('room.hams_room_key', $sort === 'room' && $down ? 'desc' : 'asc')
             ->orderByRaw('LENGTH(assets.asset_tag)')->orderBy('assets.asset_tag')->orderBy('assets.id')
             ->select([
                 'assets.id', 'assets.asset_tag', 'assets.serial', 'assets.hams_old_label', 'assets.name',
                 'models.name as model', 'categories.name as type', 'status_labels.name as status', 'departments.name as department',
                 'status_labels.archived as retired', 'status_labels.deployable', 'status_labels.pending', 'room.hams_room_number as room', 'room.name as room_name',
-                'floor.name as floor', 'latest.condition', 'latest.condition_at',
+                'floor.name as floor', ...HamsRepairs::columns(),
             ])
             ->paginate(self::PER_PAGE)->withQueryString();
 
+        // An asset page's link back opens the list as it was left.
+        $request->session()->put('hams.asset_list', $request->fullUrl());
         $locations = DB::table('locations')->where('company_id', $property)->whereNotNull('hams_type')->whereNull('deleted_at');
 
         return view('hams.assets.index', [
+            'counts' => $counts,
+            'sort' => $sort,
+            'down' => $down,
+            'departments' => HamsDepartmentController::choices($property, $filters['department'])->orderBy('name')->get(['id', 'name']),
             'page' => $roomsOnly ? 'rooms' : 'registry',
             // Property Admins and Staff with "Manage assets" open an asset to edit or move it.
             'canManage' => $this->canManageAssets(),
@@ -719,8 +835,7 @@ class HamsAssetController extends Controller
             'floors' => (clone $locations)->where('hams_type', 'floor')->orderBy('hams_sort_order')->orderBy('name')->get(['id', 'name']),
             'rooms' => $locations->where('hams_type', 'room')->orderByRaw('LENGTH(hams_room_key)')->orderBy('hams_room_key')
                 ->get(['id', 'parent_id', 'hams_room_number', 'name']),
-            'types' => DB::table('categories')->where('category_type', 'asset')->whereNull('deleted_at')->orderBy('name')->get(['id', 'name']),
-            'statuses' => DB::table('status_labels')->whereNull('deleted_at')->orderBy('name')->get(['id', 'name', 'archived']),
+            'types' => HamsCatalog::types($property)->orderBy('name')->get(['id', 'name']),
             'property' => DB::table('companies')->where('id', $property)->first(['name', 'property_code']),
         ]);
     }
