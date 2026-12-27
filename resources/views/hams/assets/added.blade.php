@@ -18,7 +18,7 @@
                             <td><a href="{{ route('hams.assets.show', $row->asset_id) }}">{{ $row->type }}</a><small>{{ $row->asset_tag }}</small></td>
                             <td>{{ $row->added_by_name }}<small>{{ \App\Helpers\HamsTime::dateTime($row->created_at) }}</small></td>
                             <td>{{ trans('hams/assets.added_sources.'.$row->source) }}@if ($row->missing)<small class="hint-missing">{{ trans('hams/assets.added_missing', ['room' => $row->missing->hams_room_number, 'type' => mb_strtolower($row->type)]) }}</small>@endif</td>
-                            <td class="row-actions"><button type="button" class="button small" data-opens="fix-{{ $row->id }}">{{ trans('hams/assets.added_fix') }}<span class="sr-only"> {{ $row->type }} {{ $row->room }}</span></button>
+                            <td class="row-actions">@if ($canFix)<button type="button" class="button small" data-opens="fix-{{ $row->id }}">{{ trans('hams/assets.added_fix') }}<span class="sr-only"> {{ $row->type }} {{ $row->room }}</span></button>@endif
                                 <form method="post" action="{{ route('hams.assets.added.right', $row->id) }}">@csrf<button class="button small"><i class="fas fa-check" aria-hidden="true"></i>{{ trans('hams/assets.added_right') }}<span class="sr-only"> {{ $row->type }} {{ $row->room }}</span></button></form></td>
                         </tr>
                     @endforeach
@@ -26,7 +26,8 @@
             </table>
         @endif
     </section>
-    @foreach ($found as $row)
+    {{-- Putting one right retires the wrong record, so it needs that right. --}}
+    @foreach ($canFix ? $found : [] as $row)
         <x-hams-dialog :id="'fix-'.$row->id" :title="trans('hams/assets.added_wrong', ['type' => mb_strtolower($row->type)])">
             <form method="post" action="{{ route('hams.assets.added.fix', $row->id) }}" class="property-fields fix-form">
                 @csrf

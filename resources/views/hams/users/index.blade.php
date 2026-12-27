@@ -16,6 +16,7 @@
             <h1>{{ trans('hams.users_and_permissions') }}</h1>
             <p>{{ trans('hams.users_intro', ['property' => $property->name]) }}</p>
         </div>
+        @unless ($department?->id === 0)<div class="page-actions"><button type="button" class="button primary" data-opens="invite"><i class="fas fa-user-plus" aria-hidden="true"></i>{{ trans('hams.invite_people') }}</button></div>@endunless
     </header>
 
     @include('partials.hams-notices')
@@ -25,8 +26,8 @@
         <section class="panel"><p class="pad">{{ trans('hams.department_removed') }}</p></section>
     @else
     {{-- Closed until it is needed, so the list comes first (TI2-190); a refused invite opens it again with what was typed. --}}
-    <details class="invite-panel" @if (old('people') !== null) open @endif>
-        <summary class="button primary"><i class="fas fa-user-plus" aria-hidden="true"></i> {{ trans('hams.invite_people') }}</summary>
+    <details class="invite-panel" id="invite" @if (old('people') !== null) open @endif>
+        <summary hidden>{{ trans('hams.invite_people') }}</summary>
         <section class="panel">
         <header class="panel-head"><h2>{{ trans('hams.invite_person') }}</h2></header>
         <form method="POST" action="{{ route('hams.users.store') }}" data-busy="{{ trans('hams.form_wait') }}">

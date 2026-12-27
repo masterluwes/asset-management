@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'show_rest' => 'Show :count more',
     'title' => 'Calendar',
     'intro' => 'What is due and what was done at :property, day by day. Choose a day to see its details.',
     'today' => 'Today',

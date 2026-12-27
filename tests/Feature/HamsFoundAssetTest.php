@@ -110,6 +110,23 @@ class HamsFoundAssetTest extends TestCase
         $this->get('/asset-registry/added-by-staff')->assertSee('Nothing to check');
     }
 
+    public function test_other_codes_for_the_usual_departments_work_and_a_type_without_one_says_so_first()
+    {
+        DB::table('departments')->update(['hams_code' => 'HSK']);
+        $safe = $this->newModel('In-room safe', 'SAFE');
+        $type = fn (int $model) => DB::table('models')->where('id', $model)->value('category_id');
+        $this->asset($this->room, 'HBR-1');
+        $this->member('Staff');
+        $checklist = $this->openChecklist();
+
+        $this->get("/inspections/checklists/$checklist/add?type=".$type($this->sofa))->assertOk();
+        $this->get("/inspections/checklists/$checklist/add")->assertSee('Needs a department first');
+        $this->get("/inspections/checklists/$checklist/add?type=".$type($safe))->assertRedirect("/inspections/checklists/$checklist/add")->assertSessionHasErrors('type');
+
+        $this->member('Property Admin');
+        $this->get('/floors-and-rooms/asset-list')->assertSee('1 asset has no department yet');
+    }
+
     public function test_an_asset_from_another_room_is_only_ever_moved_into_the_inspected_room()
     {
         $sofa = $this->asset($this->otherRoom, 'HBR-HK-SOFA-0012');

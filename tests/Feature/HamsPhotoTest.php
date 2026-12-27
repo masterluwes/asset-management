@@ -68,6 +68,20 @@ class HamsPhotoTest extends TestCase
         $this->assertSame([20, 40], array_slice(getimagesizefromstring($clean), 0, 2));
     }
 
+    public function test_full_size_phone_photo_is_saved_smaller_and_a_larger_one_is_refused_without_an_error_page()
+    {
+        $asset = $this->asset($this->room('301'), 'A1');
+        $this->member($this->property);
+        $send = fn (int $width, int $height) => $this->post(route('hams.assets.report', $asset), ['problem' => 'Broken', 'photo' => UploadedFile::fake()->image('p.jpg', $width, $height)]);
+
+        $send(4400, 3300)->assertSessionHasErrors(['photo' => trans('hams/assets.photo_invalid')]);
+        $this->assertSame(0, DB::table('hams_repairs')->count());
+
+        $send(4032, 3024)->assertSessionHasNoErrors();
+        $saved = Storage::get(HamsPhotos::problemPath($this->property, DB::table('hams_repairs')->value('photo')));
+        $this->assertSame([2000, 1500], array_slice(getimagesizefromstring($saved), 0, 2));
+    }
+
     public function test_file_that_only_starts_like_a_photo_is_refused()
     {
         $asset = $this->asset($this->room('301'), 'A1');

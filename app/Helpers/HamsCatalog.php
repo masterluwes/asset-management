@@ -25,6 +25,9 @@ class HamsCatalog
         'FB' => ['Commercial oven', 'Dishwasher', 'Ice machine'],
     ];
 
+    /** Other codes hotels use for the same departments. */
+    private const SAME_CODES = ['HK' => ['HSK', 'HSKP'], 'FB' => ['FNB', 'F&B'], 'ENG' => ['ENGR', 'MNT'], 'SEC' => ['SCTY']];
+
     /** Used for every other type. */
     private const USUAL_DEPARTMENT = 'ENG';
 
@@ -76,10 +79,11 @@ class HamsCatalog
         $departments = HamsDepartmentController::choices($property)->get(['id', 'name', 'hams_code']);
         $chosen = DB::table('hams_type_departments')->where('company_id', $property)->pluck('department_id', 'category_id');
         $usual = collect(self::DEPARTMENTS)->flatMap(fn (array $types, string $code) => array_fill_keys($types, $code));
+        $byCode = fn (string $code) => $departments->firstWhere('hams_code', $code) ?? $departments->whereIn('hams_code', self::SAME_CODES[$code] ?? [])->first();
 
         return self::types($property)->pluck('categories.name', 'categories.id')
             ->map(fn (string $name, int $id) => $departments->firstWhere('id', $chosen[$id] ?? null)
-                ?? $departments->firstWhere('hams_code', $usual[$name] ?? self::USUAL_DEPARTMENT))
+                ?? $byCode($usual[$name] ?? self::USUAL_DEPARTMENT))
             ->filter();
     }
 

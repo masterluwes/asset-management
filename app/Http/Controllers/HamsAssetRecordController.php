@@ -218,8 +218,9 @@ class HamsAssetRecordController extends Controller
             'version' => $this->version($record),
             ...HamsAssetController::modelChoices($property),
             'specValues' => $record->getAttributes(),
-            // Repairs have their own buttons, so only statuses in use are offered, and the one it has now.
-            'statuses' => HamsAssetController::statuses()->where(fn ($query) => $query->where('deployable', 1)->orWhere('id', $record->status_id))->orderBy('name')->get(['id', 'name']),
+            // Repairs have their own buttons, so only statuses in use are offered, and the one it has now. Snipe-IT's own
+            // "Ready to Deploy" means nothing in a hotel.
+            'statuses' => HamsAssetController::statuses()->where(fn ($query) => $query->where(fn ($usable) => $usable->where('deployable', 1)->where('name', '!=', 'Ready to Deploy'))->orWhere('id', $record->status_id))->orderBy('name')->get(['id', 'name']),
             'departments' => HamsDepartmentController::choices($property, $record->hams_department_id)->orderBy('name')->get(['id', 'name', 'hams_code', 'hams_active']),
             'suppliers' => HamsAssetController::supplierNames($property),
         ]);
@@ -484,7 +485,7 @@ class HamsAssetRecordController extends Controller
             $last = DB::table('hams_asset_history')->where('asset_id', $asset->id)->orderByDesc('id')->first(['actor_name', 'created_at']);
             throw ValidationException::withMessages(['version' => trans('hams/assets.stale', [
                 'name' => $last->actor_name ?? trans('hams/assets.someone'),
-                'time' => $last->created_at ?? (string) $asset->updated_at,
+                'time' => HamsTime::dateTime($last->created_at ?? $asset->updated_at),
             ])]);
         }
         // Retire and reinstate check the retired state themselves, with their own message.

@@ -200,7 +200,7 @@ class HamsInspectionController extends Controller
         abort_unless(in_array($asset, json_decode($checklist->asset_ids, true), true), 404);
         abort_if(DB::table('hams_inspections')->where('checklist_id', $checklist->id)->exists(), 409);
         $request->validate(['photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.HamsAssetController::PHOTO_KB]],
-            ['photo.*' => trans('hams/inspections.photo_failed')]);
+            ['photo.*' => trans('hams/assets.photo_invalid')]);
         $name = HamsPhotos::saveProblem($property, $request->file('photo'));
         DB::transaction(function () use ($checklist, $asset, $name) {
             $photos = json_decode((string) DB::table('hams_room_checklists')->where('id', $checklist->id)->lockForUpdate()->value('photos'), true) ?: [];
@@ -280,6 +280,7 @@ class HamsInspectionController extends Controller
                     'floor_name' => $room->floor,
                     'created_at' => $now,
                 ], $loaded));
+                HamsRepairs::foundWorking($property, array_keys(array_filter($validated['results'], fn ($result) => $result === 'working')));
             });
         } catch (UniqueConstraintViolationException) {
             // A second submit of the same checklist raced this one; the first copy is kept.

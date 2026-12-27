@@ -32,6 +32,7 @@ class HamsRepairController extends Controller
 
         DB::transaction(function () use ($property, $asset, $data, $photo) {
             $record = $this->locked($property, $asset);
+            $this->refuseRetired($record);
             if ($record->state === 'repair' || HamsRepairs::open($property)->where('asset_id', $asset)->exists()) {
                 throw ValidationException::withMessages(['problem' => trans('hams/repairs.already_reported')]);
             }
@@ -63,7 +64,7 @@ class HamsRepairController extends Controller
             'ids' => ['required', 'array', 'max:200'], 'ids.*' => ['integer', 'distinct'],
             'problem' => ['nullable', 'string', 'max:500'], 'urgent' => ['nullable', 'boolean'], 'room_blocked' => ['nullable', 'boolean'],
         ], ['ids.required' => trans('hams/repairs.choose')]);
-        $status = HamsRepairs::status() ?? throw ValidationException::withMessages(['ids' => trans('hams/repairs.no_status')]);
+        $status = HamsRepairs::statusToSend();
 
         $sent = DB::transaction(function () use ($property, $data, $status) {
             $sent = 0;
@@ -106,10 +107,11 @@ class HamsRepairController extends Controller
     public function backInUse(int $asset): RedirectResponse
     {
         $property = $this->managedProperty();
-        DB::transaction(function () use ($property, $asset) {
+        $changed = DB::transaction(function () use ($property, $asset) {
             $record = $this->locked($property, $asset);
+            $this->refuseRetired($record);
             if (! in_array($record->state, ['repair', 'send', 'missing'], true)) {
-                return;
+                return false;
             }
             $previous = HamsRepairs::open($property)->where('asset_id', $asset)->value('previous_status_id');
             if (! HamsRepairs::open($property)->where('asset_id', $asset)->exists()) {
@@ -120,9 +122,11 @@ class HamsRepairController extends Controller
             $status = $record->state !== 'repair' ? null : ((clone $usable)->where('id', $previous)->first(['id', 'name'])
                 ?? $usable->orderByRaw("CASE WHEN name = 'In use' THEN 0 ELSE 1 END")->orderBy('id')->first(['id', 'name']));
             $this->setStatus($property, $record, $status, 'back_in_use', null);
+
+            return true;
         });
 
-        return back()->with('success', trans('hams/repairs.back_done'));
+        return back()->with('success', trans($changed ? 'hams/repairs.back_done' : 'hams/repairs.back_already'));
     }
 
     private function step(int $asset, string $step, string $action, ?string $note): RedirectResponse
@@ -140,11 +144,21 @@ class HamsRepairController extends Controller
             if ($open?->{$step.'_at'}) {
                 return;
             }
+            if ($open?->fixed_at) {
+                throw ValidationException::withMessages(['asset' => trans('hams/repairs.already_fixed')]);
+            }
             DB::table('hams_repairs')->where('id', $id)->update([$step.'_at' => now(), $step.'_by_name' => HamsRepairs::me()] + ($step === 'fixed' ? ['fixed_note' => $note] : []));
             HamsAssetRecordController::record($property, $asset, $action, null, null, $note);
         });
 
         return back()->with('success', trans('hams/repairs.'.$step.'_done'));
+    }
+
+    private function refuseRetired(object $record): void
+    {
+        if ($record->state === 'retired') {
+            throw ValidationException::withMessages(['asset' => trans('hams/assets.retired_locked')]);
+        }
     }
 
     private function setStatus(int $property, object $record, ?object $status, string $action, ?string $reason): void

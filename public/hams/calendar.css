@@ -81,3 +81,7 @@
   .day-kind { padding: 16px 14px; }
 }
 @media (max-width: 359px) { .calendar .panel-head { padding-inline: 8px; } .calendar-months, .calendar-months form { gap: 4px; } .calendar-months .button { min-width: 40px; padding-inline: 0; } .calendar-months select { padding-inline: 6px 0; font-size: 16px; } .calendar-kinds a { gap: 6px; padding-inline: 8px; font-size: 14px; } }
+/* A busy day shows the first ten of each kind. */
+.day-rest > summary { display: inline-flex; align-items: center; width: fit-content; min-height: 44px; margin: 8px 0; list-style: none; }
+.day-rest > summary::-webkit-details-marker { display: none; }
+.day-rest[open] > summary { display: none; }

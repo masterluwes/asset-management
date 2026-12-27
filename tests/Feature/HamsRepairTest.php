@@ -121,6 +121,38 @@ class HamsRepairTest extends TestCase
         $this->assertSame([], $this->listed('send'));
     }
 
+    public function test_a_new_installation_without_a_repair_status_can_send_for_repair(): void
+    {
+        DB::table('status_labels')->where('id', $this->repair)->delete();
+        [$first, $second] = [$this->asset('HBR-1'), $this->asset('HBR-2')];
+        $this->member('Property Admin');
+        // Reading a page or changing something else never adds the status.
+        $this->get(route('hams.assets.show', $first))->assertOk();
+        $this->assertFalse(DB::table('status_labels')->where('name', 'For maintenance')->exists());
+
+        $this->post(route('hams.assets.send'), ['ids' => [$first], 'problem' => 'No power'])->assertSessionHasNoErrors();
+        $this->post(route('hams.assets.send'), ['ids' => [$second]])->assertSessionHasNoErrors();
+
+        $this->assertSame(1, DB::table('status_labels')->where('name', 'For maintenance')->count());
+        $this->assertEqualsCanonicalizing(['HBR-1', 'HBR-2'], $this->listed('repair'));
+    }
+
+    public function test_steps_that_no_longer_fit_the_asset_are_refused(): void
+    {
+        $asset = $this->asset('HBR-1');
+        $this->member('Property Admin');
+        $this->post(route('hams.assets.back', $asset))->assertSessionHas('success', trans('hams/repairs.back_already'));
+        $this->post(route('hams.assets.send'), ['ids' => [$asset]]);
+        $this->post(route('hams.assets.fixed', $asset))->assertSessionHasNoErrors();
+        $this->post(route('hams.assets.start', $asset))->assertSessionHasErrors(['asset' => trans('hams/repairs.already_fixed')]);
+        $this->assertNull(DB::table('hams_repairs')->value('started_at'));
+
+        $retired = $this->asset('HBR-2', ['status_id' => Statuslabel::factory()->create(['deployable' => 0, 'pending' => 0, 'archived' => 1])->id]);
+        $this->member('Staff');
+        $this->post(route('hams.assets.report', $retired), ['problem' => 'Broken'])->assertSessionHasErrors(['asset' => trans('hams/assets.retired_locked')]);
+        $this->assertSame(0, DB::table('hams_repairs')->where('asset_id', $retired)->count());
+    }
+
     public function test_the_registry_chips_count_every_state_once_and_leave_mistakes_out(): void
     {
         [$ok, $broken, $gone, , $retired] = [$this->asset('A-1'), $this->asset('A-2'), $this->asset('A-3'), $this->asset('A-4', ['status_id' => $this->repair]),

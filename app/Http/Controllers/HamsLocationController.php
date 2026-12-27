@@ -222,18 +222,20 @@ class HamsLocationController extends Controller
     public function storeFloor(Request $request): RedirectResponse
     {
         $property = $this->propertyFor('manage_rooms');
-        $data = $this->floorFields($request, $property);
-        $floor = DB::transaction(function () use ($property, $data): int {
+        [$floor, $name] = DB::transaction(function () use ($request, $property): array {
+            // Checked while the property is locked, so two presses at once never make the same floor twice.
+            DB::table('companies')->where('id', $property)->lockForUpdate()->value('id');
+            $data = $this->floorFields($request, $property);
             $id = DB::table('locations')->insertGetId([
                 'name' => $data['name'], 'hams_type' => 'floor', 'hams_sort_order' => $data['sort_order'],
                 'company_id' => $property, 'created_by' => auth()->id(), 'created_at' => now(), 'updated_at' => now(),
             ]);
             $this->record($property, $id, 'Floor created', null, $data);
 
-            return $id;
+            return [$id, $data['name']];
         });
 
-        return $this->toFloor($floor)->with('success', trans('hams/locations.floor_created', ['name' => $data['name']]));
+        return $this->toFloor($floor)->with('success', trans('hams/locations.floor_created', ['name' => $name]));
     }
 
     /** Most floors added at once; taller than any building. */

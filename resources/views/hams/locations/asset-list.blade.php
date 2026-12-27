@@ -14,6 +14,9 @@
                 </div>
             </div>
             <p class="location-intro">{{ trans('hams/rooms.list_intro', ['property' => $property->name]) }}</p>
+            @if ($without = $areas->collapse()->reject(fn ($type) => isset($looksAfter[$type->id]))->count())
+                <p class="feedback warning">{{ trans_choice('hams/rooms.list_without', $without, ['count' => $without]) }}</p>
+            @endif
             <form method="post" action="{{ route('hams.locations.asset-list.update') }}" class="panel type-list">
                 @csrf @method('PATCH')
                 @foreach ($areas as $area => $types)

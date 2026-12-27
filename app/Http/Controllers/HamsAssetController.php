@@ -20,6 +20,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -162,7 +163,13 @@ class HamsAssetController extends Controller
         }
 
         $photoContents = $photo && Storage::disk('local')->exists($photo['path']) ? Storage::disk('local')->get($photo['path']) : null;
-        $tags = DB::transaction(function () use ($property, $data, $rooms, $prefix, $photo, $photoContents) {
+        // The same form sent twice (two quick presses, a weak connection) registers once and shows the first tags again.
+        $sent = 'hams-register-'.auth()->id().'-'.md5(serialize($request->except(['_token', 'photo'])));
+        $tags = DB::transaction(function () use ($request, $property, $data, $rooms, $prefix, $photo, $photoContents, $sent) {
+            DB::table('companies')->where('id', $property)->lockForUpdate()->value('id');
+            if ($request->filled('form_token') && $saved = Cache::get($sent)) {
+                return $saved;
+            }
             $tags = $this->nextTags($property, $prefix, count($rooms), true);
             $status = self::inUseStatus();
             $details = self::detailColumns($property, $data);
@@ -177,6 +184,7 @@ class HamsAssetController extends Controller
                     'image' => $photoContents !== null ? self::savePhoto($photoContents, $photo['extension']) : null,
                 ] + $details);
             }
+            Cache::put($sent, $tags, now()->addHour());
 
             return $tags;
         });

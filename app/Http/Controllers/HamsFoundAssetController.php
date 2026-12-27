@@ -29,8 +29,15 @@ class HamsFoundAssetController extends HamsInspectionController
         [$property, $checklist, $room] = $this->openRoom($checklist);
         $contents = HamsRoomContents::of($property, collect([$room]))[$room->id];
         $type = HamsCatalog::types($property)->where('categories.id', $request->integer('type'))->first(['categories.id', 'categories.name', 'categories.hams_area']);
+        // Without a department there is no tag, so staff hear that here and not after filling in the form.
+        $ownDepartment = HamsDepartmentController::choices($property)->where('id', auth()->user()->department_id)->exists();
+        $departments = HamsCatalog::departments($property);
+        $canAdd = fn (int $type) => $ownDepartment || isset($departments[$type]);
+        if ($type && ! $canAdd($type->id)) {
+            return to_route('hams.inspections.add', $checklist->id)->withErrors(['type' => trans('hams/inspections.add_no_department')]);
+        }
         if (! $type) {
-            return view('hams.inspections.add', ['checklist' => $checklist, 'room' => $room,
+            return view('hams.inspections.add', ['checklist' => $checklist, 'room' => $room, 'canAdd' => $canAdd,
                 'usual' => $contents->where('wanted', '>', 0)->sortBy(fn ($row) => $row->to_add === 0)->values(),
                 'types' => HamsCatalog::types($property)->whereExists(fn ($query) => $query->from('models')->whereColumn('models.category_id', 'categories.id')->whereNull('models.deleted_at'))
                     ->orderBy('categories.name')->get(['categories.id', 'categories.name']),
@@ -129,7 +136,7 @@ class HamsFoundAssetController extends HamsInspectionController
             $row->missing = $row->others->firstWhere('condition', 'missing');
         }
 
-        return view('hams.assets.added', ['found' => $found,
+        return view('hams.assets.added', ['found' => $found, 'canFix' => auth()->user()->hamsCan('retire_assets'),
             'models' => HamsCatalog::models($property)->orderBy('categories.name')->orderBy('models.name')->get(['models.id', 'models.name', 'categories.name as type'])->groupBy('type')]);
     }
 

@@ -95,6 +95,33 @@ class HamsInspectionSubmitTest extends TestCase
         $this->assertDatabaseCount('hams_inspections', 0);
     }
 
+    public function test_an_asset_found_working_no_longer_waits_for_the_repair_reported_before(): void
+    {
+        $room = $this->room('301');
+        [$tv, $broken] = [$this->asset($room, 'TV-1'), $this->asset($room, 'TV-2')];
+        $this->member($this->property);
+        foreach ([$tv, $broken] as $asset) {
+            $this->post(route('hams.assets.report', $asset), ['problem' => 'No sound'])->assertSessionHasNoErrors();
+        }
+        $this->submit($this->openedChecklist($room), ['results' => [$tv => 'working', $broken => 'defective']])->assertSessionHasNoErrors();
+
+        $this->assertNotNull(DB::table('hams_repairs')->where('asset_id', $tv)->value('closed_at'));
+        $this->assertNull(DB::table('hams_repairs')->where('asset_id', $broken)->value('closed_at'));
+        $this->member($this->property, 'Property Admin');
+        $this->get(route('hams.assets.history', $tv))->assertSee(trans('hams/repairs.found_working'));
+    }
+
+    public function test_an_expired_session_leads_back_to_the_same_checklist(): void
+    {
+        config(['app.debug' => false]);
+        $this->member($this->property);
+        $this->asset($room = $this->room('301'), 'TV-1');
+        $address = route('hams.inspections.checklist', $this->openedChecklist($room));
+        $this->app->bind(\App\Http\Controllers\HamsInspectionController::class, fn () => throw new \Illuminate\Session\TokenMismatchException);
+
+        $this->from($address)->post($address, [])->assertStatus(419)->assertSee('href="'.$address.'"', false);
+    }
+
     public function test_a_repeated_submit_never_saves_a_second_copy(): void
     {
         $this->member($this->property);

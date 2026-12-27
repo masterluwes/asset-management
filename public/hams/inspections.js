@@ -187,7 +187,7 @@
         return response.json();
       }).then(function (saved) {
         // A refused photo also answers with status 200.
-        if (!saved.url) throw new Error();
+        if (!saved.url) { status.textContent = text.dataset.refused; return; }
         var link = box.querySelector("a");
         link.href = link.querySelector("img").src = saved.url;
         link.hidden = false;

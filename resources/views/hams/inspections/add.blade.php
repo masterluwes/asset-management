@@ -11,7 +11,8 @@
             <ul class="panel add-list">
                 @foreach ($usual as $row)
                     <li><span>{{ $row->type }}@if ($row->wanted > 1)<small>{{ trans('hams/assets.room_partly', ['count' => $row->assets->count(), 'total' => $row->wanted]) }}</small>@endif</span>
-                        @if ($row->to_add)<a class="button" href="{{ $link($row->type_id, $row->area) }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ trans('hams/rooms.add') }}<span class="sr-only"> {{ $row->type }}</span></a>
+                        @if ($row->to_add && ! $canAdd($row->type_id))<small>{{ trans('hams/inspections.add_not_yet') }}</small>
+                        @elseif ($row->to_add)<a class="button" href="{{ $link($row->type_id, $row->area) }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ trans('hams/rooms.add') }}<span class="sr-only"> {{ $row->type }}</span></a>
                         @else<em><i class="fas fa-check" aria-hidden="true"></i>{{ trans($row->assets->isEmpty() ? 'hams/rooms.not_here' : 'hams/assets.room_done') }}</em>@endif</li>
                 @endforeach
             </ul>
@@ -22,7 +23,7 @@
         <ul class="panel add-list" data-types>
             @foreach ($types as $type)
                 <li data-name="{{ mb_strtolower($type->name) }}"><span>{{ isset($here[$type->id]) ? trans('hams/inspections.add_another', ['type' => mb_strtolower($type->name)]) : $type->name }}</span>
-                    <a class="button" href="{{ $link($type->id) }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ trans('hams/rooms.add') }}<span class="sr-only"> {{ $type->name }}</span></a></li>
+                    @if (! $canAdd($type->id))<small>{{ trans('hams/inspections.add_not_yet') }}</small>@else<a class="button" href="{{ $link($type->id) }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ trans('hams/rooms.add') }}<span class="sr-only"> {{ $type->name }}</span></a>@endif</li>
             @endforeach
         </ul>
         <p class="pad" data-no-type role="status" hidden>{{ trans('hams/inspections.add_no_type') }}</p>

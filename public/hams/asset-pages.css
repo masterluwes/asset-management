@@ -77,12 +77,6 @@
 .asset-overview .panel > .pad { color: var(--muted); font-size: 16px; }
 @media (max-width: 767px) { .page-head .page-actions > .button { flex: 1 1 auto; padding-inline: 10px; } .panel-link { min-height: 44px; } .overview-list strong a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -8px; } }
 
-/* The More menu; actions-menu.js places it under its button. */
-.actions-menu { position: absolute; inset: auto; min-width: 200px; margin: 0; padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--surface-radius); background: var(--paper); box-shadow: 0 12px 32px rgba(16, 24, 45, .18); }
-.page-actions .actions-menu .button { display: flex; justify-content: flex-start; width: 100%; min-height: 44px; border-color: transparent; background: none; box-shadow: none; }
-.page-actions .actions-menu .button:hover { background: var(--lavender); }
-.page-actions .actions-menu .button.revoke { color: var(--red); }
-.page-actions .actions-menu .button.revoke:hover { background: var(--red-soft); }
 
 .asset-table tr.row-link { cursor: pointer; }
 .asset-table tr.row-link:hover td, .asset-table tr.row-link:focus-within td { background: #f1f3fa; }
@@ -95,6 +89,7 @@ details.room-floor > summary::before { content: ""; flex: none; width: 7px; heig
 details.room-floor[open] > summary::before { transform: rotate(45deg); }
 details.room-floor > summary small { margin-left: auto; padding: 2px 9px; border-radius: 12px; background: var(--lavender); color: var(--purple); font-size: 14px; }
 details.room-floor > summary:focus-visible { outline: 3px solid var(--purple); outline-offset: -3px; }
+details.room-floor > .room-choice { min-height: 44px; padding: 0 12px; }
 details.room-floor > .room-grid { max-height: 260px; overflow: auto; padding: 4px 12px 12px; }
 @media (max-width: 600px) {
 }

@@ -152,6 +152,12 @@ td .row-actions { flex-wrap: nowrap; justify-content: flex-end; }
 .page-head:has(.page-actions) { justify-content: flex-start; gap: 10px 16px; }
 .page-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .back-button { margin-bottom: 14px; }
+/* The More menu; actions-menu.js places it under its button. */
+.actions-menu { position: absolute; inset: auto; min-width: 200px; margin: 0; padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--surface-radius); background: var(--paper); box-shadow: 0 12px 32px rgba(16, 24, 45, .18); }
+.page-actions .actions-menu .button { display: flex; justify-content: flex-start; width: 100%; min-height: 44px; border-color: transparent; background: none; box-shadow: none; }
+.page-actions .actions-menu .button:hover { background: var(--lavender); }
+.page-actions .actions-menu .button.revoke { color: var(--red); }
+.page-actions .actions-menu .button.revoke:hover { background: var(--red-soft); }
 
 /* A form in a small window (x-hams-dialog). */
 .form-dialog { border-radius: var(--surface-radius); overflow-wrap: anywhere; }

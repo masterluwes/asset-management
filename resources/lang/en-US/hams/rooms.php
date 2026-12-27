@@ -64,6 +64,7 @@ return [
     'list' => 'Asset list',
     'list_intro' => 'Everything rooms at :property can hold, and which department looks after it. The department goes into new tags.',
     'list_department' => 'Looked after by',
+    'list_without' => '{1} 1 asset has no department yet. Staff cannot add it until you choose one.|[2,*] :count assets have no department yet. Staff cannot add them until you choose one.',
     'list_choose' => 'Choose a department',
     'list_save' => 'Save departments',
     'departments_saved' => 'Departments saved. New tags use them from now on.',

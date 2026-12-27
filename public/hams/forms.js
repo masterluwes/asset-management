@@ -151,6 +151,12 @@
     }
 
     function openDialog(dialog) {
+        if (dialog.matches("details")) {
+            // A form that opens in the page itself, from a button elsewhere on it.
+            dialog.open = !dialog.open;
+            if (dialog.open) dialog.querySelector(control)?.focus();
+            return;
+        }
         dialog.showModal();
         dialog.querySelector(control)?.focus(); // not the close button, which comes first
     }
@@ -228,6 +234,13 @@
             return showNotSent(form, button);
         }
         showSending(form, button);
+        if (shrinking.has(form)) {
+            // Sent right after choosing a photo: the large original must not go out instead.
+            event.preventDefault();
+            await shrinking.get(form);
+            sending.get(form)?.();
+            return form.requestSubmit(button);
+        }
         if ("checkConnection" in form.dataset && !checked.has(form)) {
             event.preventDefault();
             const connected = await reachable();
@@ -324,9 +337,16 @@
         }
     };
 
-    async function shrinkPhoto(event) {
+    const shrinking = new Map(); // form => its photo that is still being made smaller
+
+    function onPhoto(event) {
         const input = event.target;
         if (!input.matches?.("input[type=file][name=photo]") || !input.files[0]) return;
+        const work = shrinkPhoto(input).finally(() => shrinking.get(input.form) === work && shrinking.delete(input.form));
+        shrinking.set(input.form, work);
+    }
+
+    async function shrinkPhoto(input) {
         const chosen = input.files[0];
         const photo = await window.hamsSmallerPhoto(chosen);
         // Something else may have been picked in the meantime.
@@ -340,7 +360,7 @@
         listenForDialogs();
         listenForLeaving();
         document.addEventListener("submit", onSubmit);
-        document.addEventListener("change", shrinkPhoto);
+        document.addEventListener("change", onPhoto);
         document.querySelectorAll("[data-print]").forEach((button) => button.addEventListener("click", () => print()));
         addEventListener("online", showConnection);
         addEventListener("offline", showConnection);

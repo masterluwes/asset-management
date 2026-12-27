@@ -2,7 +2,9 @@
 
 namespace App\Helpers;
 
+use App\Http\Controllers\HamsAssetRecordController;
 use App\Http\Controllers\HamsInspectionController;
+use App\Models\Statuslabel;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -12,6 +14,8 @@ use Illuminate\Support\Facades\DB;
  */
 class HamsRepairs
 {
+    private const REPAIR_STATUS = ['deployable' => 0, 'pending' => 0, 'archived' => 0];
+
     public const STATES = ['send', 'repair', 'missing', 'never', 'retired'];
 
     /** What a list of assets needs to show the state; see select() for the columns. The query has status_labels joined. */
@@ -67,6 +71,16 @@ class HamsRepairs
             ->where('company_id', $property)->whereNotNull('closed_at')->groupBy('asset_id');
     }
 
+    /** An inspection that finds the assets working answers the problems reported before it, unless they are already in repair. */
+    public static function foundWorking(int $property, array $assets): void
+    {
+        $reported = self::open($property)->whereIn('asset_id', $assets)->whereNull('sent_at')->pluck('asset_id', 'id');
+        DB::table('hams_repairs')->whereIn('id', $reported->keys())->update(['closed_at' => now(), 'closed_by_name' => self::me()]);
+        foreach ($reported as $asset) {
+            HamsAssetRecordController::record($property, $asset, 'back_in_use', null, null, trans('hams/repairs.found_working'));
+        }
+    }
+
     public static function close(int $property, int $asset): void
     {
         DB::table('hams_repairs')->where('company_id', $property)->where('asset_id', $asset)->whereNull('closed_at')
@@ -76,7 +90,13 @@ class HamsRepairs
     /** The status of an asset that is in repair, e.g. "For maintenance"; null when the installation has none. */
     public static function status(): ?object
     {
-        return DB::table('status_labels')->whereNull('deleted_at')->where(['deployable' => 0, 'pending' => 0, 'archived' => 0])->orderBy('id')->first(['id', 'name']);
+        return DB::table('status_labels')->whereNull('deleted_at')->where(self::REPAIR_STATUS)->orderBy('id')->first(['id', 'name']);
+    }
+
+    /** The same status for sending an asset; a new installation has none yet, so it is added the first time. */
+    public static function statusToSend(): object
+    {
+        return self::status() ?? (object) Statuslabel::forceCreate(['name' => 'For maintenance', 'created_by' => auth()->id()] + self::REPAIR_STATUS)->only(['id', 'name']);
     }
 
     /** "21 days", "Today". */

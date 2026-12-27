@@ -23,11 +23,19 @@
                 @if ($canManage)
                     <div class="page-actions">
                         <a class="button" href="{{ route('hams.locations.classes.index') }}"><i class="fas fa-layer-group" aria-hidden="true"></i>{{ trans('hams/room-classes.link') }}</a>
-                        <button type="button" class="button @if ($floors->isEmpty()) primary @endif" data-opens="add-floor"><i class="fas fa-plus" aria-hidden="true"></i>{{ trans('hams/locations.add_floor') }}</button>
-                        <button type="button" class="button" data-opens="add-floors"><i class="fas fa-layer-group" aria-hidden="true"></i>{{ trans('hams/rooms.add_floors') }}</button>
-                        @if ($floors->isNotEmpty())
-                            <a class="button" href="{{ route('hams.locations.rooms.range.create', ['floor' => $floor->id]) }}"><i class="fas fa-list-ol" aria-hidden="true"></i>{{ trans('hams/locations.add_range') }}</a>
+                        @if ($floors->isEmpty())
+                            <button type="button" class="button" data-opens="add-floors"><i class="fas fa-layer-group" aria-hidden="true"></i>{{ trans('hams/rooms.add_floors') }}</button>
+                            <button type="button" class="button primary" data-opens="add-floor"><i class="fas fa-plus" aria-hidden="true"></i>{{ trans('hams/locations.add_floor') }}</button>
+                        @else
+                            {{-- One room is the everyday one; the others are for setting up. --}}
+                            <button type="button" class="button" popovertarget="add-more"><i class="fas fa-ellipsis-h" aria-hidden="true"></i>{{ trans('hams/assets.more') }}</button>
+                            <div popover id="add-more" class="actions-menu">
+                                <a class="button" href="{{ route('hams.locations.rooms.range.create', ['floor' => $floor->id]) }}"><i class="fas fa-list-ol" aria-hidden="true"></i>{{ trans('hams/locations.add_range') }}</a>
+                                <button type="button" class="button" data-opens="add-floor"><i class="fas fa-plus" aria-hidden="true"></i>{{ trans('hams/locations.add_floor') }}</button>
+                                <button type="button" class="button" data-opens="add-floors"><i class="fas fa-layer-group" aria-hidden="true"></i>{{ trans('hams/rooms.add_floors') }}</button>
+                            </div>
                             <a class="button primary" href="{{ route('hams.locations.rooms.create', ['floor' => $floor->id]) }}"><i class="fas fa-plus" aria-hidden="true"></i>{{ trans('hams/locations.add_room') }}</a>
+                            @pushOnce('head')<script defer src="{{ asset('hams/actions-menu.js') }}"></script>@endPushOnce
                         @endif
                     </div>
                 @endif

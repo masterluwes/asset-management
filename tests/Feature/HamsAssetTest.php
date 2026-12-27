@@ -265,6 +265,21 @@ class HamsAssetTest extends TestCase
         $this->assertDatabaseHas('hams_asset_history', ['action' => 'registered', 'actor_id' => $staff->id, 'role' => 'Staff']);
     }
 
+    public function test_the_same_form_sent_twice_registers_once_and_a_changed_one_registers_again()
+    {
+        $property = $this->property('MNL-01');
+        $room = $this->room($property, $this->floor($property, '3', 1), '301');
+        $this->member($property);
+        $form = ['form_token' => (string) \Illuminate\Support\Str::uuid(), 'model_id' => $this->minibar, ...$this->kind($this->minibar), 'room_ids' => [$room], 'department_id' => $this->department($property)];
+
+        $first = $this->post('/asset-registry', $form)->assertSessionHasNoErrors()->headers->get('Location');
+        $this->post('/asset-registry', $form)->assertRedirect($first);
+        $this->assertSame(1, DB::table('assets')->count());
+
+        $this->post('/asset-registry', ['name' => 'Second minibar'] + $form)->assertSessionHasNoErrors();
+        $this->assertSame(2, DB::table('assets')->count());
+    }
+
     public function test_one_model_registers_to_several_rooms_after_a_preview()
     {
         $property = $this->property('MNL-01');

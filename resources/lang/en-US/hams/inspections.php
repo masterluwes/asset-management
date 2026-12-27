@@ -144,6 +144,7 @@ return [
     'add_to_room' => 'Add to Room :room',
     'move_to_room' => 'Move to Room :room',
     'add_offline' => 'Not added yet. There is no signal here. Keep this page open and try again. It will only be added once.',
+    'add_not_yet' => 'Needs a department first',
     'add_no_department' => 'Your Property Admin first has to choose which department looks after this kind of asset.',
     'add_reason' => 'Found during an inspection',
     'added_done' => ':type added',

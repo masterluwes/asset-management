@@ -53,7 +53,7 @@
                 <p><a href="{{ route('hams.assets.request-model') }}">{{ trans('hams/assets.request_model') }}</a></p></div>
         @else
             <form method="post" action="{{ route('hams.assets.store') }}" class="property-fields" enctype="multipart/form-data">
-                @csrf
+                @csrf <input type="hidden" name="form_token" value="{{ is_string(old('form_token')) ? old('form_token') : \Illuminate\Support\Str::uuid() }}">
                 @if ($room || old('from_room'))<input type="hidden" name="from_room" value="1">@endif
                 {{-- TI2-182: public/hams/departments.js shows the next tag once a department and a model are chosen. --}}
                 <div class="tag-preview" data-tag-preview data-property="{{ $property->property_code }}" data-numbers="{{ json_encode((object) $nextNumbers) }}">
