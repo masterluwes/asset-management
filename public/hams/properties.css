@@ -133,7 +133,7 @@ fieldset legend {font-size:14px;color:#8c2138}
 @media(max-width:650px){.class-item {grid-template-columns:minmax(0,1fr)}.class-item > div::before {content:none}}
 .go-to-room > label {flex:0 1 300px;min-width:0}
 .go-to-room input,.go-to-room .button {min-height:44px}
-.go-to-room > .button {flex:none;margin-top:24px}
+.go-to-room > .button {flex:none;margin-top:29px}
 .floor-picker nav p {margin:14px 0 8px;font-size:16px;font-weight:600}
 .floor-picker ul {display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
 .floor-picker li .button {min-height:44px}

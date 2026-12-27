@@ -93,6 +93,7 @@
 
 /* On a PC the buttons stay beside the title, also when the text under it is long. */
 @media (min-width: 768px) {
+  .access .sample-table .email-cell { min-width: 170px; }
   .access .page-head { flex-wrap: nowrap; }
   .access .page-head > div:first-child { flex: 1; min-width: 0; }
   .access .page-head > .page-actions { flex: none; }

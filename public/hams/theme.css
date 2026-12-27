@@ -200,6 +200,8 @@ td .row-actions { flex-wrap: nowrap; justify-content: flex-end; }
   .top .top-right { flex: none; white-space: nowrap; }
 }
 @media (max-width: 767px) {
+  /* An iPhone zooms the page in on any box with smaller text. */
+  main :is(input:not([type=checkbox], [type=radio]), select, textarea) { font-size: 16px !important; }
   .top { height: 56px; }
   .account-name { display: none; }
   .property-card { margin-inline: 12px; }
