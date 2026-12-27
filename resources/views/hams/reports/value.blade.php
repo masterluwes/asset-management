@@ -33,10 +33,10 @@
             @if ($types->isEmpty())
                 <p class="pad">{{ trans('hams/reports.no_assets') }}</p>
             @else
-                <table class="report-table">
+                <table class="report-table value-table">
                     <thead><tr><th scope="col">{{ trans('hams/assets.type') }}</th><th scope="col">{{ trans('hams/reports.count') }}</th><th scope="col">{{ trans('hams/reports.cost') }}</th><th scope="col">{{ trans('hams/reports.worth') }}</th></tr></thead>
-                    <tbody>@foreach ($types as $type)<tr><th scope="row">{{ $type->name ?: '—' }}</th><td>{{ number_format($type->count) }}</td><td>{{ $type->cost ? $money($type->cost) : '—' }}</td><td>{{ $type->cost ? $money($type->value) : '—' }}</td></tr>@endforeach</tbody>
-                    <tfoot><tr><th scope="row">{{ trans('hams/reports.total') }}</th><td>{{ number_format($total) }}</td><td>{{ $money($cost) }}</td><td>{{ $money($value) }}</td></tr></tfoot>
+                    <tbody>@foreach ($types as $type)<tr><th scope="row">{{ $type->name ?: '—' }}</th><td data-label="{{ trans('hams/reports.count') }}">{{ number_format($type->count) }}</td><td data-label="{{ trans('hams/reports.cost') }}">{{ $type->cost ? $money($type->cost) : '—' }}</td><td data-label="{{ trans('hams/reports.worth') }}">{{ $type->cost ? $money($type->value) : '—' }}</td></tr>@endforeach</tbody>
+                    <tfoot><tr><th scope="row">{{ trans('hams/reports.total') }}</th><td data-label="{{ trans('hams/reports.count') }}">{{ number_format($total) }}</td><td data-label="{{ trans('hams/reports.cost') }}">{{ $money($cost) }}</td><td data-label="{{ trans('hams/reports.worth') }}">{{ $money($value) }}</td></tr></tfoot>
                 </table>
             @endif
         </section>

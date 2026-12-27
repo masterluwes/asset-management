@@ -1,13 +1,13 @@
 /* One room's page, the room type editor, the property's asset list and the preview of a room type change. */
-.room-contents .panel-head h2, .change-type h2 { font-size: 17px; }
+.room-contents .panel-head h2, .change-type h2 { font-size: 18px; }
 .room-counts { margin: 0; color: var(--muted); font-size: 14px; }
-.room-area { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; padding: 12px 20px; border-block: 1px solid var(--line); background: #f3f5fb; color: var(--ink); font-size: 15px; font-weight: 600; }
+.room-area { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; padding: 12px 20px; border-block: 1px solid var(--line); background: #f3f5fb; color: var(--ink); font-size: 16px; font-weight: 600; }
 .room-area small { color: var(--muted); font-size: 14px; font-weight: 400; }
 .panel-head + .room-area, form > .room-area:first-of-type, section:first-of-type > .room-area { border-top: 0; }
 .room-assets, .type-rows, .type-list ul, .type-editor ul, .room-problems { margin: 0; padding: 0; list-style: none; }
 .room-assets li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: 4px 20px; min-height: 60px; padding: 8px 20px; }
 .room-assets li + li { border-top: 1px solid var(--line); }
-.room-asset-name a, .room-asset-name strong { font-size: 15px; font-weight: 600; }
+.room-asset-name a, .room-asset-name strong { font-size: 16px; font-weight: 600; }
 .room-asset-name a { color: var(--ink); }
 .room-asset-name a:hover { color: var(--purple); text-decoration: underline; }
 .room-asset-name small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; }
@@ -16,7 +16,7 @@
 .room-assets .room-to-add, .room-assets .room-none { grid-template-columns: minmax(0, 1fr) auto; }
 .room-none strong { color: var(--muted); }
 .room-extra, .own-badge { padding: 2px 9px; border-radius: 6px; background: var(--lavender); color: #34406a; font-size: 14px; font-weight: 600; }
-.room-problems { margin-top: 4px; color: var(--muted); font-size: 15px; }
+.room-problems { margin-top: 4px; color: var(--muted); font-size: 16px; }
 .room-problems li + li { margin-top: 4px; }
 .room-problems a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .link-button { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--purple); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
@@ -27,7 +27,7 @@
 .change-type section { padding: 18px 20px; }
 .change-type section + section { border-top: 1px solid var(--line); }
 .change-type h2 { margin: 0 0 6px; color: var(--ink); }
-.change-type p { margin: 0; color: var(--ink); font-size: 15px; }
+.change-type p { margin: 0; color: var(--ink); font-size: 16px; }
 .change-type small { color: var(--muted); font-size: 14px; }
 .change-type .room-choice { min-height: 44px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--line); }
@@ -35,9 +35,9 @@
 
 .type-rows li { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(100px, .5fr) minmax(100px, .5fr) minmax(330px, auto); align-items: center; gap: 8px 20px; padding: 16px 20px; }
 .type-rows li + li { border-top: 1px solid var(--line); }
-.type-rows h2 { margin: 0; font-size: 17px; }
+.type-rows h2 { margin: 0; font-size: 18px; }
 .type-rows p { margin: 3px 0 0; color: var(--muted); font-size: 14px; }
-.type-count strong { display: block; color: var(--ink); font-size: 15px; }
+.type-count strong { display: block; color: var(--ink); font-size: 16px; }
 .type-rows .button { min-height: 44px; }
 .type-rows .row-actions { justify-content: flex-end; }
 .type-note { margin: 0; color: var(--muted); font-size: 14px; }
@@ -48,13 +48,13 @@
 .type-editor li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; min-height: 56px; padding: 6px 20px; }
 .type-editor li:has(select) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .7fr) auto; }
 .type-editor li + li { border-top: 1px solid var(--line); }
-.type-tick { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; font-size: 15px; font-weight: 500; cursor: pointer; }
+.type-tick { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; font-size: 16px; font-weight: 500; cursor: pointer; }
 .type-tick input { flex: none; width: 20px; height: 20px; margin: 0; }
 .type-editor .off .type-tick, .type-editor .off .type-department { color: var(--muted); font-weight: 400; }
 .type-department { color: var(--muted); font-size: 14px; }
 .type-editor li select { min-height: 44px; }
 .stepper { display: flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; background: var(--paper); }
-.stepper button { width: 44px; height: 44px; border: 0; background: none; color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer; }
+.stepper button { width: 44px; height: 44px; border: 0; background: none; color: var(--ink); font-size: 22px; line-height: 1; cursor: pointer; }
 .stepper button:hover:not(:disabled) { background: var(--lavender); }
 .stepper button:disabled { color: #a5abc0; cursor: default; }
 .stepper button:focus-visible, .stepper input:focus-visible { outline: 3px solid var(--purple); outline-offset: -3px; }
@@ -63,8 +63,8 @@
 .off .stepper { border-color: transparent; background: none; }
 .off .stepper input, .off .stepper [data-step="-1"] { visibility: hidden; }
 .type-total p { margin: 0; padding: 18px 20px; }
-.type-total p strong { display: block; color: var(--ink); font-size: 38px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.type-total p span { color: var(--muted); font-size: 15px; }
+.type-total p strong { display: block; color: var(--ink); font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.type-total p span { color: var(--muted); font-size: 16px; }
 .type-total > * + * { border-top: 1px solid var(--line); }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 14px 20px; cursor: pointer; }
 .switch-row small { display: block; color: var(--muted); font-size: 14px; font-weight: 400; }
@@ -80,10 +80,10 @@
 .type-list { overflow: visible; }
 .type-list li { display: grid; grid-template-columns: minmax(0, 1.6fr) 70px minmax(180px, 1fr) 90px; align-items: center; gap: 4px 16px; min-height: 60px; padding: 8px 20px; }
 .type-list li + li { border-top: 1px solid var(--line); }
-.type-list strong { font-size: 15px; font-weight: 600; }
+.type-list strong { font-size: 16px; font-weight: 600; }
 .type-list .type-code { width: auto; padding: 0; color: var(--muted); font-size: 14px; }
 .type-list select, .type-list .button { min-height: 44px; }
-.own-mean { margin: 0; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--canvas); font-size: 15px; }
+.own-mean { margin: 0; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--canvas); font-size: 16px; }
 .shared-asset { max-width: 860px; }
 .shared-asset .formgrid { padding: 0; }
 .room-link { display: inline-flex; align-items: center; min-height: 44px; }
@@ -115,26 +115,26 @@
 /* Check before you register, labels, and the register form. */
 .fill-main { display: grid; gap: 20px; min-width: 0; }
 .fill-types { width: 100%; border-collapse: collapse; }
-.fill-types th, .fill-types td { padding: 14px 20px; text-align: left; font-size: 15px; }
+.fill-types th, .fill-types td { padding: 14px 20px; text-align: left; font-size: 16px; }
 .fill-types tbody tr { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
 .fill-types th { width: auto; background: none; color: var(--ink); font-size: 16px; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .fill-types tr > * { border: 0; }
 .fill-types th small { display: block; margin-top: 3px; color: var(--muted); font-size: 14px; font-weight: 400; }
 .fill-types tr + tr { border-top: 1px solid var(--line); }
 .fill-types td:last-child { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-.fill-main .pad { margin: 0; color: var(--muted); font-size: 15px; }
+.fill-main .pad { margin: 0; color: var(--muted); font-size: 16px; }
 .fill-floor { border-top: 1px solid var(--line); }
 .fill-floor > summary, .fill-details > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 20px; font-size: 16px; font-weight: 600; cursor: pointer; }
 .fill-floor > summary::before, .fill-details > summary::before { content: ""; order: 1; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .fill-floor[open] > summary::before, .fill-details[open] > summary::before { transform: rotate(225deg); }
 .fill-floor > summary small { margin-left: auto; color: var(--muted); font-size: 14px; font-weight: 400; }
 .fill-floor .room-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); padding: 0 20px 14px; }
-.fill-floor .room-choice { min-height: 44px; font-size: 15px; }
+.fill-floor .room-choice { min-height: 44px; font-size: 16px; }
 .fill-floor .room-choice small { color: var(--muted); font-size: 14px; }
 .fill-floor .fill-all { padding: 0 20px; }
 .fill-floor input[type="checkbox"], [data-whole-floor] input { flex: none; width: 20px; height: 20px; }
 .fill-touched { display: block; color: #804610 !important; }
-.type-total .fill-departments { padding: 14px 20px; color: var(--muted); font-size: 15px; }
+.type-total .fill-departments { padding: 14px 20px; color: var(--muted); font-size: 16px; }
 .type-editor aside label { display: grid; gap: 5px; margin: 0; font-size: 14px; font-weight: 600; }
 .type-editor aside select { min-height: 44px; }
 .fill-progress progress { width: 100%; height: 10px; border: 0; border-radius: 5px; overflow: hidden; background: #e1e4ee; appearance: none; }
@@ -142,7 +142,7 @@
 .fill-progress progress::-webkit-progress-value { background: #1f7a4d; }
 .fill-progress progress::-moz-progress-bar { background: #1f7a4d; }
 .label-chosen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; }
-.label-chosen p { margin: 0; font-size: 15px; font-weight: 600; }
+.label-chosen p { margin: 0; font-size: 16px; font-weight: 600; }
 .label-printer { margin-bottom: 16px; }
 .label-printer small { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; font-weight: 400; }
 .label-custom { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -150,9 +150,9 @@
 .printer-steps { margin: 0; padding: 12px 16px 12px 34px; border-radius: 8px; background: var(--lavender); font-size: 14px; line-height: 1.6; }
 
 .room-first { padding: 18px 20px; }
-.room-first h2 { margin: 18px 0 10px; font-size: 17px; }
+.room-first h2 { margin: 18px 0 10px; font-size: 18px; }
 .room-first-pick { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
-.room-first-pick label { flex: 0 1 280px; display: grid; gap: 6px; margin: 0; font-size: 15px; }
+.room-first-pick label { flex: 0 1 280px; display: grid; gap: 6px; margin: 0; font-size: 16px; }
 .room-first-pick select, .room-first-pick .button { min-height: 44px; }
 .room-first-pick a.button { margin-left: auto; }
 .room-usual { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -182,12 +182,12 @@
 /* Added by staff. */
 .added-table th, .added-table td { padding: 12px 20px; text-align: left; vertical-align: middle; }
 .added-table th { color: var(--muted); background: none; font-size: 14px; letter-spacing: 0; text-transform: none; }
-.added-table a { font-size: 15px; font-weight: 600; }
+.added-table a { font-size: 16px; font-weight: 600; }
 .added-table small { display: block; color: var(--muted); font-size: 14px; }
 .added-table .room-number { font-size: 18px; }
 .added-table .hint-missing { color: #804610; }
 .added-table form { margin: 0; }
-.fix-form > p { margin: 0; color: var(--muted); font-size: 15px; }
+.fix-form > p { margin: 0; color: var(--muted); font-size: 16px; }
 .fix-choice { padding: 14px; border: 1px solid var(--line-strong); border-radius: 10px; }
 .fix-choice:has(input:checked) { border-color: var(--purple); background: var(--lavender); }
 .fix-choice label { display: flex; align-items: flex-start; gap: 10px; margin: 0; font-size: 16px; font-weight: 600; }

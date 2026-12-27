@@ -10,7 +10,7 @@
 .result-choice {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex-basis:100%;margin:8px 0 0;padding:0;border:0;min-width:0}
 .result {position:relative;display:block;margin:0;cursor:pointer}
 .result input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
-.result span {display:flex;align-items:center;justify-content:center;min-height:48px;padding:6px;border:1px solid #c9cedc;border-radius:10px;background:#fff;font-size:15px;font-weight:600;text-align:center}
+.result span {display:flex;align-items:center;justify-content:center;min-height:48px;padding:6px;border:1px solid #c9cedc;border-radius:10px;background:#fff;font-size:16px;font-weight:600;text-align:center}
 .result span {flex-direction:column;height:100%}
 .result input:focus-visible + span {outline:3px solid #294182;outline-offset:2px}
 .result-working input:checked + span {background:#1f7a4d;border-color:#1f7a4d;color:#fff}
@@ -26,7 +26,7 @@
 .result-badge.result-working {background:#e3f4ea;color:#1e5c37}
 .result-badge.result-defective {background:#fdeceb;color:#9b1c14}
 .result-badge.result-missing {background:#fff1dc;color:#804610}
-.changed-badge {padding:2px 10px;border-radius:999px;background:#294182;color:#fff;font-size:13px;font-weight:600}
+.changed-badge {padding:2px 10px;border-radius:999px;background:#294182;color:#fff;font-size:14px;font-weight:600}
 .recorded-result.changed {background:#f3f5fb;border-left:4px solid #294182;padding-left:10px}
 .recorded-note {color:#1f2433}
 .now-note {color:#7a5200;font-style:italic}
@@ -39,16 +39,16 @@
 .result-text.result-missing {color:#804610}
 .defect-flag {margin-left:6px;padding:1px 8px;border-radius:999px;background:#fdeceb;color:#9b1c14;font-weight:600}
 .last-condition {flex-basis:100%;color:#5b6170}
-.pad {margin:0;padding:16px 20px;color:var(--muted);font-size:15px}
-.back-link {display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--purple);font-size:15px;font-weight:600;text-decoration:none}
+.pad {margin:0;padding:16px 20px;color:var(--muted);font-size:16px}
+.back-link {display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--purple);font-size:16px;font-weight:600;text-decoration:none}
 
 /* Rooms to inspect: the next room on top, floors beside the rooms of one floor. */
 .inspect-head {align-items:end}
-.inspect-head p {margin:4px 0 0;color:var(--muted);font-size:15px}
+.inspect-head p {margin:4px 0 0;color:var(--muted);font-size:16px}
 .text-button {min-height:32px;padding:0 4px;border:0;background:none;color:var(--purple);font:inherit;font-weight:600;cursor:pointer}
 .text-button:hover {text-decoration:underline}
 .room-search {display:flex;align-items:center;gap:10px}
-.room-search label {margin:0;font-size:15px;white-space:nowrap}
+.room-search label {margin:0;font-size:16px;white-space:nowrap}
 .room-search input {width:120px;min-height:44px;font-size:16px}
 .room-search .button {min-height:44px}
 .next-room {display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:16px 20px;border-left:4px solid var(--purple)}
@@ -60,7 +60,7 @@
 .inspect-floors {margin:0;padding:8px;max-height:calc(100vh - 120px);overflow:auto}
 .inspect-floors h2 {margin:8px 12px;font-size:16px}
 .inspect-floors ul,.due-rooms,.room-chips {margin:0;padding:0;list-style:none}
-.inspect-floors a {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0 12px;border-left:3px solid transparent;border-radius:6px;color:var(--ink);font-size:15px;font-weight:600;text-decoration:none}
+.inspect-floors a {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0 12px;border-left:3px solid transparent;border-radius:6px;color:var(--ink);font-size:16px;font-weight:600;text-decoration:none}
 .inspect-floors a:hover {background:var(--canvas)}
 .inspect-floors a[aria-current] {border-left-color:var(--purple);background:var(--lavender)}
 .inspect-floors small {color:var(--muted);font-size:14px;font-weight:400;white-space:nowrap}
@@ -70,31 +70,31 @@
 .due-rooms li {display:grid;grid-template-columns:72px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:60px;padding:8px 20px}
 .due-rooms li + li {border-top:1px solid var(--line)}
 .due-rooms strong {font-size:18px}
-.due-rooms span {font-size:15px}
+.due-rooms span {font-size:16px}
 .due-rooms small {display:block;color:var(--muted);font-size:14px}
 .due-rooms small.problem-text {color:#9b1c14}
 .due-rooms small.half-done {color:#804610}
 .due-rooms small[hidden] {display:none}
 .due-rooms .button {min-height:44px}
 .room-chips {display:flex;flex-wrap:wrap;gap:8px;padding:16px 20px}
-.room-chips a {position:relative;display:grid;place-items:center;min-width:56px;min-height:44px;padding:0 10px;overflow:hidden;border:1px solid var(--line-strong);border-radius:8px;color:var(--ink);font-size:15px;font-weight:600;text-decoration:none}
+.room-chips a {position:relative;display:grid;place-items:center;min-width:56px;min-height:44px;padding:0 10px;overflow:hidden;border:1px solid var(--line-strong);border-radius:8px;color:var(--ink);font-size:16px;font-weight:600;text-decoration:none}
 .room-chips a:hover {border-color:var(--purple);background:var(--lavender)}
 .room-chips .has-problem::after,.chip-key i {content:"";position:absolute;top:0;right:0;border:7px solid;border-color:#b3261e #b3261e transparent transparent}
 .chip-key {display:flex;align-items:center;gap:10px;margin:0;padding:12px 20px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
 .chip-key i {position:static}
 .quiet-rooms {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 20px;padding:16px 20px}
 .quiet-rooms h2 {margin:0;font-size:16px}
-.quiet-rooms p {margin:0;color:var(--muted);font-size:15px}
+.quiet-rooms p {margin:0;color:var(--muted);font-size:16px}
 
 /* The checklist: one area after another, large answers, usual reasons one tap away. */
 .checklist-head {margin:0 0 16px}
-.checklist-head h1 {margin:0;font-size:26px}
+.checklist-head h1 {margin:0;font-size:28px}
 .checklist-head p {margin:2px 0 0;color:var(--muted);font-size:16px}
 .checklist-area {margin:0 0 12px}
 .checklist-area > summary {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:4px;list-style:none;cursor:pointer}
 .checklist-area > summary::-webkit-details-marker {display:none}
-.checklist-area > summary strong {display:block;font-size:17px}
-.checklist-area > summary small {color:var(--muted);font-size:15px}
+.checklist-area > summary strong {display:block;font-size:18px}
+.checklist-area > summary small {color:var(--muted);font-size:16px}
 .checklist-area.done > summary small {color:#1c5a3b}
 .checklist-area > summary em {color:var(--purple);font-size:16px;font-style:normal;font-weight:600}
 .checklist-area[open] > summary em {display:none}
@@ -108,22 +108,22 @@
 .last-result p {flex-basis:100%;margin:0;color:var(--ink)}
 .result-note {margin-top:12px}
 .result-note > p {display:flex;justify-content:space-between;gap:12px;margin:0 0 8px;font-size:16px}
-.result-note small {color:var(--muted);font-size:15px}
+.result-note small {color:var(--muted);font-size:16px}
 .result-note textarea {width:100%;min-height:52px;margin-top:8px;font-size:16px;resize:vertical}
 .reasons {display:flex;flex-wrap:wrap;gap:8px}
 .reasons[hidden],.result-note textarea[hidden] {display:none}
-.reasons button {min-height:44px;padding:0 16px;border:1px solid var(--line-strong);border-radius:999px;background:#fff;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.reasons button {min-height:44px;padding:0 16px;border:1px solid var(--line-strong);border-radius:999px;background:#fff;color:var(--ink);font:inherit;font-size:16px;cursor:pointer}
 .reasons button[aria-pressed=true] {border:2px solid var(--purple);background:var(--lavender);font-weight:600}
 .checklist-item:not(:has(.result-defective input:checked, .result-missing input:checked)) .result-note {display:none}
 .checklist-item:has(.result-missing input:checked) [data-defective],.checklist-item:not(:has(.result-missing input:checked)) [data-missing] {display:none}
 .add-found {display:flex;justify-content:center;min-height:52px;margin:4px 0 20px;font-size:16px}
 .submit-bar {position:sticky;bottom:0;z-index:2;margin:0 -4px;padding:12px 4px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--canvas)}
-.checklist-progress {margin:0 0 8px;color:var(--muted);font-size:15px;text-align:center}
+.checklist-progress {margin:0 0 8px;color:var(--muted);font-size:16px;text-align:center}
 
 /* Adding an asset found in the room. */
 .find-type,.add-form label:not(.add-source label) {display:grid;gap:6px;margin:0 0 18px;font-size:16px;font-weight:600}
 .find-type input,.add-form input:not([type=radio]),.add-form select {min-height:52px;font-size:16px}
-.inspection-main section > h2 {margin:18px 0 10px;font-size:17px}
+.inspection-main section > h2 {margin:18px 0 10px;font-size:18px}
 .add-list {margin:0;padding:0;list-style:none}
 .add-list li {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:8px 16px}
 .add-list li[hidden] {display:none}
@@ -131,8 +131,8 @@
 .add-list span {font-size:16px}
 .add-list span small {display:block;color:var(--muted);font-size:14px}
 .add-list em i {margin-right:6px}
-.add-list em {color:#1c5a3b;font-size:15px;font-style:normal;font-weight:600}
-.add-list .button {min-height:48px;font-size:15px}
+.add-list em {color:#1c5a3b;font-size:16px;font-style:normal;font-weight:600}
+.add-list .button {min-height:48px;font-size:16px}
 .add-form fieldset,.add-form [role=radiogroup] {display:grid;gap:10px;margin:0 0 20px;padding:0;border:0}
 .add-form legend {margin:0 0 10px;padding:0;border:0;color:var(--ink);font-size:16px;font-weight:600}
 .add-source label {position:relative;display:block;margin:0;cursor:pointer}
@@ -147,7 +147,7 @@
 .add-note {margin:0 0 12px;padding:14px 16px;border-radius:10px;background:var(--lavender);font-size:16px}
 .added-done {padding:48px 0 24px;text-align:center}
 .added-done > i {display:grid;place-items:center;width:84px;height:84px;margin:0 auto 20px;border-radius:50%;background:#1f7a4d;color:#fff;font-size:34px}
-.added-done h1 {margin:0;font-size:26px}
+.added-done h1 {margin:0;font-size:28px}
 .added-done p {margin:4px 0 0;color:var(--muted);font-size:16px}
 .added-actions {display:grid;gap:10px}
 .correct-form {display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 18px}
@@ -176,7 +176,7 @@
 .rounds fieldset {display:grid;grid-template-columns:140px minmax(0,1fr);align-items:center;gap:12px;margin:0;padding:12px 20px;border:0;border-bottom:1px solid var(--line)}
 .rounds legend {float:left;color:var(--ink);margin:0;padding:0;border:0;font-size:16px;font-weight:600}
 .round-people {display:flex;flex-wrap:wrap;gap:8px}
-.round-people label {display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:0;padding:0 14px;border:1px solid var(--line-strong);border-radius:8px;font-size:15px;font-weight:500;cursor:pointer}
+.round-people label {display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:0;padding:0 14px;border:1px solid var(--line-strong);border-radius:8px;font-size:16px;font-weight:500;cursor:pointer}
 .round-people input {width:18px;height:18px;margin:0;accent-color:var(--purple)}
 .round-people label:has(:checked) {border-color:var(--purple);background:var(--lavender)}
 .round-people label:has(:focus-visible) {outline:2px solid var(--purple);outline-offset:2px}

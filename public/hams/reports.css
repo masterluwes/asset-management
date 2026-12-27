@@ -2,7 +2,7 @@
 .day-tiles div { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--surface-radius); background: var(--paper); box-shadow: var(--shadow); }
 .day-tiles .money { font-size: 28px; }
 .report-table { width: 100%; border-collapse: collapse; }
-.report-table :is(th, td) { padding: 12px; border-bottom: 1px solid var(--line); font-size: 15px; text-align: left; vertical-align: middle; }
+.report-table :is(th, td) { padding: 12px; border-bottom: 1px solid var(--line); font-size: 16px; text-align: left; vertical-align: middle; }
 .report-table thead th { background: #f8f9fb; color: var(--muted); font-size: 14px; font-weight: 600; }
 .report-table tbody th { font-weight: 600; }
 .report-table tfoot :is(th, td) { border-bottom: 0; font-weight: 700; }
@@ -38,7 +38,19 @@
 .report-table tbody th, .report-table tfoot th { background: none; color: var(--ink); }
 @media (max-width: 767px) {
   .report-table { min-width: 560px; }
-  .day-tiles .money { font-size: 20px; }
+  .day-tiles .money { font-size: 22px; }
   .sheet-choices label { justify-content: stretch; }
   .sheet-choices select { width: 100%; max-width: none; }
+}
+@media (max-width: 767px) {
+  /* A phone shows each type as a card, so the two amounts are never off the screen. */
+  .panel .value-table { display: block; min-width: 0; }
+  .panel .value-table thead { display: none; }
+  .panel .value-table :is(tbody, tfoot) { display: block; }
+  .panel .value-table tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  .panel .value-table tfoot tr { border-bottom: 0; }
+  .property-dashboard .panel .value-table :is(th, td) { display: block; padding: 0; border: 0; text-align: left; overflow-wrap: anywhere; }
+  .property-dashboard .panel .value-table td:nth-child(2) { text-align: right; }
+  .value-table td::before { content: attr(data-label); display: block; color: var(--muted); font-size: 14px; font-weight: 400; }
+  .value-table td:nth-child(2)::before { display: inline; margin-right: 6px; }
 }

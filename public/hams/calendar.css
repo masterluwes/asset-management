@@ -69,7 +69,7 @@
   .panel .calendar-grid td { display: table-cell; width: auto; }
   .calendar-grid th { padding: 10px 0; text-align: center; font-weight: 600; }
   .calendar-grid td { position: relative; height: 60px; padding: 6px 2px; text-align: center; line-height: 1; }
-  .calendar-date { display: grid; width: 32px; height: 32px; margin: 0 auto 6px; font-size: 15px; }
+  .calendar-date { display: grid; width: 32px; height: 32px; margin: 0 auto 6px; font-size: 16px; }
   .calendar-grid [aria-current="date"] .calendar-date { border-radius: 50%; }
   .calendar-grid td:not(.has-entries, .other-month) .calendar-date { font-weight: 400; }
   .calendar-entry { display: inline-block; width: 7px; height: 7px; margin: 0 1px; padding: 0; border-radius: 50%; background: var(--kind); font-size: 0; overflow: visible; }
@@ -80,4 +80,4 @@
   .calendar-date + .calendar-entry:focus-visible::after { outline: 3px solid var(--purple); outline-offset: -3px; }
   .day-kind { padding: 16px 14px; }
 }
-@media (max-width: 359px) { .calendar .panel-head { padding-inline: 8px; } .calendar-months, .calendar-months form { gap: 4px; } .calendar-months .button { min-width: 40px; padding-inline: 0; } .calendar-months select { padding-inline: 6px 0; font-size: 13px; } .calendar-kinds a { gap: 6px; padding-inline: 8px; font-size: 13px; } }
+@media (max-width: 359px) { .calendar .panel-head { padding-inline: 8px; } .calendar-months, .calendar-months form { gap: 4px; } .calendar-months .button { min-width: 40px; padding-inline: 0; } .calendar-months select { padding-inline: 6px 0; font-size: 16px; } .calendar-kinds a { gap: 6px; padding-inline: 8px; font-size: 14px; } }

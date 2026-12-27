@@ -1,7 +1,7 @@
 /* The asset registry, and other tables of rooms and assets with ticks (dashboard). */
 .registry-filters { display: grid; grid-template-columns: minmax(0, 1fr) 150px 170px auto; gap: 10px; padding: 16px 18px 12px; }
 .registry-filters label { display: block; margin: 0; }
-.registry-filters :is(input, select) { width: 100%; min-height: 44px; margin: 0; font-size: 15px; }
+.registry-filters :is(input, select) { width: 100%; min-height: 44px; margin: 0; font-size: 16px; }
 .registry-search { position: relative; }
 .registry-search i { position: absolute; top: 15px; left: 14px; color: var(--muted); }
 .registry-search input[type="search"] { padding-left: 38px; }
@@ -22,14 +22,14 @@
 .registry-table th a { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; color: inherit; }
 .registry-table th a i { color: #a3abc2; font-size: 14px; }
 .registry-table th[aria-sort] a, .registry-table th[aria-sort] a i { color: var(--ink); }
-.registry-table td { padding: 12px; border-bottom: 1px solid var(--line); font-size: 15px; vertical-align: middle; overflow-wrap: break-word; }
+.registry-table td { padding: 12px; border-bottom: 1px solid var(--line); font-size: 16px; vertical-align: middle; overflow-wrap: break-word; }
 .registry-table :is(th, td):first-child { padding-left: 18px; }
 .registry-table :is(th, td):last-child { padding-right: 18px; }
 .registry-table small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; }
 .registry-table .tick { width: 52px; }
 .registry-table .tick input { display: block; width: 20px; height: 20px; margin: 0; accent-color: var(--purple); cursor: pointer; }
 .registry-table .registry-room { width: 110px; }
-.registry-room strong { font-size: 17px; }
+.registry-room strong { font-size: 18px; }
 .registry-asset { min-width: 170px; }
 .registry-type { min-width: 110px; }
 .registry-asset a { color: var(--purple); font-weight: 600; }
@@ -40,13 +40,13 @@
 .registry-table tr.row-link:hover td { background: #f6f7fc; }
 .registry-table tr:has(.tick input:checked) td { background: #eef2fd; }
 .registry-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; }
-.registry-pages span { margin-right: auto; color: var(--muted); font-size: 15px; }
+.registry-pages span { margin-right: auto; color: var(--muted); font-size: 16px; }
 
 .ticked-bar { position: fixed; z-index: 20; bottom: 24px; left: 50%; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 24px); padding: 12px 14px 12px 20px; border-radius: 12px; background: #17203b; color: #fff; box-shadow: 0 12px 32px rgba(16, 24, 45, .35); transform: translateX(-50%); }
 .ticked-bar[hidden] { display: none; }
-.ticked-bar strong { font-size: 15px; white-space: nowrap; }
+.ticked-bar strong { font-size: 16px; white-space: nowrap; }
 .ticked-bar .button { min-height: 44px; white-space: nowrap; }
-.ticked-clear { min-height: 44px; padding: 0 6px; border: 0; background: none; color: #d6def8; font-size: 15px; text-decoration: underline; cursor: pointer; }
+.ticked-clear { min-height: 44px; padding: 0 6px; border: 0; background: none; color: #d6def8; font-size: 16px; text-decoration: underline; cursor: pointer; }
 .ticked-bar :focus-visible { outline-color: #fff; }
 /* Room under the last row for the bar. */
 body:has(.ticked-bar:not([hidden])) .property-main { padding-bottom: 110px; }

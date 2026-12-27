@@ -9,8 +9,8 @@
         body { margin: 0; color: #000; background: #eef0f6; font-family: "Segoe UI", Arial, sans-serif; }
         header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px 20px; border-bottom: 1px solid #cfd4e4; background: #fff; }
         h1 { margin: 0; font-size: 18px; } header p { flex: 1 1 260px; margin: 0; color: #4d5672; font-size: 14px; }
-        header a { display: inline-flex; align-items: center; min-height: 44px; color: #1f49b6; font-size: 15px; }
-        button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 8px; background: #2850c4; color: #fff; font: 600 15px "Segoe UI", Arial, sans-serif; cursor: pointer; }
+        header a { display: inline-flex; align-items: center; min-height: 44px; color: #1f49b6; font-size: 16px; }
+        button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 8px; background: #2850c4; color: #fff; font: 600 16px "Segoe UI", Arial, sans-serif; cursor: pointer; }
         button:focus-visible, a:focus-visible { outline: 3px solid #1f49b6; outline-offset: 2px; }
         .sheet { display: grid; grid-template-columns: repeat(3, 63.5mm); grid-auto-rows: 33.9mm; gap: 0 2.5mm; width: 210mm; min-height: 297mm; margin: 20px auto; padding: 12.9mm 7.25mm; background: #fff; break-after: page; }
         .sheet:last-child { break-after: auto; }
