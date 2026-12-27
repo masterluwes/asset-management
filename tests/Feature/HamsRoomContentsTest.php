@@ -200,8 +200,8 @@ class HamsRoomContentsTest extends TestCase
         $register = fn (int $department, int $room) => $this->post('/asset-registry', ['category_id' => $sauna, 'model_id' => $model, 'department_id' => $department, 'room_ids' => [$room], 'purchase_date' => '2026-01-10']);
 
         $this->member('Property Admin', $this->other);
-        foreach (['/floors-and-rooms/asset-list', '/asset-registry/register', '/asset-registry', '/asset-registry/rooms'] as $page) {
-            $this->get($page)->assertDontSee('Sauna bench');
+        foreach (['/floors-and-rooms/asset-list', '/asset-registry/register', '/asset-registry', '/asset-registry/register-by-room-class'] as $page) {
+            $this->get($page)->assertOk()->assertDontSee('Sauna bench');
         }
         $theirRoom = $this->room('9', null, $this->other);
         $register($theirs, $theirRoom)->assertSessionHasErrors(['category_id', 'model_id']);
