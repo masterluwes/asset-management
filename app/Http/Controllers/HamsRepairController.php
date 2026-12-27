@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\HamsPhotos;
 use App\Helpers\HamsRepairs;
 use App\Http\Traits\ResolvesHamsProperty;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * An asset's way through a repair: anyone of the property reports a problem, people who manage assets send it for repair
@@ -34,13 +37,22 @@ class HamsRepairController extends Controller
             }
             DB::table('hams_repairs')->insert([
                 'company_id' => $property, 'asset_id' => $asset, 'problem' => trim($data['problem']),
-                'photo' => $photo ? HamsAssetController::savePhoto($photo->get(), $photo->extension()) : null,
+                'photo' => $photo ? HamsPhotos::saveProblem($property, $photo) : null,
                 'reported_at' => now(), 'reported_by_name' => HamsRepairs::me(),
             ]);
             HamsAssetRecordController::record($property, $asset, 'problem_reported', null, null, trim($data['problem']));
         });
 
         return to_route('hams.assets.show', $asset)->with('success', trans('hams/repairs.reported'));
+    }
+
+    /** A photo of a problem, looked up in the user's own property only. */
+    public function photo(string $name): StreamedResponse
+    {
+        $path = HamsPhotos::problemPath($this->propertyId(), $name);
+        abort_unless(Storage::exists($path), 404);
+
+        return Storage::response($path, null, ['Cache-Control' => 'private, max-age=86400']);
     }
 
     /** Sends one asset, or all ticked ones, for repair. Those already in repair or retired are left as they are. */

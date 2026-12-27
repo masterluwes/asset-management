@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\FileStorage;
 use App\Helpers\HamsCatalog;
+use App\Helpers\HamsPhotos;
 use App\Helpers\HamsRepairs;
 use App\Helpers\HamsRoomContents;
 use App\Helpers\HamsRoomTypes;
@@ -143,7 +144,9 @@ class HamsAssetController extends Controller
             $photo = null;
         }
         if ($request->hasFile('photo')) {
-            $photo = ['path' => $request->file('photo')->store('app/hams-photos', 'local'), 'extension' => $request->file('photo')->extension()];
+            $clean = HamsPhotos::clean($request->file('photo'));
+            $photo = ['path' => 'app/hams-photos/'.$request->file('photo')->hashName(), 'extension' => $request->file('photo')->extension()];
+            Storage::disk('local')->put($photo['path'], $clean);
         }
         if (count($rooms) > 1 && $request->input('confirmed') !== $roomIds) {
             if ($photo) {
@@ -380,7 +383,7 @@ class HamsAssetController extends Controller
     {
         return $this->createAsset($property, $columns + ['asset_tag' => $this->nextTags($property, $this->tagPrefix($property, $department, $model), 1, true)[0],
             'model_id' => $model, 'status_id' => self::inUseStatus(), 'hams_department_id' => $department, 'location_id' => $room, 'rtd_location_id' => $room,
-        ] + ($photo ? ['image' => self::savePhoto($photo->getContent(), $photo->extension())] : []), $reason);
+        ] + ($photo ? ['image' => self::savePhoto(HamsPhotos::clean($photo), $photo->extension())] : []), $reason);
     }
 
     /** Saves one new asset of the property in "In use" and records it in the asset's history. */
@@ -664,11 +667,6 @@ class HamsAssetController extends Controller
         Storage::disk('public')->put(FileStorage::Assets->publicPath().$name, $contents);
 
         return $name;
-    }
-
-    public static function photoUrl(string $name): string
-    {
-        return Storage::disk('public')->url(FileStorage::Assets->publicPath().$name);
     }
 
     /** The property's supplier names, suggested on the asset forms. */

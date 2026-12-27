@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\FileStorage;
+use App\Helpers\HamsPhotos;
 use App\Helpers\HamsRepairs;
 use App\Helpers\HamsTime;
 use App\Helpers\Helper;
@@ -263,7 +264,7 @@ class HamsAssetRecordController extends Controller
             }
             $oldPhoto = $record->image;
             if ($photo) {
-                $record->image = HamsAssetController::savePhoto($photo->get(), $photo->extension());
+                $record->image = HamsAssetController::savePhoto(HamsPhotos::clean($photo), $photo->extension());
             }
             $after = $this->editable($record);
             $changes = [];

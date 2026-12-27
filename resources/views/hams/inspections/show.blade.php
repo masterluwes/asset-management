@@ -25,7 +25,7 @@
                         <small>{{ $result->previous ? trans('hams/inspections.previous', ['result' => trans('hams/inspections.results.'.$result->previous)]) : trans('hams/inspections.previous_none') }}</small>
                     @endif
                     @if ($result->note)<small class="recorded-note">{{ $result->note }}</small>@endif
-                    @if ($result->photo)<a class="problem-photo" href="{{ $photo = \App\Http\Controllers\HamsAssetController::photoUrl($result->photo) }}" target="_blank" rel="noopener"><img src="{{ $photo }}" alt="{{ trans('hams/repairs.photo_of_problem') }}" width="120" height="90" loading="lazy"></a>@endif
+                    @if ($result->photo)<a class="problem-photo" href="{{ $photo = \App\Helpers\HamsPhotos::problemUrl($result->photo) }}" target="_blank" rel="noopener"><img src="{{ $photo }}" alt="{{ trans('hams/repairs.photo_of_problem') }}" width="120" height="90" loading="lazy"></a>@endif
                     @if ($result->now)<small class="now-note">{{ $result->now }}</small>@endif
                 </li>
             @endforeach

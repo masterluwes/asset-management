@@ -30,7 +30,7 @@
                     @if ($asset->room_blocked)<span class="inventory-condition" data-tone="danger">{{ trans('hams/repairs.room_blocked') }}</span>@endif
                 </p>
             @endif
-            @if ($asset->problem_photo)<a class="problem-photo" href="{{ $photo = \App\Http\Controllers\HamsAssetController::photoUrl($asset->problem_photo) }}" target="_blank" rel="noopener"><img src="{{ $photo }}" alt="{{ trans('hams/repairs.photo_of_problem') }}" width="120" height="90"></a>@endif
+            @if ($asset->problem_photo)<a class="problem-photo" href="{{ $photo = \App\Helpers\HamsPhotos::problemUrl($asset->problem_photo) }}" target="_blank" rel="noopener"><img src="{{ $photo }}" alt="{{ trans('hams/repairs.photo_of_problem') }}" width="120" height="90"></a>@endif
         </div>
         <div class="problem-actions">
             @if ($asset->state === 'repair')

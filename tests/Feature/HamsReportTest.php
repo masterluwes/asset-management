@@ -70,7 +70,7 @@ class HamsReportTest extends TestCase
 
     public function test_photo_of_a_defect_is_saved_with_its_result()
     {
-        Storage::fake('public');
+        Storage::fake(config('filesystems.default'));
         $room = $this->room('301');
         [$broken, $fine] = [$this->asset($room, 'A1'), $this->asset($room, 'A2')];
         $this->member($this->property);
@@ -96,7 +96,7 @@ class HamsReportTest extends TestCase
 
     public function test_photo_is_refused_for_other_files_other_assets_and_other_people()
     {
-        Storage::fake('public');
+        Storage::fake(config('filesystems.default'));
         $room = $this->room('301');
         $asset = $this->asset($room, 'A1');
         $elsewhere = $this->asset($this->room('302'), 'A2');

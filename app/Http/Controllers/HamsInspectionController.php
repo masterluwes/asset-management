@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\HamsPhotos;
 use App\Helpers\HamsRepairs;
 use App\Helpers\HamsRoomContents;
 use App\Helpers\HamsTime;
@@ -194,18 +195,19 @@ class HamsInspectionController extends Controller
     /** A photo of a problem, sent as soon as it is taken so a long inspection never loses it; a new one replaces it. */
     public function photo(Request $request, int $checklist, int $asset): JsonResponse
     {
-        $checklist = $this->ownChecklist($this->propertyFor('inspect_rooms'), $checklist);
+        $property = $this->propertyFor('inspect_rooms');
+        $checklist = $this->ownChecklist($property, $checklist);
         abort_unless(in_array($asset, json_decode($checklist->asset_ids, true), true), 404);
         abort_if(DB::table('hams_inspections')->where('checklist_id', $checklist->id)->exists(), 409);
         $request->validate(['photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.HamsAssetController::PHOTO_KB]],
             ['photo.*' => trans('hams/inspections.photo_failed')]);
-        $name = HamsAssetController::savePhoto($request->file('photo')->get(), $request->file('photo')->extension());
+        $name = HamsPhotos::saveProblem($property, $request->file('photo'));
         DB::transaction(function () use ($checklist, $asset, $name) {
             $photos = json_decode((string) DB::table('hams_room_checklists')->where('id', $checklist->id)->lockForUpdate()->value('photos'), true) ?: [];
             DB::table('hams_room_checklists')->where('id', $checklist->id)->update(['photos' => json_encode([$asset => $name] + $photos)]);
         });
 
-        return response()->json(['url' => HamsAssetController::photoUrl($name)]);
+        return response()->json(['url' => HamsPhotos::problemUrl($name)]);
     }
 
     /**

@@ -193,6 +193,7 @@ return [
     // Who did what (FR-10).
     'forgot_title' => 'Forgot your password?',
     'forgot_send' => 'Send me a link',
+    'keep_signed_in' => 'Keep me signed in',
     'forgot_help' => 'Use the email address your invitation was sent to. If you cannot remember it, ask your Property Admin.',
     'edit_property' => 'Edit property details',
     'history' => [
