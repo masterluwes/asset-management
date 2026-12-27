@@ -103,12 +103,37 @@ class HamsInspectionSubmitTest extends TestCase
         foreach ([$tv, $broken] as $asset) {
             $this->post(route('hams.assets.report', $asset), ['problem' => 'No sound'])->assertSessionHasNoErrors();
         }
-        $this->submit($this->openedChecklist($room), ['results' => [$tv => 'working', $broken => 'defective']])->assertSessionHasNoErrors();
+        $this->travel(1)->minutes();
+        $checklist = $this->openedChecklist($room);
+        $this->get(route('hams.inspections.checklist', $checklist))->assertSee('Problem reported: No sound')->assertDontSee('hams/room-classes.');
+        $this->submit($checklist, ['results' => [$tv => 'working', $broken => 'defective']])->assertSessionHasNoErrors();
 
         $this->assertNotNull(DB::table('hams_repairs')->where('asset_id', $tv)->value('closed_at'));
         $this->assertNull(DB::table('hams_repairs')->where('asset_id', $broken)->value('closed_at'));
         $this->member($this->property, 'Property Admin');
         $this->get(route('hams.assets.history', $tv))->assertSee(trans('hams/repairs.found_working'));
+    }
+
+    public function test_an_inspection_leaves_a_problem_its_checklist_did_not_show_open(): void
+    {
+        $tv = $this->asset($room = $this->room('301'), 'TV-1');
+        $this->member($this->property);
+        $report = fn () => $this->post(route('hams.assets.report', $tv), ['problem' => 'No sound'])->assertSessionHasNoErrors();
+        $open = fn () => DB::table('hams_repairs')->where('asset_id', $tv)->whereNull('closed_at')->count();
+
+        // Reported while the checklist was already open.
+        $checklist = $this->openedChecklist($room);
+        $this->travel(5)->minutes();
+        $report();
+        $this->submit($checklist, ['results' => [$tv => 'working']])->assertSessionHasNoErrors();
+        $this->assertSame(1, $open());
+
+        // Correcting that inspection later says nothing about the report either.
+        $this->travel(5)->minutes();
+        $this->post(route('hams.inspections.correct', DB::table('hams_inspections')->value('id')))->assertRedirect();
+        $this->submit((int) DB::table('hams_room_checklists')->max('id'), ['results' => [$tv => 'working']])->assertSessionHasNoErrors();
+        $this->assertSame(2, DB::table('hams_inspections')->count());
+        $this->assertSame(1, $open());
     }
 
     public function test_an_expired_session_leads_back_to_the_same_checklist(): void

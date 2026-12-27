@@ -90,7 +90,7 @@ return [
     'photo_hint' => 'A JPG, PNG or WebP picture of the asset, up to 5 MB.',
     'photo_replace_hint' => 'Choose a new picture to replace the current one (JPG, PNG or WebP, up to 5 MB).',
     'photo_kept' => 'The photo you chose is kept and goes on every asset of this registration. Choose another to replace it.',
-    'photo_invalid' => 'The photo must be a JPG, PNG or WebP picture of 5 MB or less.',
+    'photo_invalid' => 'The photo must be a JPG, PNG or WebP picture of at most 5 MB and 12 megapixels.',
     'photo_alt' => 'Photo of asset :tag',
     'purchase_date' => 'Purchase date',
     'purchase_cost' => 'Cost (:currency)',

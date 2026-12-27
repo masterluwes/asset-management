@@ -6,6 +6,7 @@ use App\Http\Controllers\HamsAssetRecordController;
 use App\Http\Controllers\HamsInspectionController;
 use App\Models\Statuslabel;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -71,10 +72,17 @@ class HamsRepairs
             ->where('company_id', $property)->whereNotNull('closed_at')->groupBy('asset_id');
     }
 
-    /** An inspection that finds the assets working answers the problems reported before it, unless they are already in repair. */
-    public static function foundWorking(int $property, array $assets): void
+    /** Problems reported and not sent for repair yet, by asset id. */
+    public static function reported(int $property, array $assets): Collection
     {
-        $reported = self::open($property)->whereIn('asset_id', $assets)->whereNull('sent_at')->pluck('asset_id', 'id');
+        return self::open($property)->whereIn('asset_id', $assets)->whereNull('sent_at')->whereNotNull('reported_at')
+            ->get(['id', 'asset_id', 'problem', 'reported_at', 'reported_by_name'])->keyBy('asset_id');
+    }
+
+    /** An inspection that finds the assets working answers the problems its checklist showed; a later report stays open. */
+    public static function foundWorking(int $property, array $assets, string $openedAt): void
+    {
+        $reported = self::reported($property, $assets)->where('reported_at', '<', $openedAt)->pluck('asset_id', 'id');
         DB::table('hams_repairs')->whereIn('id', $reported->keys())->update(['closed_at' => now(), 'closed_by_name' => self::me()]);
         foreach ($reported as $asset) {
             HamsAssetRecordController::record($property, $asset, 'back_in_use', null, null, trans('hams/repairs.found_working'));

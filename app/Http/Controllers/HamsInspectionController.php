@@ -157,6 +157,7 @@ class HamsInspectionController extends Controller
             'areas' => self::numbered($assets)->groupBy('area')->sortKeysUsing(fn (string $a, string $b) => HamsRoomContents::areaOrder($a ?: null) <=> HamsRoomContents::areaOrder($b ?: null)),
             'photos' => json_decode((string) $checklist->photos, true) ?: [],
             'conditions' => self::latestConditions($property)->whereIn('r.asset_id', $assets->pluck('id'))->get()->keyBy('asset_id'),
+            'reports' => HamsRepairs::reported($property, $assets->pluck('id')->all()),
             'canAdd' => self::canAddAssets($property),
             'correcting' => $checklist->corrects_id ? DB::table('hams_inspections')->where('id', $checklist->corrects_id)->first(['submitted_at']) : null,
             'inspectedToday' => ! $checklist->corrects_id && $lastInspection && HamsTime::local($lastInspection->submitted_at)->isSameDay(HamsTime::local(now())) ? $lastInspection : null,
@@ -280,7 +281,10 @@ class HamsInspectionController extends Controller
                     'floor_name' => $room->floor,
                     'created_at' => $now,
                 ], $loaded));
-                HamsRepairs::foundWorking($property, array_keys(array_filter($validated['results'], fn ($result) => $result === 'working')));
+                // A correction is about an earlier day, so it says nothing about a problem reported since.
+                if (! $checklist->corrects_id) {
+                    HamsRepairs::foundWorking($property, array_keys(array_filter($validated['results'], fn ($result) => $result === 'working')), $checklist->opened_at);
+                }
             });
         } catch (UniqueConstraintViolationException) {
             // A second submit of the same checklist raced this one; the first copy is kept.

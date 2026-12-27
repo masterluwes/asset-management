@@ -104,6 +104,8 @@
 .checklist-item > strong {font-size:18px}
 .asset-tag {color:var(--muted);font-size:14px}
 .repair-note {justify-self:start;padding:3px 10px;border-radius:6px;background:#ece6fa;color:#4a2f8a;font-size:14px;font-weight:600}
+.open-report {margin:4px 0;color:var(--red);font-size:16px;overflow-wrap:anywhere}
+.open-report span {color:var(--muted);font-size:14px}
 .last-result {display:flex;flex-wrap:wrap;gap:2px 10px;color:var(--muted);font-size:14px}
 .last-result p {flex-basis:100%;margin:0;color:var(--ink)}
 .result-note {margin-top:12px}

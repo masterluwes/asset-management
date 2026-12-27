@@ -46,7 +46,7 @@
             <p class="feedback warning" role="alert" data-scan-note hidden>{{ trans('hams/inspections.scan_not_here') }}</p>
             @foreach ($areas as $area => $assets)
                 <details class="checklist-area" open data-template="{{ trans('hams/inspections.progress') }}">
-                    <summary><span><strong>{{ \App\Http\Controllers\HamsAssetRecordController::areaName($area ?: null) ?? trans('hams/room-classes.no_area') }}</strong>
+                    <summary><span><strong>{{ \App\Http\Controllers\HamsAssetRecordController::areaName($area ?: null) ?? trans('hams/room-classes.area_other') }}</strong>
                         <small data-area-progress>{{ trans('hams/inspections.progress', ['checked' => $assets->whereIn('id', array_keys($answers))->count(), 'total' => $assets->count()]) }}</small></span>
                         <em aria-hidden="true">{{ trans('hams/inspections.change') }}</em></summary>
                     <ul class="panel checklist">
@@ -57,6 +57,7 @@
                                 <strong>{{ $asset->label }}</strong>
                                 <span class="asset-tag">{{ $asset->asset_tag }} &middot; {{ $asset->model }}@if ($asset->hams_old_label) &middot; {{ trans('hams/inspections.old_label') }} {{ $asset->hams_old_label }}@endif</span>
                                 @if ($inRepair)<span class="repair-note">{{ trans('hams/inspections.in_repair') }}</span>@endif
+                                @if ($report = $reports[$asset->id] ?? null)<p class="open-report"><strong>{{ trans('hams/inspections.open_report', ['problem' => $report->problem]) }}</strong> <span>{{ trans('hams/repairs.reported_by', ['name' => $report->reported_by_name, 'date' => \App\Helpers\HamsTime::date($report->reported_at)]) }}</span></p>@endif
                                 <div class="last-result">
                                     @if ($last)
                                         <span class="result-text result-{{ $last->condition }}">{{ trans('hams/inspections.last_result', ['result' => trans('hams/inspections.results.'.$last->condition)]) }}</span>
