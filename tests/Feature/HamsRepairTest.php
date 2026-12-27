@@ -153,6 +153,23 @@ class HamsRepairTest extends TestCase
         $this->assertSame(0, DB::table('hams_repairs')->where('asset_id', $retired)->count());
     }
 
+    public function test_an_asset_in_repair_that_an_inspection_cannot_find_shows_both(): void
+    {
+        [$found, $lost] = [$this->asset('HBR-1'), $this->asset('HBR-2')];
+        $this->member('Property Admin');
+        $this->inspected($found, 'missing');
+        $this->travel(1)->minutes();
+        $this->post(route('hams.assets.send'), ['ids' => [$found, $lost]])->assertSessionHasNoErrors();
+        $this->travel(1)->minutes();
+        $this->inspected($lost, 'missing');
+
+        // Missing before it was sent no longer counts. The repair list and the full list both show it.
+        foreach ([[], ['state' => 'repair']] as $query) {
+            $page = $this->get(route('hams.assets.index', $query))->assertOk()->getContent();
+            $this->assertSame(1, substr_count($page, 'data-tone="missing"'));
+        }
+    }
+
     public function test_the_registry_chips_count_every_state_once_and_leave_mistakes_out(): void
     {
         [$ok, $broken, $gone, , $retired] = [$this->asset('A-1'), $this->asset('A-2'), $this->asset('A-3'), $this->asset('A-4', ['status_id' => $this->repair]),

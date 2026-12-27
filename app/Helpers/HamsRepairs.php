@@ -72,6 +72,12 @@ class HamsRepairs
             ->where('company_id', $property)->whereNotNull('closed_at')->groupBy('asset_id');
     }
 
+    /** In repair, but an inspection after it was sent could not find it. The asset has the columns of columns(). */
+    public static function missingInRepair(object $asset): bool
+    {
+        return $asset->state === 'repair' && $asset->condition === 'missing' && (! $asset->sent_at || $asset->condition_at > $asset->sent_at);
+    }
+
     /** Problems reported and not sent for repair yet, by asset id. */
     public static function reported(int $property, array $assets): Collection
     {

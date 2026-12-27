@@ -124,7 +124,7 @@ class HamsFoundAssetTest extends TestCase
         $this->get("/inspections/checklists/$checklist/add?type=".$type($safe))->assertRedirect("/inspections/checklists/$checklist/add")->assertSessionHasErrors('type');
 
         $this->member('Property Admin');
-        $this->get('/floors-and-rooms/asset-list')->assertSee('1 asset has no department yet');
+        $this->get('/floors-and-rooms/asset-list')->assertSee('1 asset type has no department yet');
     }
 
     public function test_an_asset_from_another_room_is_only_ever_moved_into_the_inspected_room()
