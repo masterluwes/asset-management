@@ -185,6 +185,7 @@ return [
         'sent_for_repair' => 'Sent for repair',
         'repair_started' => 'Repair started',
         'repair_fixed' => 'Marked as fixed',
+        'repair_reopened' => 'Still broken',
         'back_in_use' => 'Back in use',
     ],
     'serial_taken' => 'This serial number is already registered.',

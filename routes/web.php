@@ -1179,6 +1179,9 @@ Route::middleware(['auth', 'throttle:hams'])->prefix('asset-types')->name('hams.
 // The property's calendar: inspections, repairs, warranties and asset records by day. Snipe-IT's own page keeps /calendar.
 Route::middleware(['auth', 'throttle:hams'])->get('property-calendar', [\App\Http\Controllers\HamsCalendarController::class, 'index'])->name('hams.calendar');
 
+// The bell: alerts between Staff and Maintenance (TI2-45).
+Route::middleware(['auth', 'throttle:hams'])->get('alerts', [\App\Http\Controllers\HamsAlertController::class, 'index'])->name('hams.alerts');
+
 // My profile of any HAMS account (TI2-23): details, password, email and devices; the controller enforces the role.
 Route::middleware(['auth', 'throttle:hams'])->prefix('my-profile')->name('hams.account.')
     ->controller(\App\Http\Controllers\HamsAccountController::class)->group(function () {
@@ -1239,15 +1242,15 @@ Route::middleware(['auth', 'throttle:hams'])->prefix('asset-registry/{asset}')->
         Route::post('retire', 'retire')->name('retire');
         Route::post('reinstate', 'reinstate')->name('reinstate');
     });
-// Repairs: report a problem, send for repair (one or many), start, fixed, back in use.
+// Repairs: Staff report a problem, Maintenance starts and fixes it, Staff put it back in use or return it.
 Route::middleware(['auth', 'throttle:hams'])->prefix('asset-registry')->where(['asset' => '[0-9]{1,18}'])->name('hams.assets.')
     ->controller(\App\Http\Controllers\HamsRepairController::class)->group(function () {
-        Route::post('send-for-repair', 'send')->name('send');
         Route::get('problem-photos/{name}', 'photo')->where('name', '[A-Za-z0-9]{40}\.(jpg|jpeg|png|webp)')->name('problem-photo');
         Route::post('{asset}/problem', 'report')->middleware('throttle:30,60,report')->name('report');
         Route::post('{asset}/start', 'start')->name('start');
         Route::post('{asset}/fixed', 'fixed')->name('fixed');
         Route::post('{asset}/back-in-use', 'backInUse')->name('back');
+        Route::post('{asset}/still-broken', 'reopen')->name('reopen');
     });
 // The Files tab (TI2-185): list and download for everyone of the property, upload for the Property Admin and Staff, no delete.
 Route::middleware(['auth', 'throttle:hams'])->prefix('asset-registry/{asset}/files')->where(['asset' => '[0-9]{1,18}', 'file' => '[0-9]{1,18}'])

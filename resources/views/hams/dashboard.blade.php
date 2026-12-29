@@ -6,6 +6,7 @@
     $canManage = $user->hamsCan('manage_assets');
     $isPropertyAdmin = $user->hamsRole() === 'property';
     $repairs = $user->hasHamsAccess(['maintenance']);
+    $checks = $user->hasHamsAccess(['staff']);
     // Property Admins have the registry; everyone else has the same list of the assets placed in rooms.
     $list = fn (string $state) => route($isPropertyAdmin ? 'hams.assets.index' : 'hams.assets.rooms', ['state' => $state]);
     $showDue = $isPropertyAdmin || $canInspect;
@@ -67,6 +68,7 @@
     @else
         <div class="day-columns">
             <div class="day-main">
+                @if ($checks && $dashboard['fixed']->isNotEmpty())@include('hams.dashboard.fixed')@endif
                 @if ($canInspect && ! $isPropertyAdmin)
                     @if ($room = $dashboard['dueRooms']->first())
                         <section class="panel day-next">
@@ -77,18 +79,14 @@
                     @include('hams.dashboard.due', ['mine' => $dashboard['myFloors']->isNotEmpty()])
                 @endif
                 @if ($repairs)@include('hams.dashboard.repairs')@endif
-                @if ($canManage)
-                    @if ($dashboard['fixed']->isNotEmpty())@include('hams.dashboard.fixed')@endif
-                    @include('hams.dashboard.send')
-                @endif
+                @if ($isPropertyAdmin)@include('hams.dashboard.assets', ['state' => 'send', 'title' => trans('hams/repairs.states.send'), 'none' => trans('hams/dashboard.none_waiting')])@endif
             </div>
             <div class="day-side">
-                @unless ($canManage)@include('hams.dashboard.assets', ['state' => 'send', 'title' => trans('hams/repairs.states.send'), 'none' => trans('hams/dashboard.none_waiting')])@endunless
+                @unless ($isPropertyAdmin || $repairs)@include('hams.dashboard.assets', ['state' => 'send', 'title' => trans('hams/repairs.states.send'), 'none' => trans('hams/dashboard.none_waiting')])@endunless
                 @include('hams.dashboard.assets', ['state' => 'missing', 'title' => trans('hams/dashboard.missing'), 'none' => trans('hams/dashboard.all_found')])
                 @if ($showDue && ($isPropertyAdmin || ! $canInspect))@include('hams.dashboard.due', ['mine' => false])@endif
             </div>
         </div>
     @endif
     </div>
-    @if ($tab === 'action' && $canManage && $dashboard['send']->isNotEmpty())@include('hams.assets.ticked-bar')@endif
 @stop

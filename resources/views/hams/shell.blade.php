@@ -41,6 +41,10 @@
                 @if ($shellRole)
                     <button type="button" class="search-trigger" aria-keyshortcuts="Control+K"><i aria-hidden="true" class="fas fa-search"></i><span>{{ trans($shellRole !== 'system' && request()->attributes->get('hamsManaged') ? 'hams.find_anything' : 'hams.find_page') }}</span><kbd>Ctrl K</kbd></button>
                 @endif
+                @if (in_array($shellRole, ['property', 'staff', 'maintenance'], true))
+                    @php($newAlerts = \App\Helpers\HamsAlerts::unread(auth()->user()))
+                    <a class="icon-button bell" href="{{ route('hams.alerts') }}" aria-label="{{ $newAlerts ? trans('hams/alerts.new_count', ['count' => $newAlerts]) : trans('hams/alerts.title') }}"><i class="fas fa-bell" aria-hidden="true"></i>@if ($newAlerts)<b aria-hidden="true">{{ $newAlerts > 99 ? '99+' : $newAlerts }}</b>@endif</a>
+                @endif
                 @include('hams.partials.account-menu')
             </div>
         </header>

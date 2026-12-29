@@ -72,11 +72,6 @@
                                         {{-- The ones over the usual number are the extra ones. --}}
                                         @if ($i >= $row->assets->count() - $row->extra)<span class="room-extra">{{ trans('hams/rooms.extra') }}</span>@endif
                                         @if ($asset->state !== 'ok')<x-hams-asset-badge :asset="$asset" />@endif
-                                        @if ($canRegister && $asset->state === 'send')
-                                            <form method="post" action="{{ route('hams.assets.send') }}">@csrf<input type="hidden" name="ids[]" value="{{ $asset->id }}"><button class="button small">{{ trans('hams/repairs.send') }}<span class="sr-only"> {{ $asset->asset_tag }}</span></button></form>
-                                        @elseif ($canRegister && $asset->state === 'repair')
-                                            <form method="post" action="{{ route('hams.assets.back', $asset->id) }}">@csrf<button class="button small">{{ trans('hams/repairs.back') }}<span class="sr-only"> {{ $asset->asset_tag }}</span></button></form>
-                                        @endif
                                     </div>
                                 </li>
                             @endforeach

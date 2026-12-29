@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\HamsAlerts;
 use App\Helpers\HamsPhotos;
 use App\Helpers\HamsRepairs;
 use App\Helpers\HamsRoomContents;
@@ -254,9 +255,13 @@ class HamsInspectionController extends Controller
 
         $user = auth()->user();
         $assets = $this->assetQuery($property)->whereIn('assets.id', $loaded)->get()->keyBy('id');
+        // Maintenance already knows of the ones waiting for repair or in repair.
+        $known = HamsRepairs::join($this->assetQuery($property), $property)->whereIn('assets.id', $loaded)
+            ->whereRaw(HamsRepairs::state()." IN ('send', 'repair')")->pluck('assets.id')->all();
+        $defective = array_keys(array_filter($validated['results'], fn ($result) => $result === 'defective'));
         try {
             $photos = json_decode((string) $checklist->photos, true) ?: [];
-            DB::transaction(function () use ($checklist, $property, $user, $loaded, $validated, $assets, $room, $photos) {
+            $returned = DB::transaction(function () use ($checklist, $property, $user, $loaded, $validated, $assets, $room, $photos) {
                 $now = now();
                 $inspection = DB::table('hams_inspections')->insertGetId([
                     'company_id' => $property,
@@ -284,8 +289,16 @@ class HamsInspectionController extends Controller
                 // A correction is about an earlier day, so it says nothing about a problem reported since.
                 if (! $checklist->corrects_id) {
                     HamsRepairs::foundWorking($property, array_keys(array_filter($validated['results'], fn ($result) => $result === 'working')), $checklist->opened_at);
+
+                    return HamsRepairs::checkedByInspection($property, $validated['results'], $checklist->opened_at);
                 }
+
+                return [];
             });
+            HamsAlerts::reported($property, array_values(array_diff($defective, $known)));
+            foreach ($returned as $asset) {
+                HamsAlerts::reopened($property, $asset);
+            }
         } catch (UniqueConstraintViolationException) {
             // A second submit of the same checklist raced this one; the first copy is kept.
         }

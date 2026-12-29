@@ -2,6 +2,7 @@
 
 namespace App\Helpers;
 
+use App\Http\Controllers\HamsAssetController;
 use App\Http\Controllers\HamsAssetRecordController;
 use App\Http\Controllers\HamsInspectionController;
 use App\Models\Statuslabel;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Where an asset is between "something is wrong" and "back in use". Every list, count and badge reads the state from here:
- * send (to send for repair), repair (in repair), missing, retired, or ok.
+ * send (waiting for repair), repair (in repair), missing, retired, or ok.
  */
 class HamsRepairs
 {
@@ -83,6 +84,64 @@ class HamsRepairs
     {
         return self::open($property)->whereIn('asset_id', $assets)->whereNull('sent_at')->whereNotNull('reported_at')
             ->get(['id', 'asset_id', 'problem', 'reported_at', 'reported_by_name'])->keyBy('asset_id');
+    }
+
+    /**
+     * Staff inspected assets that Maintenance had fixed before the checklist was opened: working puts them back in use,
+     * defective returns them to Maintenance.
+     *
+     * @param  array<int|string, string>  $results  asset id => result
+     * @return array<int, int> the returned assets
+     */
+    public static function checkedByInspection(int $property, array $results, string $openedAt): array
+    {
+        $fixed = self::open($property)->whereIn('asset_id', array_keys($results))->where('fixed_at', '<', $openedAt)->pluck('asset_id');
+        $returned = [];
+        foreach ($fixed as $asset) {
+            $record = HamsAssetRecordController::details(HamsAssetRecordController::asset($property, $asset, true));
+            if ($record->state !== 'repair') {
+                continue;
+            }
+            if ($results[$asset] === 'working') {
+                self::backInUse($property, $record, trans('hams/repairs.found_working'));
+            } elseif ($results[$asset] === 'defective') {
+                self::reopen($property, $asset, $record->condition_note);
+                $returned[] = (int) $asset;
+            }
+        }
+
+        return $returned;
+    }
+
+    /** Closes the repair or problem and gives the asset the status it had before. The asset has the columns of details(). */
+    public static function backInUse(int $property, object $asset, ?string $reason = null): void
+    {
+        $open = self::open($property)->where('asset_id', $asset->id)->first(['id', 'previous_status_id']);
+        if (! $open) {
+            DB::table('hams_repairs')->insert(['company_id' => $property, 'asset_id' => $asset->id, 'problem' => $asset->condition_note]);
+        }
+        self::close($property, $asset->id);
+        $status = null;
+        if ($asset->state === 'repair') {
+            $usable = HamsAssetController::statuses()->where('deployable', 1);
+            $status = (clone $usable)->where('id', $open?->previous_status_id)->first(['id', 'name'])
+                ?? $usable->orderByRaw("CASE WHEN name = 'In use' THEN 0 ELSE 1 END")->orderBy('id')->first(['id', 'name']);
+        }
+        if ($status) {
+            DB::table('assets')->where('id', $asset->id)->update(['status_id' => $status->id, 'updated_at' => now()]);
+        }
+        HamsAssetRecordController::record($property, $asset->id, 'back_in_use',
+            $status ? ['Status' => ['old' => $asset->status, 'new' => $status->name]] : null, null, $reason);
+    }
+
+    /** The repair did not work, so it is to be done again; the first try stays in the history. */
+    public static function reopen(int $property, int $asset, ?string $note): void
+    {
+        // Found first: MySQL cannot update a table through a query on itself.
+        $open = self::open($property)->where('asset_id', $asset)->value('id');
+        DB::table('hams_repairs')->where('id', $open)->update(['started_at' => null, 'started_by_name' => null, 'fixed_at' => null, 'fixed_by_name' => null, 'fixed_note' => null]
+            + ($note ? ['problem' => mb_substr($note, 0, 500)] : []));
+        HamsAssetRecordController::record($property, $asset, 'repair_reopened', null, null, $note);
     }
 
     /** An inspection that finds the assets working answers the problems its checklist showed; a later report stays open. */

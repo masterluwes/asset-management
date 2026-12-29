@@ -110,7 +110,7 @@ class HamsHistoryController extends Controller
             'system' => [$this->propertySetup(), $this->accounts(), $this->roleRights()],
             'property' => [$this->assets(), $this->locations(), $this->checklists(), $this->inspections(), $this->accounts()],
             'staff' => [$this->assets(), $this->locations(), $this->checklists(), $this->inspections()],
-            'maintenance' => [$this->assets()->whereIn('h.action', ['problem_reported', 'sent_for_repair', 'repair_started', 'repair_fixed', 'back_in_use'])],
+            'maintenance' => [$this->assets()->whereIn('h.action', ['problem_reported', 'sent_for_repair', 'repair_started', 'repair_fixed', 'repair_reopened', 'back_in_use'])],
             default => [],
         };
         if ($sources === []) {

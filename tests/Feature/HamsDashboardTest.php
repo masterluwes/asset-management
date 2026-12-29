@@ -32,7 +32,7 @@ class HamsDashboardTest extends TestCase
         $this->furnishedRoom('302');
         $this->member($this->property, 'Property Admin');
 
-        $dashboard = $this->get(route('hams.workspace'))->assertOk()->assertSee(['Today', '2 more never inspected', 'Nothing to send for repair.', '301, 302'])->viewData('dashboard');
+        $dashboard = $this->get(route('hams.workspace'))->assertOk()->assertSee(['Today', '2 more never inspected', 'Nothing is waiting for repair.', '301, 302'])->viewData('dashboard');
         $this->assertSame([2, 2, 2, 0, 0, 0, 0], $this->figures($dashboard));
         $this->get(route('hams.workspace', ['show' => 'activity']))->assertSee('No activity yet.');
     }
