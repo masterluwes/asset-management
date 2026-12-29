@@ -2,7 +2,7 @@
 @include('hams.assets.heading')
 @if (! $asset->retired)
     @section('actions')
-        @if (! $canEdit && $asset->state === 'ok')<button type="button" class="button" data-opens="report-problem"><i class="fas fa-flag" aria-hidden="true"></i>{{ trans('hams/repairs.report') }}</button>@endif
+        @if ((! $canEdit || ! $canRetire) && $asset->state === 'ok')<button type="button" class="button" data-opens="report-problem"><i class="fas fa-flag" aria-hidden="true"></i>{{ trans('hams/repairs.report') }}</button>@endif
         @if ($canEdit)
             <a class="button" href="{{ route('hams.assets.move.form', $asset->id) }}"><i class="fas fa-exchange-alt" aria-hidden="true"></i>{{ trans('hams/assets.move_short') }}</a>
             <a class="button" href="{{ route('hams.assets.edit', $asset->id) }}"><i class="fas fa-pen" aria-hidden="true"></i>{{ trans('hams/assets.edit') }}</a>
@@ -11,7 +11,7 @@
         @if ($canRetire)
             <button type="button" class="button" popovertarget="asset-more"><i class="fas fa-ellipsis-h" aria-hidden="true"></i>{{ trans('hams/assets.more') }}</button>
             <div popover id="asset-more" class="actions-menu">
-                @if ($canEdit && $asset->state === 'ok')<button type="button" class="button" data-opens="send-for-repair"><i class="fas fa-wrench" aria-hidden="true"></i>{{ trans('hams/repairs.send') }}</button>@endif
+                @if ($canEdit && $asset->state === 'ok')<button type="button" class="button" data-opens="report-problem"><i class="fas fa-flag" aria-hidden="true"></i>{{ trans('hams/repairs.report') }}</button>@endif
                 @if ($canEdit)<a class="button" href="{{ route('hams.assets.label', $asset->id) }}" target="_blank" rel="noopener"><i class="fas fa-print" aria-hidden="true"></i>{{ trans('hams/assets.print_label') }}</a>@endif
                 <a class="button revoke" href="{{ route('hams.assets.retire.form', $asset->id) }}"><i class="fas fa-archive" aria-hidden="true"></i>{{ trans('hams/assets.retire') }}</a>
             </div>

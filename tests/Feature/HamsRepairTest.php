@@ -66,34 +66,79 @@ class HamsRepairTest extends TestCase
         return $this->get(route('hams.assets.index', ['state' => $state]))->assertOk()->viewData('assets')->pluck('asset_tag')->all();
     }
 
-    public function test_an_asset_goes_from_defective_to_back_in_use_with_every_step_in_its_history(): void
+    public function test_staff_and_maintenance_take_a_problem_to_back_in_use_without_the_property_admin(): void
+    {
+        $minibar = $this->asset('HBR-MB-1');
+        $this->inspected($minibar, 'defective', 'Door does not close', now()->subDays(3)->toDateTimeString());
+
+        $this->member('Maintenance Personnel');
+        $this->get(route('hams.workspace'))->assertOk()->assertSee(['Door does not close', 'action="'.route('hams.assets.start', $minibar).'"'], false);
+        $this->get(route('hams.assets.show', $minibar))->assertOk()->assertSee('Start repair')->assertDontSee('Nothing is wrong');
+        $this->post(route('hams.assets.start', $minibar))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('assets', ['id' => $minibar, 'status_id' => $this->repair]);
+        $this->post(route('hams.assets.fixed', $minibar), ['note' => 'New hinge'])->assertSessionHasNoErrors();
+        // Whoever repaired it does not check it.
+        $this->post(route('hams.assets.back', $minibar))->assertForbidden();
+
+        $this->member('Staff');
+        $this->get(route('hams.workspace'))->assertSee(['Fixed, ready to check', 'New hinge']);
+        $this->get(route('hams.assets.show', $minibar))->assertSee(['Reported by Ana Cruz', 'New hinge', 'Back in use', 'Still broken']);
+        $this->post(route('hams.assets.back', $minibar))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('assets', ['id' => $minibar, 'status_id' => $this->inUse]);
+        $this->assertSame(['repair_started', 'repair_fixed', 'back_in_use'], DB::table('hams_asset_history')->where('asset_id', $minibar)->orderBy('id')->pluck('action')->all());
+
+        // The old "Defective" no longer counts, a new one does.
+        $this->member('Property Admin');
+        $this->assertSame([[], []], [$this->listed('send'), $this->listed('repair')]);
+        $this->travel(1)->minutes();
+        $this->inspected($minibar, 'defective');
+        $this->assertSame(['HBR-MB-1'], $this->listed('send'));
+    }
+
+    public function test_a_property_admin_only_watches_a_repair(): void
     {
         $minibar = $this->asset('HBR-MB-1');
         $this->inspected($minibar, 'defective', 'Door does not close', now()->subDays(3)->toDateTimeString());
         $this->member('Property Admin');
-        $this->assertSame(['HBR-MB-1'], $this->listed('send'));
-        $this->get(route('hams.assets.index', ['state' => 'send']))->assertSee(['Door does not close', '3 days', 'To send for repair']);
 
-        $this->post(route('hams.assets.send'), ['ids' => [$minibar], 'room_blocked' => 1])->assertSessionHas('success', '1 asset sent for repair.');
-        $this->assertDatabaseHas('assets', ['id' => $minibar, 'status_id' => $this->repair]);
-        $this->assertSame([[], ['HBR-MB-1']], [$this->listed('send'), $this->listed('repair')]);
+        $this->get(route('hams.workspace'))->assertSee('Door does not close');
+        $this->get(route('hams.assets.index', ['state' => 'send']))->assertSee(['Door does not close', '3 days', 'Waiting for repair']);
+        $this->get(route('hams.assets.show', $minibar))->assertSee('Door does not close')->assertDontSee(['Start repair', 'Nothing is wrong', 'Send for repair']);
+        foreach (['start', 'fixed', 'back', 'reopen'] as $step) {
+            $this->post(route('hams.assets.'.$step, $minibar))->assertForbidden();
+        }
+        $this->assertDatabaseHas('assets', ['id' => $minibar, 'status_id' => $this->inUse]);
+    }
+
+    public function test_a_repair_that_did_not_work_goes_back_to_maintenance(): void
+    {
+        $minibar = $this->asset('HBR-MB-1');
+        $this->member('Staff');
+        $this->post(route('hams.assets.report', $minibar), ['problem' => 'Not cold', 'urgent' => 1, 'room_blocked' => 1])->assertSessionHasNoErrors();
+        $this->member('Maintenance Personnel');
+        $this->get(route('hams.assets.show', $minibar))->assertSee(['Urgent', 'Room cannot be sold']);
+        $this->post(route('hams.assets.start', $minibar));
+        $this->post(route('hams.assets.reopen', $minibar))->assertForbidden();
+
+        $this->member('Staff');
+        foreach (['back', 'reopen'] as $early) {
+            $this->post(route('hams.assets.'.$early, $minibar))->assertSessionHasErrors(['asset' => trans('hams/repairs.not_fixed')]);
+        }
 
         $this->member('Maintenance Personnel');
-        $this->get(route('hams.assets.show', $minibar))->assertOk()->assertSee(['Start repair', 'Room cannot be sold', 'Door does not close']);
-        $this->post(route('hams.assets.start', $minibar));
-        $this->post(route('hams.assets.fixed', $minibar), ['note' => 'New hinge']);
-        $this->post(route('hams.assets.back', $minibar))->assertForbidden();
+        $this->post(route('hams.assets.fixed', $minibar));
+        $this->member('Staff');
+        $this->post(route('hams.assets.reopen', $minibar), ['note' => 'Warm again'])->assertSessionHasNoErrors();
 
-        $this->member('Property Admin');
-        $this->get(route('hams.assets.show', $minibar))->assertSee(['New hinge', 'Back in use']);
-        $this->post(route('hams.assets.back', $minibar));
-        $this->assertDatabaseHas('assets', ['id' => $minibar, 'status_id' => $this->inUse]);
-        // The old "Defective" no longer counts, a new one does.
-        $this->assertSame([[], []], [$this->listed('send'), $this->listed('repair')]);
-        $this->assertSame(['sent_for_repair', 'repair_started', 'repair_fixed', 'back_in_use'], DB::table('hams_asset_history')->where('asset_id', $minibar)->orderBy('id')->pluck('action')->all());
-        $this->travel(1)->minutes();
-        $this->inspected($minibar, 'defective');
-        $this->assertSame(['HBR-MB-1'], $this->listed('send'));
+        $this->member('Maintenance Personnel');
+        $this->get(route('hams.workspace'))->assertSee(['Warm again', 'action="'.route('hams.assets.start', $minibar).'"'], false);
+        $this->post(route('hams.assets.start', $minibar))->assertSessionHasNoErrors();
+        $this->post(route('hams.assets.fixed', $minibar))->assertSessionHasNoErrors();
+        $this->member('Staff');
+        $this->post(route('hams.assets.back', $minibar))->assertSessionHasNoErrors();
+        $this->assertSame(['problem_reported', 'repair_started', 'repair_fixed', 'repair_reopened', 'repair_started', 'repair_fixed', 'back_in_use'],
+            DB::table('hams_asset_history')->where('asset_id', $minibar)->orderBy('id')->pluck('action')->all());
+        $this->assertSame(1, DB::table('hams_repairs')->count());
     }
 
     public function test_staff_report_a_problem_once_and_only_on_their_own_property(): void
@@ -104,48 +149,58 @@ class HamsRepairTest extends TestCase
         $this->post(route('hams.assets.report', $minibar))->assertSessionHasErrors('problem');
         $this->post(route('hams.assets.report', $minibar), ['problem' => 'Not cold'])->assertSessionHasNoErrors();
         $this->post(route('hams.assets.report', $minibar), ['problem' => 'Again'])->assertSessionHasErrors('problem');
-        $this->post(route('hams.assets.send'), ['ids' => [$minibar]])->assertForbidden();
         $this->post(route('hams.assets.start', $minibar))->assertForbidden();
 
-        $this->member('Property Admin', $this->property('MNL'));
-        foreach (['report' => ['problem' => 'x'], 'back' => [], 'start' => [], 'fixed' => []] as $step => $data) {
+        $other = $this->property('MNL');
+        $this->member('Staff', $other);
+        foreach (['report' => ['problem' => 'x'], 'back' => [], 'reopen' => []] as $step => $data) {
             $this->post(route('hams.assets.'.$step, $minibar), $data)->assertNotFound();
         }
-        $this->post(route('hams.assets.send'), ['ids' => [$minibar]])->assertNotFound();
+        $this->member('Maintenance Personnel', $other);
+        foreach (['start', 'fixed'] as $step) {
+            $this->post(route('hams.assets.'.$step, $minibar))->assertNotFound();
+        }
         $this->assertDatabaseHas('assets', ['id' => $minibar, 'status_id' => $this->inUse]);
 
-        $this->member('Property Admin');
-        $this->assertSame(['HBR-MB-1'], $this->listed('send'));
         // "Nothing is wrong" clears it.
+        $this->member('Staff');
         $this->post(route('hams.assets.back', $minibar));
+        $this->member('Property Admin');
         $this->assertSame([], $this->listed('send'));
     }
 
-    public function test_a_new_installation_without_a_repair_status_can_send_for_repair(): void
+    public function test_a_new_installation_without_a_repair_status_can_start_a_repair(): void
     {
         DB::table('status_labels')->where('id', $this->repair)->delete();
         [$first, $second] = [$this->asset('HBR-1'), $this->asset('HBR-2')];
-        $this->member('Property Admin');
-        // Reading a page or changing something else never adds the status.
-        $this->get(route('hams.assets.show', $first))->assertOk();
+        $this->member('Staff');
+        foreach ([$first, $second] as $asset) {
+            $this->post(route('hams.assets.report', $asset), ['problem' => 'No power'])->assertSessionHasNoErrors();
+        }
+        // Only starting a repair adds the status.
         $this->assertFalse(DB::table('status_labels')->where('name', 'For maintenance')->exists());
 
-        $this->post(route('hams.assets.send'), ['ids' => [$first], 'problem' => 'No power'])->assertSessionHasNoErrors();
-        $this->post(route('hams.assets.send'), ['ids' => [$second]])->assertSessionHasNoErrors();
+        $this->member('Maintenance Personnel');
+        $this->post(route('hams.assets.start', $first))->assertSessionHasNoErrors();
+        // A quick fix needs no "Start repair" first.
+        $this->post(route('hams.assets.fixed', $second))->assertSessionHasNoErrors();
 
         $this->assertSame(1, DB::table('status_labels')->where('name', 'For maintenance')->count());
+        $this->member('Property Admin');
         $this->assertEqualsCanonicalizing(['HBR-1', 'HBR-2'], $this->listed('repair'));
     }
 
     public function test_steps_that_no_longer_fit_the_asset_are_refused(): void
     {
         $asset = $this->asset('HBR-1');
-        $this->member('Property Admin');
+        $this->member('Staff');
         $this->post(route('hams.assets.back', $asset))->assertSessionHas('success', trans('hams/repairs.back_already'));
-        $this->post(route('hams.assets.send'), ['ids' => [$asset]]);
+        $this->post(route('hams.assets.report', $asset), ['problem' => 'Broken']);
+        $this->member('Maintenance Personnel');
         $this->post(route('hams.assets.fixed', $asset))->assertSessionHasNoErrors();
         $this->post(route('hams.assets.start', $asset))->assertSessionHasErrors(['asset' => trans('hams/repairs.already_fixed')]);
         $this->assertNull(DB::table('hams_repairs')->value('started_at'));
+        $this->post(route('hams.assets.start', $this->asset('HBR-3')))->assertSessionHasErrors(['asset' => trans('hams/repairs.not_in_repair')]);
 
         $retired = $this->asset('HBR-2', ['status_id' => Statuslabel::factory()->create(['deployable' => 0, 'pending' => 0, 'archived' => 1])->id]);
         $this->member('Staff');
@@ -155,13 +210,15 @@ class HamsRepairTest extends TestCase
 
     public function test_an_asset_in_repair_that_an_inspection_cannot_find_shows_both(): void
     {
-        [$found, $lost] = [$this->asset('HBR-1'), $this->asset('HBR-2')];
-        $this->member('Property Admin');
+        [$found, $lost] = [$this->asset('HBR-1', ['status_id' => $this->repair]), $this->asset('HBR-2', ['status_id' => $this->repair])];
         $this->inspected($found, 'missing');
         $this->travel(1)->minutes();
-        $this->post(route('hams.assets.send'), ['ids' => [$found, $lost]])->assertSessionHasNoErrors();
+        foreach ([$found, $lost] as $asset) {
+            DB::table('hams_repairs')->insert(['company_id' => $this->property, 'asset_id' => $asset, 'sent_at' => now()]);
+        }
         $this->travel(1)->minutes();
         $this->inspected($lost, 'missing');
+        $this->member('Property Admin');
 
         // Missing before it was sent no longer counts. The repair list and the full list both show it.
         foreach ([[], ['state' => 'repair']] as $query) {
@@ -187,8 +244,6 @@ class HamsRepairTest extends TestCase
         // The link back from an asset opens the list as it was left.
         $this->get(route('hams.assets.show', $ok))->assertSee(e(route('hams.assets.index', ['state' => 'retired'])), false);
 
-        // Ticking everything sends only what can be sent.
-        $this->post(route('hams.assets.send'), ['ids' => DB::table('assets')->pluck('id')->all()])->assertSessionHas('success', '3 assets sent for repair.');
         foreach (['room', 'asset', 'type', 'waiting', 'x'] as $sort) {
             $this->get(route('hams.assets.index', ['sort' => $sort, 'dir' => 'desc', 'state' => 'repair']))->assertOk();
         }

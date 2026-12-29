@@ -47,6 +47,7 @@ return [
         'sent_for_repair' => '{1} 1 asset sent for repair|[2,*] :count assets sent for repair',
         'repair_started' => '{1} 1 repair started|[2,*] :count repairs started',
         'repair_fixed' => '{1} 1 asset fixed|[2,*] :count assets fixed',
+        'repair_reopened' => '{1} 1 repair returned|[2,*] :count repairs returned',
         'back_in_use' => '{1} 1 asset back in use|[2,*] :count assets back in use',
     ],
     'see_history' => 'See them in History',

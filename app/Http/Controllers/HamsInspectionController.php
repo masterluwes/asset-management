@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\HamsAlerts;
 use App\Helpers\HamsPhotos;
 use App\Helpers\HamsRepairs;
 use App\Helpers\HamsRoomContents;
@@ -254,9 +255,16 @@ class HamsInspectionController extends Controller
 
         $user = auth()->user();
         $assets = $this->assetQuery($property)->whereIn('assets.id', $loaded)->get()->keyBy('id');
+        $defective = array_keys(array_filter($validated['results'], fn ($result) => $result === 'defective'));
+        $inState = fn (array $states) => HamsRepairs::join($this->assetQuery($property), $property)->whereIn('assets.id', $defective)
+            ->whereIn(DB::raw(HamsRepairs::state()), $states)->pluck('assets.id')->all();
         try {
             $photos = json_decode((string) $checklist->photos, true) ?: [];
-            DB::transaction(function () use ($checklist, $property, $user, $loaded, $validated, $assets, $room, $photos) {
+            [$reported, $returned] = DB::transaction(function () use ($checklist, $property, $user, $loaded, $validated, $assets, $room, $photos, $inState) {
+                // Two people may submit the same room at once: the second waits, and sees what the first saved.
+                DB::table('locations')->where('id', $checklist->room_id)->lockForUpdate()->first(['id']);
+                // Maintenance already knows of the ones waiting for repair or in repair.
+                $known = $inState(['send', 'repair']);
                 $now = now();
                 $inspection = DB::table('hams_inspections')->insertGetId([
                     'company_id' => $property,
@@ -267,6 +275,8 @@ class HamsInspectionController extends Controller
                     'inspector_role' => $user->hamsRole(),
                     'submitted_at' => $now,
                     'corrects_id' => $checklist->corrects_id,
+                    'first_submitted_at' => $checklist->corrects_id
+                        ? DB::table('hams_inspections')->where('id', $checklist->corrects_id)->value(DB::raw('COALESCE(first_submitted_at, submitted_at)')) : null,
                 ]);
                 DB::table('hams_inspection_results')->insert(array_map(fn ($id) => [
                     'inspection_id' => $inspection,
@@ -282,10 +292,18 @@ class HamsInspectionController extends Controller
                     'created_at' => $now,
                 ], $loaded));
                 // A correction is about an earlier day, so it says nothing about a problem reported since.
+                $returned = [];
                 if (! $checklist->corrects_id) {
                     HamsRepairs::foundWorking($property, array_keys(array_filter($validated['results'], fn ($result) => $result === 'working')), $checklist->opened_at);
+                    $returned = HamsRepairs::checkedByInspection($property, $validated['results'], $checklist->opened_at);
                 }
+
+                return [array_values(array_diff($inState(['send']), $known)), $returned];
             });
+            HamsAlerts::reported($property, $reported);
+            foreach ($returned as $asset) {
+                HamsAlerts::reopened($property, $asset);
+            }
         } catch (UniqueConstraintViolationException) {
             // A second submit of the same checklist raced this one; the first copy is kept.
         }
@@ -397,8 +415,8 @@ class HamsInspectionController extends Controller
             ->whereIn('r.id', DB::table('hams_inspection_results')->selectRaw('MAX(id)')->where('company_id', $property)->groupBy('asset_id'))
             // Repaired after that inspection: its Defective or Missing no longer counts.
             ->leftJoinSub(HamsRepairs::closed($property), 'closed', 'closed.asset_id', '=', 'r.asset_id')
-            ->select(['r.asset_id', DB::raw("CASE WHEN {$p}r.result <> 'working' AND {$p}closed.closed_at >= {$p}i.submitted_at THEN 'repaired' ELSE {$p}r.result END as ".DB::getQueryGrammar()->wrap('condition')),
-                'r.note as condition_note', 'r.photo as condition_photo', 'i.submitted_at as condition_at', 'i.inspector_name as condition_by', 'i.id as condition_inspection']);
+            ->select(['r.asset_id', DB::raw("CASE WHEN {$p}r.result <> 'working' AND {$p}closed.closed_at >= COALESCE({$p}i.first_submitted_at, {$p}i.submitted_at) THEN 'repaired' ELSE {$p}r.result END as ".DB::getQueryGrammar()->wrap('condition')),
+                'r.note as condition_note', 'r.photo as condition_photo', 'i.submitted_at as condition_at', DB::raw("COALESCE({$p}i.first_submitted_at, {$p}i.submitted_at) as condition_found_at"), 'i.inspector_name as condition_by', 'i.id as condition_inspection']);
     }
 
     /**

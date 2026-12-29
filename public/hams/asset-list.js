@@ -15,21 +15,16 @@ document.querySelectorAll("[data-row-links]").forEach((table) => {
   table.querySelectorAll("tbody tr").forEach((row) => { if (row.querySelector("[data-row-link]")) row.classList.add("row-link"); });
 });
 
-// Ticked assets: a bar at the bottom says how many, and sends them for repair or prints their labels.
+// Ticked assets: a bar at the bottom says how many, and prints their labels.
 const bar = document.querySelector("[data-ticked]");
 if (bar) {
   const boxes = [...document.querySelectorAll('input[name="ids[]"][form="' + bar.id + '"]')];
   const all = document.querySelector("[data-tick-all]");
   const ticked = () => boxes.filter((box) => box.checked);
-  const send = bar.querySelector(".button.primary");
   const show = () => {
     const count = ticked().length;
-    // Those already in repair are not sent again, but their labels can be printed.
-    const sending = ticked().filter((box) => box.dataset.state !== "repair").length;
     bar.hidden = !count;
     bar.querySelector("[data-count]").textContent = bar.dataset.selected.replace(":count", count);
-    send.hidden = !sending;
-    bar.querySelector("[data-send-label]").textContent = bar.dataset.sendText.replace(":count", sending);
     if (all) { all.checked = count > 0 && count === boxes.length; all.indeterminate = count > 0 && count < boxes.length; }
   };
   boxes.forEach((box) => box.addEventListener("change", show));

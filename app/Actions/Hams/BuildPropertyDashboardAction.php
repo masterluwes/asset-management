@@ -39,7 +39,7 @@ class BuildPropertyDashboardAction
 
         $myFloors = $inspector ? DB::table('hams_floor_staff')->where('company_id', $property)->where('user_id', $inspector)->pluck('floor_id') : collect();
         $rooms = HamsInspectionController::rooms($property, null, $company->hams_inspection_interval_days, true);
-        $withProblems = $problems->flatten(1)->pluck('location_id')->flip();
+        $withProblems = $problems->flatten(1)->pluck('location_id')->filter()->flip();
         $rooms->each(function ($room) use ($withProblems) {
             $room->hasProblem = isset($withProblems[$room->id]);
         });

@@ -31,13 +31,13 @@ class HamsRateLimitTest extends TestCase
     {
         $this->member($this->property, 'Property Admin');
         foreach (range(1, 120) as $try) {
-            $this->post(route('hams.assets.send'));
+            $this->post(route('hams.assets.back', 1));
         }
 
-        $this->post(route('hams.assets.send'))->assertTooManyRequests();
+        $this->post(route('hams.assets.back', 1))->assertTooManyRequests();
         $this->get(route('hams.assets.index'))->assertOk();
         $this->member($this->property, 'Property Admin', 'Ben');
-        $this->assertNotSame(429, $this->post(route('hams.assets.send'))->getStatusCode());
+        $this->assertNotSame(429, $this->post(route('hams.assets.back', 1))->getStatusCode());
     }
 
     public function test_invitations_have_their_own_lower_limit()
@@ -48,7 +48,7 @@ class HamsRateLimitTest extends TestCase
         }
 
         $this->post(route('hams.users.store'))->assertTooManyRequests();
-        $this->assertNotSame(429, $this->post(route('hams.assets.send'))->getStatusCode());
+        $this->assertNotSame(429, $this->post(route('hams.assets.back', 1))->getStatusCode());
     }
 
     public function test_photos_do_not_use_up_the_limit_for_files_and_reports()

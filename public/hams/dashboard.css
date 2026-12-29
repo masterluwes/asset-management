@@ -61,3 +61,11 @@
   .registry-table .registry-action { width: auto; margin-top: 10px; }
   .registry-action .button { justify-content: center; width: 100%; min-height: 44px; }
 }
+/* The alerts page. */
+.alert-list .alert-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #fdecea; color: #b42318; }
+.alert-list .new-mark { margin-left: 0; }
+.alert-list .alert-icon[data-kind=fixed] { background: #e7f5ec; color: #176b3a; }
+@media (max-width: 600px) {
+  .alert-list li { flex-wrap: wrap; align-items: flex-start; }
+  .alert-list li > span:last-child { flex-basis: 100%; padding-left: 54px; }
+}

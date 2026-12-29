@@ -261,3 +261,6 @@ td .row-actions { flex-wrap: nowrap; justify-content: flex-end; }
   thead { display: table-header-group; }
   a { color: inherit; text-decoration: none; }
 }
+/* The bell with the number of new alerts. */
+.bell { position: relative; flex: none; font-size: 18px; }
+.bell b { position: absolute; top: 2px; right: 0; min-width: 20px; padding: 0 5px; border-radius: 10px; background: #b42318; color: #fff; font-size: 14px; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
