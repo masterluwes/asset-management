@@ -30,7 +30,7 @@ class HamsRepairs
     /** @return array<int, mixed> */
     public static function columns(): array
     {
-        return ['latest.condition', 'latest.condition_at', 'latest.condition_note', 'latest.condition_by', 'latest.condition_inspection',
+        return ['latest.condition', 'latest.condition_at', 'latest.condition_found_at', 'latest.condition_note', 'latest.condition_by', 'latest.condition_inspection',
             'fix.problem', 'fix.urgent', 'fix.room_blocked',  'fix.reported_at', 'fix.reported_by_name', 'fix.sent_at', 'fix.sent_by_name',
             'fix.started_at', 'fix.started_by_name', 'fix.fixed_at', 'fix.fixed_by_name', 'fix.fixed_note',
             // The photo of the report, else the one from the inspection.
@@ -76,7 +76,7 @@ class HamsRepairs
     /** In repair, but an inspection after it was sent could not find it. The asset has the columns of columns(). */
     public static function missingInRepair(object $asset): bool
     {
-        return $asset->state === 'repair' && $asset->condition === 'missing' && (! $asset->sent_at || $asset->condition_at > $asset->sent_at);
+        return $asset->state === 'repair' && $asset->condition === 'missing' && (! $asset->sent_at || $asset->condition_found_at > $asset->sent_at);
     }
 
     /** Problems reported and not sent for repair yet, by asset id. */
@@ -95,11 +95,13 @@ class HamsRepairs
      */
     public static function checkedByInspection(int $property, array $results, string $openedAt): array
     {
-        $fixed = self::open($property)->whereIn('asset_id', array_keys($results))->where('fixed_at', '<', $openedAt)->pluck('asset_id');
+        $fixed = self::open($property)->whereIn('asset_id', array_keys($results))->where('fixed_at', '<', $openedAt)->pluck('asset_id', 'id');
         $returned = [];
-        foreach ($fixed as $asset) {
+        foreach ($fixed as $repair => $asset) {
             $record = HamsAssetRecordController::details(HamsAssetRecordController::asset($property, $asset, true));
-            if ($record->state !== 'repair') {
+            // Read again under a lock: someone may have checked or returned it since.
+            $still = DB::table('hams_repairs')->where('id', $repair)->lockForUpdate()->first(['fixed_at', 'closed_at']);
+            if ($record->state !== 'repair' || ! $still->fixed_at || $still->closed_at) {
                 continue;
             }
             if ($results[$asset] === 'working') {
@@ -158,6 +160,12 @@ class HamsRepairs
     {
         DB::table('hams_repairs')->where('company_id', $property)->where('asset_id', $asset)->whereNull('closed_at')
             ->update(['closed_at' => now(), 'closed_by_name' => self::me()]);
+    }
+
+    /** Whether this status means "in repair". */
+    public static function isRepairStatus(?int $status): bool
+    {
+        return DB::table('status_labels')->where('id', $status)->where(self::REPAIR_STATUS)->exists();
     }
 
     /** The status of an asset that is in repair, e.g. "For maintenance"; null when the installation has none. */

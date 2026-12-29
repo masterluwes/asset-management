@@ -30,6 +30,7 @@
                             <option value="{{ $status->id }}" @selected((int) old('status_id', $asset->status_id) === (int) $status->id)>{{ $status->name }}</option>
                         @endforeach
                     </select>
+                    @if ($inRepair)<small>{{ trans('hams/repairs.status_locked') }}</small>@endif
                     @error('status_id')<span class="error">{{ $message }}</span>@enderror
                 </label>
                 <div class="formgrid">

@@ -196,6 +196,23 @@ class HamsDashboardTest extends TestCase
             'asset_tag' => 'TAG', 'model_name' => 'TV', 'room_number' => '1', 'floor_name' => '1', 'created_at' => now()]);
     }
 
+    public function test_a_started_repair_stays_on_top_of_a_long_list_and_a_problem_needs_no_room(): void
+    {
+        $repair = Statuslabel::factory()->create(['name' => 'For maintenance', 'deployable' => 0, 'pending' => 0, 'archived' => 0])->id;
+        $room = $this->room('301');
+        foreach (range(1, 15) as $day) {
+            $this->defect($this->asset($room, 'OLD-'.$day), $room, $this->property, 30 - $day);
+        }
+        $started = $this->asset($room, 'NOW-1', ['status_id' => $repair]);
+        DB::table('hams_repairs')->insert(['company_id' => $this->property, 'asset_id' => $started, 'sent_at' => now(), 'started_at' => now()]);
+        $this->defect($this->asset($room, 'LOOSE-1', ['location_id' => null]), $room, $this->property, 1);
+
+        $this->member($this->property, 'Maintenance Personnel', 'Ben');
+        $this->get(route('hams.workspace'))->assertOk()->assertSeeInOrder(['NOW-1', 'OLD-1']);
+        $this->member($this->property, 'Property Admin', 'Mara');
+        $this->get(route('hams.workspace'))->assertOk();
+    }
+
     public function test_maintenance_see_the_assets_for_repair_and_the_problems_found(): void
     {
         $room = $this->room('301');

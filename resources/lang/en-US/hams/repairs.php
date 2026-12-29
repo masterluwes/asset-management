@@ -45,6 +45,7 @@ return [
     'reopen' => 'Still broken',
     'reopen_note' => 'What is still wrong',
     'reopened_done' => 'Returned to Maintenance.',
+    'status_locked' => 'This asset is in repair. Its status changes when Staff check the repair.',
     'not_fixed' => 'Maintenance has not marked this as fixed yet.',
     'photo_of_problem' => 'Photo of the problem',
     'repaired' => 'Back in use',

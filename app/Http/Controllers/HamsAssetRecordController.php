@@ -220,7 +220,9 @@ class HamsAssetRecordController extends Controller
             'specValues' => $record->getAttributes(),
             // Repairs have their own buttons, so only statuses in use are offered, and the one it has now. Snipe-IT's own
             // "Ready to Deploy" means nothing in a hotel.
-            'statuses' => HamsAssetController::statuses()->where(fn ($query) => $query->where(fn ($usable) => $usable->where('deployable', 1)->where('name', '!=', 'Ready to Deploy'))->orWhere('id', $record->status_id))->orderBy('name')->get(['id', 'name']),
+            // An asset in repair keeps its status: Maintenance and Staff end the repair.
+            'inRepair' => $inRepair = HamsRepairs::isRepairStatus((int) $record->status_id),
+            'statuses' => HamsAssetController::statuses()->when($inRepair, fn ($query) => $query->where('id', $record->status_id))->where(fn ($query) => $query->where(fn ($usable) => $usable->where('deployable', 1)->where('name', '!=', 'Ready to Deploy'))->orWhere('id', $record->status_id))->orderBy('name')->get(['id', 'name']),
             'departments' => HamsDepartmentController::choices($property, $record->hams_department_id)->orderBy('name')->get(['id', 'name', 'hams_code', 'hams_active']),
             'suppliers' => HamsAssetController::supplierNames($property),
         ]);
@@ -253,6 +255,9 @@ class HamsAssetRecordController extends Controller
 
         $changed = DB::transaction(function () use ($property, $asset, $data, $photo) {
             $record = $this->lockedForChange($property, $asset, $data['version']);
+            if ((int) $data['status_id'] !== (int) $record->status_id && HamsRepairs::isRepairStatus((int) $record->status_id)) {
+                throw ValidationException::withMessages(['status_id' => trans('hams/repairs.status_locked')]);
+            }
             $before = $this->editable($record);
             $record->forceFill([
                 'model_id' => $data['model_id'], 'status_id' => $data['status_id'], 'name' => ($data['name'] ?? null) ?: null,
@@ -281,9 +286,6 @@ class HamsAssetRecordController extends Controller
                     Storage::disk('public')->delete(FileStorage::Assets->publicPath().$oldPhoto);
                 }
                 self::record($property, $record->id, 'updated', $changes, null, null);
-                if (isset($changes['Status']) && $changes['Status']['old'] === HamsRepairs::status()?->name) {
-                    HamsRepairs::close($property, $record->id);
-                }
             }
 
             return (bool) $changes;

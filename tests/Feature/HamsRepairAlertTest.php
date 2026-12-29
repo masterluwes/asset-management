@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Helpers\HamsRepairs;
 use App\Models\Statuslabel;
 use App\Models\User;
 use App\Notifications\HamsRepairAlert;
@@ -122,6 +123,61 @@ class HamsRepairAlertTest extends TestCase
         $this->assertSame(['reported', 'reported', 'reopened'], $this->alerts($maintenance));
     }
 
+    public function test_correcting_an_inspection_does_not_bring_back_what_was_repaired_since(): void
+    {
+        $lost = $this->asset($this->room, 'RMT-1');
+        $maintenance = $this->member($this->property, 'Maintenance Personnel', 'Ben');
+        $staff = $this->member($this->property, 'Staff', 'Ana');
+        $this->inspect([$this->tv => 'defective', $lost => 'missing']);
+        $this->travel(5)->minutes();
+        $this->actingAs($maintenance)->post(route('hams.assets.fixed', $this->tv));
+        $this->travel(5)->minutes();
+        $this->actingAs($staff)->post(route('hams.assets.back', $this->tv))->assertSessionHasNoErrors();
+
+        // Corrected, and then the correction corrected again.
+        foreach (['working', 'missing'] as $result) {
+            $this->travel(5)->minutes();
+            $this->post(route('hams.inspections.correct', (int) DB::table('hams_inspections')->max('id')))->assertRedirect();
+            $this->post(route('hams.inspections.submit', (int) DB::table('hams_room_checklists')->max('id')), ['results' => [$this->tv => 'defective', $lost => $result]])->assertSessionHasNoErrors();
+            $this->get(route('hams.assets.rooms', ['state' => 'send']))->assertOk()->assertDontSee('TV-1');
+        }
+
+        $this->assertSame(3, DB::table('hams_inspections')->count());
+        $this->assertSame(['reported'], $this->alerts($maintenance));
+    }
+
+    public function test_a_repair_returned_while_the_inspection_was_saved_is_not_returned_twice(): void
+    {
+        $this->member($this->property, 'Staff', 'Ana');
+        $this->report();
+        $this->member($this->property, 'Maintenance Personnel', 'Ben');
+        $this->post(route('hams.assets.fixed', $this->tv));
+        $this->travel(1)->minutes();
+        $this->member($this->property, 'Staff', 'Ana');
+        // Someone else returns it just after this inspection saw it as fixed.
+        DB::listen(function ($query) {
+            if (str_starts_with($query->sql, 'select * from "assets"') && DB::table('hams_repairs')->whereNotNull('fixed_at')->exists()) {
+                DB::table('hams_repairs')->update(['fixed_at' => null]);
+            }
+        });
+
+        $this->assertSame([], DB::transaction(fn () => HamsRepairs::checkedByInspection($this->property, [$this->tv => 'defective'], now()->toDateTimeString())));
+        $this->assertNull(DB::table('hams_asset_history')->where('action', 'repair_reopened')->first());
+    }
+
+    public function test_a_property_admin_without_staff_is_told_how_to_check_the_repair(): void
+    {
+        $admin = $this->member($this->property, 'Property Admin', 'Mara');
+        $this->report();
+        $this->member($this->property, 'Maintenance Personnel', 'Ben');
+        $this->post(route('hams.assets.fixed', $this->tv))->assertSessionHasNoErrors();
+        $this->travel(1)->minutes();
+
+        $this->actingAs($admin)->get(route('hams.alerts'))->assertSee('Inspect the room to check the repair')->assertDontSee('Please check it');
+        $this->inspect([$this->tv => 'working']);
+        $this->assertNotNull(DB::table('hams_repairs')->value('closed_at'));
+    }
+
     public function test_without_maintenance_accounts_the_property_admin_gets_it(): void
     {
         $admin = $this->member($this->property, 'Property Admin', 'Mara');
@@ -129,6 +185,7 @@ class HamsRepairAlertTest extends TestCase
         $this->report();
 
         $this->assertSame(['reported'], $this->alerts($admin));
+        $this->actingAs($admin)->get(route('hams.alerts'))->assertSee('Add a Maintenance account');
     }
 
     public function test_the_bell_counts_new_alerts_until_they_are_opened_and_hides_those_of_a_former_property(): void

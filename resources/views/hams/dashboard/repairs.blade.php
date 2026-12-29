@@ -1,5 +1,5 @@
 {{-- Maintenance: what waits for repair or is in repair, with the next step beside each asset. --}}
-@php($toRepair = $dashboard['repair']->concat($dashboard['send'])->sortBy([fn ($a, $b) => (int) $b->urgent <=> (int) $a->urgent, fn ($a, $b) => ($a->since ?? '9') <=> ($b->since ?? '9')]))
+@php($toRepair = $dashboard['repair']->concat($dashboard['send'])->sortBy([fn ($a, $b) => (int) (bool) $b->started_at <=> (int) (bool) $a->started_at, fn ($a, $b) => (int) $b->urgent <=> (int) $a->urgent, fn ($a, $b) => ($a->since ?? '9') <=> ($b->since ?? '9')]))
 <section class="panel" id="repairs">
     <header class="panel-head"><h2>{{ trans('hams/dashboard.repair_title') }}</h2></header>
     @if ($toRepair->isEmpty())

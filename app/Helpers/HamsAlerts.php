@@ -47,6 +47,15 @@ class HamsAlerts
         return implode(', ', array_filter([$room, $alert['asset_name']]));
     }
 
+    /** "Ana Cruz reported a problem." and, for a Property Admin who gets it in place of someone, what to do. */
+    public static function text(array $alert): string
+    {
+        $nobody = $alert['nobody'] ?? null;
+
+        return trans('hams/alerts.kinds.'.$alert['kind'].($nobody && $alert['kind'] === 'fixed' ? '_nobody' : ''), ['name' => $alert['by']])
+            .($nobody ? ' '.trans('hams/alerts.nobody.'.$nobody) : '');
+    }
+
     public static function url(array $alert): string
     {
         return $alert['count'] > 1 && $alert['room_id'] ? route('hams.assets.rooms', ['room' => $alert['room_id']]) : route('hams.assets.show', $alert['asset']);
@@ -80,29 +89,35 @@ class HamsAlerts
             ->leftJoin('models', 'models.id', '=', 'assets.model_id')
             ->first(['assets.id', 'assets.name', 'models.name as model', 'room.id as room_id', 'room.hams_room_number as room']);
         $repair = HamsRepairs::open($property)->where('asset_id', $asset->id)->first();
+        [$people, $nobody] = self::people($property, $role);
         $alert = new HamsRepairAlert([
             'kind' => $kind, 'property' => $property, 'by' => HamsRepairs::me(), 'count' => count($assets),
             'asset' => (int) $asset->id, 'asset_name' => $asset->name ?: $asset->model, 'room_id' => $asset->room_id ? (int) $asset->room_id : null, 'room' => $asset->room,
             'note' => count($assets) > 1 ? null : ($kind === 'fixed' ? $repair?->fixed_note : ($repair?->problem ?: HamsInspectionController::latestConditions($property)->where('r.asset_id', $asset->id)->value('condition_note'))),
-            'urgent' => (bool) $repair?->urgent,
+            'urgent' => (bool) $repair?->urgent, 'nobody' => $nobody ? $role : null,
         ]);
-        $people = self::people($property, $role);
         Notification::sendNow($people, $alert, ['database']);
         if ($role === 'maintenance') {
             self::email($people, $alert);
         }
     }
 
-    /** Everyone of the property who does this work except the one who made the change; without any, the Property Admins. */
-    private static function people(int $property, string $role): Collection
+    /**
+     * Everyone of the property who does this work except the one who made the change; without any, the Property Admins.
+     *
+     * @return array{Collection<int, User>, bool} the people, and whether nobody does this work
+     */
+    private static function people(int $property, string $role): array
     {
         // The company scope of the signed-in user is replaced by the property itself.
         $all = User::withoutGlobalScope(CompanyableScope::class)->where('activated', 1)->with('groups')
             ->whereIn('id', DB::table('company_user')->where('company_id', $property)->select('user_id'))->get();
         $people = $all->filter(fn (User $user) => $user->hasHamsAccess([$role]));
 
-        return ($people->isEmpty() ? $all->filter(fn (User $user) => $user->hamsRole() === 'property') : $people)
-            ->reject(fn (User $user) => $user->id === auth()->id())->values();
+        $nobody = $people->isEmpty();
+
+        return [($nobody ? $all->filter(fn (User $user) => $user->hamsRole() === 'property') : $people)
+            ->reject(fn (User $user) => $user->id === auth()->id())->values(), $nobody];
     }
 
     /** After the page is sent, so a slow or broken mail server never holds up or undoes the change. */

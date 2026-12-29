@@ -113,6 +113,22 @@ class HamsAssetRecordTest extends TestCase
         $this->get('/asset-registry')->assertSee(route('hams.assets.show', $this->asset), false);
     }
 
+    public function test_an_edit_cannot_end_a_repair()
+    {
+        $repair = Statuslabel::factory()->create(['name' => 'Being serviced', 'deployable' => 0, 'pending' => 0, 'archived' => 0])->id;
+        DB::table('assets')->where('id', $this->asset)->update(['status_id' => $repair]);
+        DB::table('hams_repairs')->insert(['company_id' => $this->property, 'asset_id' => $this->asset, 'sent_at' => now()]);
+        $this->member();
+
+        $this->get("/asset-registry/$this->asset/edit")->assertOk()->assertSee('This asset is in repair.')->assertDontSee('>In use</option>', false);
+        $this->patch("/asset-registry/$this->asset", $this->edit(['status_id' => $this->inUse]))->assertSessionHasErrors('status_id');
+        $this->assertDatabaseHas('assets', ['id' => $this->asset, 'status_id' => $repair]);
+
+        // Its other details can still change.
+        $this->patch("/asset-registry/$this->asset", $this->edit(['status_id' => $repair, 'notes' => 'Bracket is loose']))->assertSessionHasNoErrors();
+        $this->assertNull(DB::table('hams_repairs')->value('closed_at'));
+    }
+
     public function test_requires_permission()
     {
         // Staff without "Manage assets" may open the asset page (TI2-185) but not change it.

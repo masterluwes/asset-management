@@ -18,7 +18,7 @@
                         <div><a href="{{ \App\Helpers\HamsAlerts::url($alert->data) }}">{{ \App\Helpers\HamsAlerts::title($alert->data) }}</a>
                             @if ($new->has($alert->id))<span class="new-mark">{{ trans('hams/alerts.new') }}</span>@endif
                             @if ($alert->data['urgent'])<span class="inventory-condition" data-tone="danger">{{ trans('hams/repairs.urgent') }}</span>@endif
-                            <small>{{ trans('hams/alerts.kinds.'.$alert->data['kind'], ['name' => $alert->data['by']]) }}@if ($alert->data['note']) {{ $alert->data['note'] }}@endif</small></div>
+                            <small>{{ \App\Helpers\HamsAlerts::text($alert->data) }}@if ($alert->data['note']) {{ $alert->data['note'] }}@endif</small></div>
                         <span>{{ \App\Helpers\HamsTime::dateTime($alert->created_at) }}</span>
                     </li>
                 @endforeach

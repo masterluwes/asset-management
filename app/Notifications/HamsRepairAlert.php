@@ -12,7 +12,7 @@ use Illuminate\Notifications\Notification;
 class HamsRepairAlert extends Notification
 {
     /**
-     * @param  array{kind: string, property: int, by: string, count: int, asset: int, asset_name: ?string, room_id: ?int, room: ?string, note: ?string, urgent: bool}  $alert
+     * @param  array{kind: string, property: int, by: string, count: int, asset: int, asset_name: ?string, room_id: ?int, room: ?string, note: ?string, urgent: bool, nobody: ?string}  $alert
      */
     public function __construct(public array $alert) {}
 
@@ -36,7 +36,7 @@ class HamsRepairAlert extends Notification
     {
         $mail = (new MailMessage)
             ->subject(($this->alert['urgent'] ? trans('hams/repairs.urgent').': ' : '').HamsAlerts::title($this->alert))
-            ->line(trans('hams/alerts.kinds.'.$this->alert['kind'], ['name' => $this->alert['by']]));
+            ->line(HamsAlerts::text($this->alert));
         if ($this->alert['note']) {
             $mail->line($this->alert['note']);
         }
