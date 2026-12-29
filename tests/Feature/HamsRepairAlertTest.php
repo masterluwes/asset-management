@@ -156,7 +156,7 @@ class HamsRepairAlertTest extends TestCase
         $this->member($this->property, 'Staff', 'Ana');
         // Someone else returns it just after this inspection saw it as fixed.
         DB::listen(function ($query) {
-            if (str_starts_with($query->sql, 'select * from "assets"') && DB::table('hams_repairs')->whereNotNull('fixed_at')->exists()) {
+            if (str_starts_with(str_replace(['"', '`'], '', $query->sql), 'select * from assets') && DB::table('hams_repairs')->whereNotNull('fixed_at')->exists()) {
                 DB::table('hams_repairs')->update(['fixed_at' => null]);
             }
         });
